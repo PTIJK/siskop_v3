@@ -44,9 +44,20 @@ export interface UpsertWhitelabelConfigRequest {
   emailSenderAddress?: string | null;
 }
 
-/** Permenkop UKM No. 2/2024 Pasal 12 mandatory-audit threshold (Rp5 miliar) compliance field. */
 export type TenantSetupStep = "CAPITAL" | "SAVINGS" | "LOANS";
 
+export interface WorkspaceSetup {
+  setupStep: TenantSetupStep | null;
+  /** Optional while older API deployments are still serving the guide. */
+  completedSteps?: TenantSetupStep[];
+  unavailableSteps?: TenantSetupStep[];
+}
+
+export interface SkipWorkspaceSetupRequest {
+  step: Exclude<TenantSetupStep, "CAPITAL">;
+}
+
+/** Permenkop UKM No. 2/2024 Pasal 12 mandatory-audit threshold (Rp5 miliar) compliance field. */
 export interface ModalDisetorInfo {
   /** Decimal string, e.g. "5000000000". */
   modalDisetor: string | null;

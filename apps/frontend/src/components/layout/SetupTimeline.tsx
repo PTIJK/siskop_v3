@@ -1,5 +1,6 @@
-import { useState } from "react";
-import type { TenantSetupStep } from "@siskop/types";
+import { useRef, useState } from "react";
+import type { TenantSetupStep, WorkspaceSetup } from "@siskop/types";
+import { apiPost } from "@/api/client";
 import { Check, Lock, ArrowRight, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import { LoanConfigsTab } from "@/pages/config/LoanConfigsTab";
 
 interface StepDef {
   key: TenantSetupStep;
-  number: number;
   title: string;
   description: string;
   cta: string;
@@ -28,55 +28,74 @@ interface StepDef {
 const STEPS: StepDef[] = [
   {
     key: "CAPITAL",
-    number: 1,
-    title: "Saldo Awal (Modal Disetor)",
+    title: "Informasi Modal Disetor",
     description:
-      "Masukkan total modal yang sudah disetor sesuai catatan koperasi agar neraca awal tercatat dengan benar.",
-    cta: "Isi Saldo Awal",
-    dialogTitle: "Langkah 1: Saldo Awal (Modal Disetor)",
+      "Catat total modal yang sudah disetor. Nominal ini belum menambah saldo kas atau pembukuan.",
+    cta: "Isi Informasi Modal",
+    dialogTitle: "Informasi Modal Disetor",
     dialogDescription: "Simpan nominal modal disetor koperasi untuk melanjutkan ke langkah berikutnya."
   },
   {
     key: "SAVINGS",
-    number: 2,
     title: "Pengaturan Simpanan",
     description:
       "Tambahkan minimal satu jenis simpanan (Pokok, Wajib, atau Sukarela) beserta imbal hasil tahunannya.",
     cta: "Atur Simpanan",
-    dialogTitle: "Langkah 2: Pengaturan Simpanan",
+    dialogTitle: "Pengaturan Simpanan",
     dialogDescription: "Tambahkan minimal satu jenis simpanan agar koperasi siap menerima setoran anggota."
   },
   {
     key: "LOANS",
-    number: 3,
     title: "Pengaturan Pinjaman",
     description:
       "Tambahkan minimal satu produk pinjaman (Konvensional atau Syariah) beserta bunga/margin dan tenor maksimal.",
     cta: "Atur Pinjaman",
-    dialogTitle: "Langkah 3: Pengaturan Pinjaman",
+    dialogTitle: "Pengaturan Pinjaman",
     dialogDescription: "Tambahkan minimal satu jenis pinjaman untuk menyelesaikan pengaturan awal."
   }
 ];
 
 interface SetupTimelineProps {
   setupStep: TenantSetupStep;
+  completedSteps?: WorkspaceSetup["completedSteps"];
+  unavailableSteps?: WorkspaceSetup["unavailableSteps"];
   onRefresh: () => Promise<void>;
 }
 
-export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
+export function SetupTimeline({ setupStep, completedSteps, unavailableSteps = [], onRefresh }: SetupTimelineProps) {
   const [openStep, setOpenStep] = useState<TenantSetupStep | null>(null);
   const [savingActionsEl, setSavingActionsEl] = useState<HTMLDivElement | null>(null);
+  const [deferring, setDeferring] = useState(false);
+  const [error, setError] = useState("");
+  const skipInFlight = useRef(false);
+  const steps = STEPS.filter((step) => !unavailableSteps.includes(step.key));
 
   const currentIdx = Math.max(
     0,
-    STEPS.findIndex((s) => s.key === setupStep)
+    steps.findIndex((s) => s.key === setupStep)
   );
-  const progressPct = Math.round((currentIdx / STEPS.length) * 100);
+  const progressPct = steps.length ? Math.round((currentIdx / steps.length) * 100) : 0;
   const activeDialog = openStep ? STEPS.find((s) => s.key === openStep) ?? null : null;
 
   const handleSaved = async () => {
     await onRefresh();
     setOpenStep(null);
+  };
+
+  const defer = async () => {
+    if (setupStep === "CAPITAL" || skipInFlight.current) return;
+    skipInFlight.current = true;
+    setDeferring(true);
+    setError("");
+    try {
+      await apiPost<WorkspaceSetup>("/config/setup/skip", { step: setupStep });
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Belum dapat menyimpan pilihan. Coba lagi.");
+    } finally {
+      skipInFlight.current = false;
+      setDeferring(false);
+    }
   };
 
   return (
@@ -89,15 +108,15 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
               Pengaturan Awal Koperasi
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight">
-              Lengkapi 3 langkah untuk memulai
+              Lengkapi pengaturan awal
             </h1>
             <p className="max-w-xl text-sm text-white/90">
-              Selesaikan pengaturan saldo awal, simpanan, dan pinjaman di bawah ini. Setelah selesai,
-              seluruh menu dan dashboard koperasi akan terbuka otomatis.
+              Lengkapi langkah yang tersedia dalam paket Anda. Simpanan dan pinjaman bisa diatur
+              nanti melalui Pengaturan agar Anda dapat mulai menggunakan dashboard.
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center rounded-full bg-white/20 px-3.5 py-1.5 text-sm font-bold backdrop-blur-sm">
-            Langkah {currentIdx + 1} dari {STEPS.length}
+            Langkah {currentIdx + 1} dari {steps.length}
           </span>
         </div>
 
@@ -113,11 +132,12 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
 
       {/* Vertical 1-2-3 timeline */}
       <ol className="space-y-0">
-        {STEPS.map((step, idx) => {
-          const isDone = idx < currentIdx;
+        {steps.map((step, idx) => {
+          const isDeferred = idx < currentIdx && completedSteps !== undefined && !completedSteps.includes(step.key);
+          const isDone = idx < currentIdx && !isDeferred;
           const isActive = idx === currentIdx;
           const isLocked = idx > currentIdx;
-          const isLast = idx === STEPS.length - 1;
+          const isLast = idx === steps.length - 1;
 
           return (
             <li key={step.key} className="relative flex gap-4 pb-5 last:pb-0">
@@ -137,7 +157,7 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
                   ) : isLocked ? (
                     <Lock className="h-4 w-4" />
                   ) : (
-                    step.number
+                    idx + 1
                   )}
                 </div>
                 {!isLast && (
@@ -170,9 +190,10 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
                         </Badge>
                       )}
                       {isActive && <Badge>Sedang dikerjakan</Badge>}
+                      {isDeferred && <Badge variant="outline">Diatur nanti</Badge>}
                       {isLocked && (
                         <Badge variant="outline" className="text-muted-foreground">
-                          Menunggu langkah {step.number - 1}
+                          Menunggu langkah {idx}
                         </Badge>
                       )}
                     </div>
@@ -180,21 +201,29 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
                   </div>
 
                   {isActive && (
-                    <Button onClick={() => setOpenStep(step.key)} className="shrink-0">
-                      {step.cta}
-                      <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <Button disabled={deferring} onClick={() => setOpenStep(step.key)}>
+                        {step.cta}
+                        <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      {step.key !== "CAPITAL" && (
+                        <Button variant="outline" disabled={deferring} onClick={defer}>
+                          {deferring ? "Menyimpan…" : "Atur nanti"}
+                        </Button>
+                      )}
+                    </div>
                   )}
 
-                  {isDone && (
+                  {(isDone || isDeferred) && (
                     <Button
                       variant="outline"
                       size="sm"
+                      disabled={deferring}
                       onClick={() => setOpenStep(step.key)}
                       className="shrink-0"
                     >
                       <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Ubah
+                      {isDeferred ? "Atur" : "Ubah"}
                     </Button>
                   )}
                 </div>
@@ -203,6 +232,8 @@ export function SetupTimeline({ setupStep, onRefresh }: SetupTimelineProps) {
           );
         })}
       </ol>
+      {unavailableSteps.length > 0 && <p className="text-sm text-muted-foreground">Langkah yang tidak tersedia dalam paket Anda dilewati otomatis.</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {/* Step detail dialog */}
       <Dialog open={openStep !== null} onOpenChange={(open) => !open && setOpenStep(null)}>
