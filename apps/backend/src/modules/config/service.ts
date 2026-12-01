@@ -622,27 +622,7 @@ export async function upsertWhitelabelConfig(tenantId: string, data: UpsertWhite
   });
 }
 
-export async function getWorkspaceSetup(tenantId: string) {
-  const where = { id: tenantId };
-  const select = { setupStep: true } as const;
-  const current = await db.tenant.findUniqueOrThrow({ where, select });
-  if (current.setupStep !== "SAVINGS" && current.setupStep !== "LOANS") return current;
-
-  // Products can already exist when an administrator returns to the guide.
-  return db.$transaction(async (tx) => {
-    if (current.setupStep === "SAVINGS") {
-      await tx.tenant.updateMany({
-        where: { ...where, setupStep: "SAVINGS", savingConfigs: { some: { isActive: true } } },
-        data: { setupStep: "LOANS" }
-      });
-    }
-    await tx.tenant.updateMany({
-      where: { ...where, setupStep: "LOANS", loanConfigs: { some: { isActive: true } } },
-      data: { setupStep: null }
-    });
-    return tx.tenant.findUniqueOrThrow({ where, select });
-  });
-}
+export { getWorkspaceSetup, skipWorkspaceSetupStep } from "./workspace-setup.js";
 
 // ── Modal Disetor ────────────────────────────────────────────────────────────
 // Permenkop UKM No. 2/2024 Pasal 12 mandatory-audit threshold (Rp5 miliar)

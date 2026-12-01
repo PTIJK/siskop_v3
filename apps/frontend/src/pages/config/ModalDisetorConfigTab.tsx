@@ -59,13 +59,14 @@ export function ModalDisetorConfigTab({ onSetupSaved }: { onSetupSaved?: () => P
   return (
     <Card data-setup-target={onSetupSaved ? "form" : undefined} tabIndex={onSetupSaved ? -1 : undefined} className="max-w-xl">
       <CardHeader>
-        <CardTitle className="text-base">Modal Disetor</CardTitle>
+        <CardTitle className="text-base">Informasi Modal Disetor</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           {apiError && <FormError error={apiError} />}
           <p className="text-sm text-muted-foreground">
             Masukkan total modal yang sudah disetor sesuai catatan koperasi.
+            {" "}Nominal ini belum menambah saldo kas atau pembukuan. Saldo awal dicatat melalui proses pembukuan tersendiri.
           </p>
 
           <div className="space-y-1.5 max-w-xs">

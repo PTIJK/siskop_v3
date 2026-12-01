@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { CooperativeType, EQUITY_CLASSES } from "@siskop/types";
 
+export const skipWorkspaceSetupSchema = z.object({ step: z.enum(["SAVINGS", "LOANS"]) }).strict();
+
 // ── Units ────────────────────────────────────────────────────────────────────
 
 export const createUnitSchema = z.object({

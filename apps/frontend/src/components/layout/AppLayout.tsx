@@ -1,4 +1,4 @@
-import type { TenantSetupStep } from "@siskop/types";
+import type { WorkspaceSetup } from "@siskop/types";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiRequestError } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function AppLayout() {
     queryKey: ["workspace-setup", user?.tenantId],
     queryFn: async () => {
       try {
-        return await apiFetch<{ setupStep: TenantSetupStep | null }>("/config/setup");
+        return await apiFetch<WorkspaceSetup>("/config/setup");
       } catch (error) {
         // The setup endpoint may be absent while the previous backend version is still running.
         if (error instanceof ApiRequestError && error.status === 404 && error.message === "Endpoint not found") {
@@ -54,6 +54,7 @@ export function AppLayout() {
 
   async function refreshSetup() {
     const result = await setup.refetch();
+    if (result.isError) throw result.error;
     if (result.isSuccess && result.data.setupStep === null) {
       toast({ title: "Pengaturan awal selesai" });
       navigate("/dashboard", { replace: true });
@@ -147,7 +148,8 @@ export function AppLayout() {
             </div>
           )}
           {setupStep ? (
-            <SetupTimeline setupStep={setupStep} onRefresh={refreshSetup} />
+            <SetupTimeline setupStep={setupStep} completedSteps={setup.data?.completedSteps}
+              unavailableSteps={setup.data?.unavailableSteps} onRefresh={refreshSetup} />
           ) : (
             <Suspense fallback={<PageLoading />}>
               <Outlet />

@@ -11,6 +11,7 @@ import {
   createRoleSchema,
   importHolidaysSchema,
   listHolidaysQuerySchema,
+  skipWorkspaceSetupSchema,
   updateOperatingDaysSchema,
   createUnitSchema,
   updateAccountSchema,
@@ -31,6 +32,7 @@ import {
   generateStandardCoa,
   getModalDisetor,
   getWorkspaceSetup,
+  skipWorkspaceSetupStep,
   getSelfRegistrationConfig,
   getShuDistributionConfig,
   getUnpostedJournalSummary,
@@ -74,6 +76,17 @@ export function configRoutes(): Router {
     requirePermission("config", "update"),
     handle(async (req, res) => {
       const setup = await getWorkspaceSetup(authClaims(req).tenantId);
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: setup, meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/setup/skip",
+    requirePermission("config", "update"),
+    handle(async (req, res) => {
+      const { step } = skipWorkspaceSetupSchema.parse(req.body);
+      const setup = await skipWorkspaceSetupStep(authClaims(req).tenantId, step);
       res.set("Cache-Control", "private, no-store");
       res.json({ success: true, data: setup, meta: res.locals.meta });
     })
