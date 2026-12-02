@@ -12,6 +12,13 @@ All frontend code owned by the public signup flow lives here:
 - `metadata.ts`: page titles and metadata, restored when the feature unmounts.
 - `workspace.ts` and `env.d.ts`: public/tenant host selection and Vite environment support.
 
+Landing pricing cards read the published package prices, limits, features, and
+enabled billing cycles. Each paid card selects its own billing cycle and carries
+that selection and any referral code into registration. The internal `free`
+package appears as Trial; its 72-hour duration after platform approval is currently
+fixed in the backend, rather than a pricing setting. Custom remains available in
+registration but is not promoted in the landing pricing section.
+
 Cooperative NIK lookup uses the public ODS search form and checks the exact NIK,
 name, and legal registration number. A matching identity does not establish the
 cooperative's operational status or the status of its NIK certificate. Registration
