@@ -79,7 +79,7 @@ describe("getTunggakanAngsuran", () => {
     await request(app())
       .post("/api/loans")
       .set(bearer(admin.accessToken))
-      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 1, disbursedAt: "2025-01-01" });
+      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 1, disbursedAt: "2025-01-01", acknowledgeBmpp: true }).expect(201);
     const market = await request(app()).post("/api/market/markets").set(bearer(admin.accessToken)).send({ name: "Pasar Tunggakan" });
     const stall = await request(app())
       .post("/api/market/stalls")

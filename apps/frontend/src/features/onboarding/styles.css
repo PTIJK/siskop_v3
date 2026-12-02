@@ -455,6 +455,10 @@
 :where(.marketing) .marketing-footer p {
   margin-right: auto;
 }
+:where(.marketing) .footer-contact {
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
 :where(.marketing) .reveal {
   animation: none;
 }
@@ -998,6 +1002,9 @@
     width: 100%;
     font-size: 11px;
   }
+  :where(.marketing) .marketing-footer .footer-contact {
+    flex-basis: 100%;
+  }
   :where(.marketing) .signup-steps {
     padding: 20px 0 45px;
     gap: 55px;
@@ -1318,4 +1325,19 @@
 }
 :where(.marketing) .checkout-status .payment-instructions h2 {
   font-weight: 700;
+}
+:where(.marketing) .checkout-actions-contact {
+  flex-direction: column;
+  gap: 10px;
+}
+:where(.marketing) .checkout-actions-contact > * {
+  width: 100%;
+  border-radius: 10px;
+  font-size: 14px;
+}
+:where(.marketing) .checkout-contact-note {
+  margin-top: 12px;
+  color: var(--muted-mint);
+  font-size: 12px;
+  text-align: center;
 }

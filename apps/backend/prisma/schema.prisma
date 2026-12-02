@@ -695,12 +695,20 @@ model CheckoutAttempt {
 }
 
 enum TenantSetupStep {
+  UNIT
+  BOOKKEEPING
+  CALENDAR
+  TEAM
+  DATA
   CAPITAL
   SAVINGS
   LOANS
 }
 
 model Tenant {
+  trialRequestedAt           DateTime?
+  trialApprovedAt            DateTime?
+  trialEndsAt                DateTime?
   setupStep                  TenantSetupStep?
   id                         String               @id @default(cuid())
   // Last JournalEntry.entryNo handed out; bumped atomically inside the posting transaction.

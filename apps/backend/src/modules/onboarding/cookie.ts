@@ -19,7 +19,7 @@ function secret(): string {
  * beyond reading that status. Never store a bare id here.
  */
 export function setRegistrationCookie(res: Response, tenantId: string): void {
-  res.cookie(REGISTRATION_COOKIE, jwt.sign({ tenantId, typ: "onboarding" }, secret(), { expiresIn: "7d", audience: AUDIENCE }), {
+  res.cookie(REGISTRATION_COOKIE, registrationToken(tenantId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -32,15 +32,26 @@ export function clearRegistrationCookie(res: Response): void {
   res.clearCookie(REGISTRATION_COOKIE, { path: REGISTRATION_COOKIE_PATH });
 }
 
-export function tenantFromRegistrationCookie(req: Request): string {
+export function registrationToken(tenantId: string): string {
+  return jwt.sign({ tenantId, typ: "onboarding" }, secret(), { expiresIn: "7d", audience: AUDIENCE });
+}
+
+export function registrationUrl(tenantId: string): string {
+  const url = new URL("/checkout", process.env.PUBLIC_APP_URL ?? "http://localhost:3000");
+  url.hash = new URLSearchParams({ registration: registrationToken(tenantId) }).toString();
+  return url.toString();
+}
+
+export function tenantFromRegistrationToken(token: unknown): string {
   try {
-    const token: unknown = req.cookies?.[REGISTRATION_COOKIE];
     if (typeof token !== "string") throw new Error("missing");
-    const parsed = z
-      .object({ tenantId: z.string().min(1), typ: z.literal("onboarding") })
-      .parse(jwt.verify(token, secret(), { audience: AUDIENCE }));
-    return parsed.tenantId;
+    return z.object({ tenantId: z.string().min(1), typ: z.literal("onboarding") })
+      .parse(jwt.verify(token, secret(), { audience: AUDIENCE })).tenantId;
   } catch {
     throw unauthorized("Lanjutkan pendaftaran untuk melihat status pembayaran");
   }
+}
+
+export function tenantFromRegistrationCookie(req: Request): string {
+  return tenantFromRegistrationToken(req.cookies?.[REGISTRATION_COOKIE]);
 }

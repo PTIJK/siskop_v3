@@ -1,6 +1,7 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { isPokokSavingType } from "@siskop/types";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -53,6 +54,8 @@ type Step2Form = z.infer<typeof step2Schema>;
 
 export function NewLoanPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
 
@@ -103,7 +106,7 @@ export function NewLoanPage() {
 
   useEffect(() => {
     apiFetch<LoanConfig[]>("/loans/configs")
-      .then((data) => setConfigs(data.filter((c) => c.isActive)))
+      .then((data) => { setConfigs(data.filter((c) => c.isActive)); setConfigsLoaded(true); })
       .catch((err) => {
         const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
         toast({ title: "Gagal memuat jenis pembiayaan", description: message, variant: "destructive" });
@@ -318,6 +321,12 @@ export function NewLoanPage() {
         breadcrumb={[{ label: "Pinjaman", href: "/loans" }, { label: "Pinjaman baru" }]}
       />
 
+      {configsLoaded && configs.length === 0 && (
+        <div role="note" className="max-w-xl space-y-3 rounded-lg border p-4">
+          <p>Belum ada produk pinjaman. Admin koperasi perlu menyiapkannya sebelum pinjaman pertama dibuat.</p>
+          {can("config", "update") && <Button asChild variant="outline"><Link to="/config?tab=loans">Atur produk pinjaman</Link></Button>}
+        </div>
+      )}
       <Stepper steps={STEPS} current={step - 1} />
 
       {step === 1 && (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Check, Clock3, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Check, Clock3, Loader2, Mail, RefreshCw } from "lucide-react";
 import type { RegistrationStatus } from "@siskop/types";
+import { nexcoopEmailLink } from "@siskop/types";
 import { MarketingShell } from "../components/MarketingShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,13 +14,11 @@ import { formatTaxRate } from "../registration";
 const POLL_MS = 5000;
 const date = (iso: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(iso));
 
-/**
- * Where a new koperasi lands after registering. A free one is already active; a
- * paid one shows its invoice and how to pay it, and flips to active once the
- * platform owner confirms the payment.
- */
 export default function StatusPage() {
   const navigate = useNavigate();
+  const [registrationToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("registration"));
+  const user = useAuth((s) => s.user);
+  const accessToken = useAuth((s) => s.accessToken);
   const clear = useAuth((s) => s.clear);
   const [status, setStatus] = useState<RegistrationStatus | null>(null);
   const [error, setError] = useState("");
@@ -39,15 +38,19 @@ export default function StatusPage() {
   }, []);
 
   useEffect(() => {
-    void update();
-  }, [update]);
+    if (!registrationToken) { void update(); return; }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    void onboardingApi<RegistrationStatus>("/resume-link", { token: registrationToken })
+      .then((data) => { setStatus(data); setNeedsResume(false); setError(""); })
+      .catch(() => setNeedsResume(true));
+  }, [registrationToken, update]);
   useEffect(() => {
-    if (status?.status !== "PENDING_PAYMENT") return;
+    if (status?.status !== "PENDING_PAYMENT" && status?.trial?.state !== "PENDING_APPROVAL") return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && !running.current) void update();
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [status?.status, update]);
+  }, [status?.status, status?.trial?.state, update]);
 
   async function check() {
     if (running.current) return;
@@ -59,30 +62,39 @@ export default function StatusPage() {
   }
 
   function enter() {
+    if (user?.tenantId === status?.tenantId && accessToken &&
+      (!status?.loginUrl || new URL(status.loginUrl).origin === window.location.origin)) {
+      navigate("/dashboard", { replace: true });
+      return;
+    }
     clear();
-    if (status?.loginUrl) window.location.replace(`${status.loginUrl}?registered=1`);
-    else navigate("/login?registered=1", { replace: true });
+    const registered = status?.trial?.state === "ACTIVE" ? "trial" : "1";
+    if (status?.loginUrl) window.location.replace(`${status.loginUrl}?registered=${registered}`);
+    else navigate("/login?registered=" + registered, { replace: true });
   }
 
-  const active = status?.status === "ACTIVE";
+  const awaitingApproval = status?.trial?.state === "PENDING_APPROVAL";
+  const expiredTrial = status?.trial?.state === "PAYMENT_ONLY";
+  const active = status?.status === "ACTIVE" && !awaitingApproval && !expiredTrial;
   const invoice = status?.invoice ?? null;
   const pendingInvoice = status?.status === "PENDING_PAYMENT" && invoice;
   const tax = formatTaxRate(invoice?.taxRate ?? null);
+  const showPaymentContact = Boolean(status && !needsResume && (pendingInvoice || expiredTrial));
 
   return (
     <MarketingShell>
       <main id='main-content' className='checkout-main content-width'>
         <section className='checkout-panel checkout-status' aria-live='polite'>
           <div className='status-icon' aria-hidden='true'>{active ? <Check /> : <Clock3 />}</div>
-          <h1>{needsResume ? "Lanjutkan pendaftaran" : active ? "Koperasi Anda sudah aktif" : error && !status ? "Status pendaftaran belum tersedia" : !status ? "Memeriksa pendaftaran…" : pendingInvoice ? "Selesaikan pembayaran" : "Tagihan belum tersedia"}</h1>
+          <h1>{needsResume ? "Lanjutkan pendaftaran" : active ? status?.trial?.state === "ACTIVE" ? "Trial Anda sudah aktif" : status?.invoice?.status === "PAID" ? "Pembayaran berhasil" : "Workspace Anda sudah aktif" : error && !status ? "Status pendaftaran belum tersedia" : !status ? "Memeriksa pendaftaran…" : awaitingApproval ? "Menunggu persetujuan trial" : expiredTrial ? "Masa trial berakhir" : pendingInvoice ? "Selesaikan pembayaran" : "Tagihan belum tersedia"}</h1>
           <p className='checkout-description'>
             {needsResume
               ? "Masuk dengan akun yang Anda gunakan saat mendaftar untuk melihat tagihan Anda."
               : active
-                ? "Masuk untuk membuka dashboard koperasi Anda."
+                ? "Masuk dengan akun yang digunakan saat mendaftar untuk membuka workspace koperasi Anda."
                 : pendingInvoice
-                  ? "Koperasi Anda akan aktif setelah pembayaran dikonfirmasi."
-                  : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
+                  ? "Workspace akan aktif setelah pembayaran dikonfirmasi."
+                  : awaitingApproval ? "Admin platform sedang memverifikasi pendaftaran Anda. Trial tiga hari dimulai setelah disetujui." : expiredTrial ? "Hubungi tim NexCoop melalui email untuk melanjutkan langganan." : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
           </p>
 
           {status && !needsResume ? (
@@ -109,6 +121,7 @@ export default function StatusPage() {
                 <p>{status.tenantName}</p>
                 {status.odsVerifiedAt ? <Badge variant='ok' className='my-1'>Terverifikasi di ODS</Badge> : null}
                 <span>Paket {status.packageName}</span>
+                {status.trial?.endsAt && <p>Trial berakhir {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(status.trial.endsAt))} WIB.</p>}
               </div>
               {pendingInvoice ? (
                 <p className='checkout-due'>Bayar paling lambat <b>{date(pendingInvoice.dueDate)}</b>. Pendaftaran yang belum dibayar akan dihapus setelah tenggat.</p>
@@ -118,14 +131,14 @@ export default function StatusPage() {
 
           {status && pendingInvoice && !needsResume ? (
             <div className='payment-instructions'>
-              <h2>{status.paymentInstructions ? "Bayar melalui transfer" : "Petunjuk transfer belum tersedia"}</h2>
+              <h2>{status.paymentInstructions ? "Bayar melalui transfer" : "Pembayaran online sedang disiapkan"}</h2>
               {status.paymentInstructions ? (
                 <>
                   <p>{status.paymentInstructions}</p>
                   <small>Cantumkan nomor faktur {pendingInvoice.number} saat transfer.</small>
                 </>
               ) : (
-                <p>Tunggu petunjuk pembayaran dari tim SISKOP melalui email pendaftaran.</p>
+                <p>Untuk sementara, hubungi tim NexCoop melalui email untuk mendapatkan petunjuk pembayaran.</p>
               )}
             </div>
           ) : null}
@@ -136,7 +149,15 @@ export default function StatusPage() {
             </p>
           ) : null}
 
-          <div className='checkout-actions'>
+          <div className={`checkout-actions${showPaymentContact ? " checkout-actions-contact" : ""}`}>
+            {showPaymentContact && status && (
+              <Button asChild size='lg'>
+                <a href={nexcoopEmailLink(invoice ? `Pembayaran NexCoop ${invoice.number}` : "Perpanjangan trial NexCoop",
+                  `Halo tim NexCoop,\n\nNama koperasi: ${status.tenantName}\nPaket: ${status.packageName}${invoice ? `\nNomor faktur: ${invoice.number}` : ""}\n\nMohon petunjuk pembayaran.\n`)}>
+                  <Mail aria-hidden='true' /> Hubungi tim untuk pembayaran
+                </a>
+              </Button>
+            )}
             {needsResume ? (
               <Button asChild size='lg'>
                 <Link to='/checkout/resume'>
@@ -145,11 +166,11 @@ export default function StatusPage() {
               </Button>
             ) : active ? (
               <Button size='lg' onClick={enter}>
-                Lanjut ke halaman masuk <ArrowUpRight />
+                Masuk ke workspace <ArrowUpRight />
               </Button>
             ) : status ? (
               <Button size='lg' variant='outline' disabled={checking} onClick={() => void check()}>
-                {checking ? <Loader2 className='animate-spin' /> : <RefreshCw />} Periksa status pembayaran
+                {checking ? <Loader2 className='animate-spin' /> : <RefreshCw />} {awaitingApproval ? "Periksa status pendaftaran" : "Periksa status pembayaran"}
               </Button>
             ) : error ? (
               <Button variant='outline' onClick={() => void update()}>
@@ -159,6 +180,7 @@ export default function StatusPage() {
               <Loader2 className='mx-auto animate-spin' />
             )}
           </div>
+          {showPaymentContact && <p className='checkout-contact-note'>Nama koperasi{invoice ? " dan nomor faktur" : ""} akan terisi otomatis di email.</p>}
         </section>
       </main>
     </MarketingShell>

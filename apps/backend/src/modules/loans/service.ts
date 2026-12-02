@@ -1,3 +1,4 @@
+import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma } from "@prisma/client";
 import { addMonths, differenceInCalendarDays } from "date-fns";
 import { ErrorCode, type BmppHeadroom, type InstallmentFrequency, type LoanType, type RateType } from "@siskop/types";
@@ -66,7 +67,8 @@ export async function createLoanConfig(tenantId: string, data: CreateLoanConfigI
         isActive: true
       }
     });
-    await tx.tenant.updateMany({ where: { id: tenantId, setupStep: "LOANS" }, data: { setupStep: null } });
+    await tx.tenant.updateMany({ where: { id: tenantId, setupStep: "LOANS" }, data: { setupStep: "BOOKKEEPING" } });
+    await generateStandardCoaInTx(tx, tenantId);
     return config;
   });
 }

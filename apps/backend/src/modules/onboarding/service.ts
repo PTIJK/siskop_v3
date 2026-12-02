@@ -1,3 +1,4 @@
+import { trialAccess } from "./trial.js";
 import { matchesCooperativeRegistry } from "@siskop/types";
 import { lookupCooperative } from "./ods.js";
 import { randomBytes } from "node:crypto";
@@ -59,9 +60,7 @@ export function duplicateRegistrationMessage(target: unknown): string {
  * selection: the price is recomputed here from the published catalog, and
  * a request that names a price is rejected by the schema before this runs.
  *
- * A registration that costs nothing is active at once. One that costs anything
- * (a paid package, or a free package with a paid support plan) leaves the
- * koperasi inactive and the subscription PENDING_PAYMENT until an invoice is paid.
+ * Free registrations await trial approval. Paid registrations await payment.
  */
 async function createRegistration(input: unknown): Promise<{ tenantId: string; invoiceEmail: InvoiceEmailData | null }> {
   const data = registrationSchema.parse(input);
@@ -95,8 +94,9 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
         firstUnit
       });
       await tx.tenant.update({ where: { id: tenant.id }, data: {
-        isActive: free,
-        setupStep: "CAPITAL",
+        isActive: free && data.subscription.packageCode !== "free",
+        ...(data.subscription.packageCode === "free" ? { trialRequestedAt: new Date() } : {}),
+        setupStep: data.firstUnit ? "CAPITAL" : "UNIT",
         packageId: pkg.id,
         ...(odsVerified ? { odsVerifiedAt: new Date(), odsCooperativeNik: data.cooperativeNik } : {})
       } });
@@ -147,6 +147,7 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
       return {
         tenantId: tenant.id,
         invoiceEmail: {
+          tenantId: tenant.id,
           to: identity.email,
           adminName: data.adminName,
           tenantName: data.tenantName,
@@ -198,6 +199,11 @@ export async function status(tenantId: string): Promise<RegistrationStatus> {
     invoice?.status === "OPEN" ? await getPublishedCatalog().then((c) => c.snapshot.settings.paymentInstructions, () => null) : null;
 
   return {
+    tenantId: tenant.id,
+    trial: {
+      state: trialAccess(tenant),
+      endsAt: tenant.trialEndsAt?.toISOString() ?? null
+    },
     tenantName: tenant.name,
     odsVerifiedAt: tenant.odsVerifiedAt?.toISOString() ?? null,
     slug: tenant.slug,
@@ -251,7 +257,7 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
 
   const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, include: { subscription: true } });
   if (!tenant) throw unauthorized();
-  if (tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly) {
+  if (trialAccess(tenant) === "PENDING_APPROVAL" || trialAccess(tenant) === "PAYMENT_ONLY" || tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly) {
     return { next: "awaiting_payment" as const, tenantId: tenant.id, status: await status(tenant.id) };
   }
   if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");

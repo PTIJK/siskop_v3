@@ -27,8 +27,9 @@ export async function createMemberAs(accessToken: string, overrides: MemberOverr
 }
 
 /** A member with an active simpanan pokok — the precondition Loans requires before issuing any loan. */
-export async function createMemberWithPokokSaving(accessToken: string, overrides: MemberOverrides = {}) {
-  const member = await createMemberAs(accessToken, overrides);
+export async function createMemberWithPokokSaving(accessToken: string, overrides: MemberOverrides & { initialDeposit?: number } = {}) {
+  const { initialDeposit = 500_000, ...memberOverrides } = overrides;
+  const member = await createMemberAs(accessToken, memberOverrides);
   const config = await request(app())
     .post("/api/savings/configs")
     .set("Authorization", `Bearer ${accessToken}`)
@@ -36,7 +37,7 @@ export async function createMemberWithPokokSaving(accessToken: string, overrides
   await request(app())
     .post("/api/savings")
     .set("Authorization", `Bearer ${accessToken}`)
-    .send({ memberId: member.id, savingConfigId: config.body.data.id, initialDeposit: 500_000 });
+    .send({ memberId: member.id, savingConfigId: config.body.data.id, initialDeposit });
   return member;
 }
 

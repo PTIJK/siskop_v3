@@ -50,19 +50,19 @@ describe("workspace setup", () => {
   it("skips unavailable capital and zero-quota products without creating any financial data", async () => {
     mocks.entitlements.mockResolvedValue({ hasFeature: () => false, limits: { savingTypes: 0, loanTypes: 0 } });
     expect(await getWorkspaceSetup("tenant-a")).toEqual({
-      setupStep: null, completedSteps: [], unavailableSteps: ["CAPITAL", "SAVINGS", "LOANS"]
+      setupStep: "BOOKKEEPING", completedSteps: [], unavailableSteps: ["CAPITAL", "SAVINGS", "LOANS"]
     });
     expect(tenants.get("tenant-a")?.modalDisetor).toBeNull();
   });
 
   it("skips zero quotas even when configuration features are included", async () => {
     mocks.entitlements.mockResolvedValue({ hasFeature: () => true, limits: { savingTypes: 0, loanTypes: 0 } });
-    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: null, unavailableSteps: ["SAVINGS", "LOANS"] });
+    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: "BOOKKEEPING", unavailableSteps: ["SAVINGS", "LOANS"] });
   });
 
   it("skips missing configuration features even with unlimited quotas", async () => {
     mocks.entitlements.mockResolvedValue({ hasFeature: (key: string) => key === "paid_in_capital", limits: { savingTypes: null, loanTypes: null } });
-    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: null, unavailableSteps: ["SAVINGS", "LOANS"] });
+    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: "BOOKKEEPING", unavailableSteps: ["SAVINGS", "LOANS"] });
   });
 
   it.each(["off", "shadow"])("preserves available steps in %s enforcement mode", async (mode) => {
@@ -78,15 +78,24 @@ describe("workspace setup", () => {
 
   it("recognizes existing products and zero-valued capital as configured", async () => {
     Object.assign(tenants.get("tenant-a")!, { modalDisetor: "0", savingConfigs: [{ id: "saving-a" }], loanConfigs: [{ id: "loan-a" }] });
-    expect(await getWorkspaceSetup("tenant-a")).toMatchObject({ setupStep: null, completedSteps: ["CAPITAL", "SAVINGS", "LOANS"] });
+    expect(await getWorkspaceSetup("tenant-a")).toMatchObject({ setupStep: "BOOKKEEPING", completedSteps: ["CAPITAL", "SAVINGS", "LOANS"] });
   });
 
   it("persists deferral and never marks missing products as completed", async () => {
     await skipWorkspaceSetupStep("tenant-b", "SAVINGS");
     expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: "LOANS", completedSteps: ["CAPITAL"] });
     await skipWorkspaceSetupStep("tenant-b", "LOANS");
-    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: null, completedSteps: ["CAPITAL"] });
+    expect(await getWorkspaceSetup("tenant-b")).toMatchObject({ setupStep: "BOOKKEEPING", completedSteps: ["CAPITAL"] });
     expect(tenants.get("tenant-a")?.setupStep).toBe("CAPITAL");
+  });
+
+  it("persists the final setup stages without restarting an already completed workspace", async () => {
+    tenants.get("tenant-b")!.setupStep = "BOOKKEEPING";
+    for (const [step, next] of [["BOOKKEEPING", "CALENDAR"], ["CALENDAR", "TEAM"], ["TEAM", "DATA"], ["DATA", null]] as const) {
+      await skipWorkspaceSetupStep("tenant-b", step);
+      expect((await getWorkspaceSetup("tenant-b")).setupStep).toBe(next);
+    }
+    expect((await getWorkspaceSetup("tenant-b")).setupStep).toBeNull();
   });
 
   it("does not skip the next step on a repeated or stale request", async () => {

@@ -1,7 +1,11 @@
 import { emailPayloadSchema, escapeHtml, resendConfiguration, sendResendEmail, type EmailPayload } from "./resend.js";
 
+import { registrationUrl } from "./cookie.js";
+import { NEXCOOP_CONTACT_EMAIL } from "@siskop/types";
+
 export interface InvoiceEmailData {
   to: string;
+  tenantId: string;
   adminName: string;
   tenantName: string;
   packageName: string;
@@ -21,6 +25,7 @@ const idr = (amount: string) => new Intl.NumberFormat("id-ID", { style: "currenc
 const date = (d: Date) => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" }).format(d);
 
 export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPayload {
+  const statusUrl = registrationUrl(data.tenantId);
   const rows: [string, string][] = [
     ["Koperasi", data.tenantName],
     ["Paket", `${data.packageName} (${data.billingCycle === "MONTHLY" ? "bulanan" : "tahunan"})`],
@@ -29,7 +34,7 @@ export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPa
     ["Total", idr(data.total)],
     ["Jatuh tempo", date(data.dueDate)]
   ];
-  const instructions = data.paymentInstructions ?? "Petunjuk pembayaran akan dikirim oleh tim SISKOP.";
+  const instructions = data.paymentInstructions ?? `Hubungi ${NEXCOOP_CONTACT_EMAIL} untuk mendapatkan petunjuk pembayaran.`;
   const text = [
     `Halo ${data.adminName},`,
     "",
@@ -37,6 +42,9 @@ export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPa
     "",
     `Nomor faktur: ${data.invoiceNumber}`,
     ...rows.map(([label, value]) => `${label}: ${value}`),
+    "",
+    "Lanjutkan pembayaran atau masuk ke workspace:",
+    statusUrl,
     "",
     "Cara pembayaran:",
     instructions,
@@ -53,6 +61,7 @@ export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPa
 <p>Halo ${escapeHtml(data.adminName)},</p>
 <p style="line-height:1.7">Pendaftaran koperasi Anda diterima. Koperasi akan aktif setelah pembayaran faktur ini dikonfirmasi.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;font-size:14px">${rows.map(([label, value]) => `<tr><td style="padding:10px 0;border-bottom:1px solid #e7ece8;color:#52685d">${escapeHtml(label)}</td><td style="padding:10px 0;border-bottom:1px solid #e7ece8;text-align:right">${escapeHtml(value)}</td></tr>`).join("")}</table>
+<p><a href="${escapeHtml(statusUrl)}">Lihat pembayaran dan akses workspace</a></p>
 <p style="font-weight:700;margin-bottom:6px">Cara pembayaran</p>
 <p style="line-height:1.7;white-space:pre-line">${escapeHtml(instructions)}</p>
 <p style="margin-top:32px;line-height:1.7">Terima kasih,<br>Tim SISKOP</p>

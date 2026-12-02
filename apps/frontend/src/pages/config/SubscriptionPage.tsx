@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import type { PricingLimits, TenantSubscriptionInfo } from "@siskop/types";
+import { nexcoopEmailLink } from "@siskop/types";
 import { Check, Lock } from "lucide-react";
 import { usePublicPricing } from "@/features/onboarding/api";
 import { useSubscription } from "@/hooks/useEntitlements";
@@ -49,7 +50,8 @@ export function SubscriptionPage() {
   const [params] = useSearchParams();
   const highlight = params.get("fitur");
 
-  const header = <PageHeader title="Langganan" description="Paket, pemakaian, dan tagihan koperasi Anda." />;
+  const header = <PageHeader title="Langganan" description="Paket, pemakaian, dan tagihan koperasi Anda."
+    actions={<Button asChild variant="outline"><a href={nexcoopEmailLink("Bantuan langganan NexCoop", "Halo tim NexCoop,\n\nSaya membutuhkan bantuan terkait langganan koperasi.\n")}>Hubungi tim</a></Button>} />;
 
   if (isPending) {
     return (
@@ -142,9 +144,11 @@ export function SubscriptionPage() {
             <div>
               <p className="text-sm font-bold">Cara pembayaran</p>
               <p className="whitespace-pre-line text-sm text-muted-foreground">
-                {info.paymentInstructions ?? "Petunjuk pembayaran akan dikirim oleh tim SISKOP."}
+                {info.paymentInstructions ?? "Pembayaran online sedang disiapkan. Hubungi tim NexCoop melalui email untuk petunjuk pembayaran."}
               </p>
             </div>
+            <Button asChild><a href={nexcoopEmailLink(`Pembayaran NexCoop ${info.openInvoice.number}`,
+              `Halo tim NexCoop,\n\nNomor faktur: ${info.openInvoice.number}\nPaket: ${info.packageName}\n\nMohon petunjuk pembayaran.\n`)}>Hubungi tim untuk pembayaran</a></Button>
             <p className="text-xs text-muted-foreground">Setelah pembayaran dikonfirmasi oleh tim SISKOP, akses akan pulih otomatis.</p>
           </CardContent>
         </Card>

@@ -1,4 +1,5 @@
 import { emailPayloadSchema, escapeHtml, resendConfiguration, sendResendEmail, type EmailPayload } from "../../modules/onboarding/resend.js";
+import { NEXCOOP_CONTACT_EMAIL } from "@siskop/types";
 import { db } from "../db.js";
 
 const idr = (amount: string) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(amount));
@@ -111,7 +112,7 @@ export function buildRenewalEmail(data: RenewalEmailData, from: string): EmailPa
       ["Total", idr(data.total)],
       ["Jatuh tempo", date(data.dueDate)]
     ],
-    note: { title: "Cara pembayaran", body: data.paymentInstructions ?? "Petunjuk pembayaran akan dikirim oleh tim SISKOP." }
+    note: { title: "Cara pembayaran", body: data.paymentInstructions ?? `Hubungi ${NEXCOOP_CONTACT_EMAIL} untuk mendapatkan petunjuk pembayaran.` }
   });
   return emailPayloadSchema.parse({
     from,

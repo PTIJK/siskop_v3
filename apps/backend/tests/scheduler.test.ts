@@ -268,7 +268,7 @@ describe("POST /api/scheduler/run-daily", () => {
     const loan = await request(app())
       .post("/api/loans")
       .set("Authorization", `Bearer ${admin.accessToken}`)
-      .send({ memberId: member.id, loanConfigId: config.id, principalAmount: 1_000_000, termMonths: 6, disbursedAt: "2025-01-25" });
+      .send({ memberId: member.id, loanConfigId: config.id, principalAmount: 1_000_000, termMonths: 6, disbursedAt: "2025-01-25", acknowledgeBmpp: true }).expect(201);
     expect(loan.body.data.kolCategory).toBe("LANCAR");
 
     const res = await request(app()).post("/api/scheduler/run-daily").set(TOKEN_HEADER, TOKEN);

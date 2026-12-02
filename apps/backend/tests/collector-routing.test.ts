@@ -83,7 +83,7 @@ describe("recordLoanPayment with a collector context", () => {
     const loan = await request(app())
       .post("/api/loans")
       .set("Authorization", `Bearer ${admin.accessToken}`)
-      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6 });
+      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6, acknowledgeBmpp: true }).expect(201);
     const batch = await openBatch(admin.user.tenantId, admin.user.id);
 
     const result = await asActor(admin.user.tenantId, admin.user.id, () =>

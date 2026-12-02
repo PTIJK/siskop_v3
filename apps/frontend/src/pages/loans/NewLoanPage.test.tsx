@@ -8,6 +8,7 @@ vi.mock("@/api/client", () => ({
   apiFetch: mocks.fetch, apiFetchPage: mocks.page, apiPost: vi.fn(), ApiRequestError: class extends Error {}
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 
 const summary = (id = "budi") => ({ id, memberId: `MEM-${id}`, fullName: `Anggota ${id}`, accountNumber: `ACC-${id}` });
 const member = (id = "budi", savings: { savingConfig: { type: string }; isActive: boolean }[] = []) => ({ ...summary(id), savings });

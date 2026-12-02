@@ -13,6 +13,7 @@ import {
 } from "@siskop/types";
 import { apiFetch, apiDelete, apiPost, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSubscription } from "@/hooks/useEntitlements";
 import { useToast } from "@/hooks/use-toast";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -68,6 +69,7 @@ type FormValues = z.infer<typeof schema>;
 
 export function AccountMappingsTab() {
   const { can } = usePermissions();
+  const { data: subscription, isPending: subscriptionPending } = useSubscription();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [apiError, setApiError] = useState("");
@@ -198,10 +200,10 @@ export function AccountMappingsTab() {
         headerActions={
           can("accounting", "create") && (
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setAutoMapOpen(true)}>
+              {!subscriptionPending && (!subscription || subscription.features.includes("coa_standard_template")) && <Button variant="outline" onClick={() => setAutoMapOpen(true)}>
                 <Sparkles className="mr-2 h-4 w-4" />
                 Petakan Otomatis
-              </Button>
+              </Button>}
               <Button onClick={openCreate}>
                 <Plus className="mr-2 h-4 w-4" />
                 Tambah Pemetaan

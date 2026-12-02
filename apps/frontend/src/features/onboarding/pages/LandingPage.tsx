@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CycleToggle } from "../components/PackagePicker";
 import { errorMessage, rupiah, unitNames, usePublicPricing } from "../api";
-import { formatTaxRate, priceOf, recalledReferral, referralLink, rememberReferral, yearlySaving } from "../registration";
+import { activationMessage, formatTaxRate, priceOf, recalledReferral, referralLink, rememberReferral, yearlySaving } from "../registration";
 import "../landing.css";
 
 const featureChips = ["Anggota", "Simpanan", "Pinjaman", "Akuntansi", "Laporan", "Unit usaha", "Whitelabel"];
@@ -305,8 +305,8 @@ export default function LandingPage() {
                         <h3>{pkg.name}</h3>
                         <p>{pkg.isCustom ? "Susun sendiri fitur yang Anda butuhkan." : "Ruang untuk operasional koperasi Anda."}</p>
                         <div className='package-price'>
-                          {pkg.isCustom ? "Sesuai pilihan" : price === null ? "Gratis" : rupiah(price)}
-                          {!pkg.isCustom && price !== null ? <span> / {shown === "MONTHLY" ? "bulan" : "tahun"}</span> : null}
+                          {pkg.isCustom ? "Sesuai pilihan" : pkg.code === "free" ? "Trial gratis 3 hari" : rupiah(price ?? "0")}
+                          {!pkg.isCustom && pkg.code !== "free" && price !== null ? <span> / {shown === "MONTHLY" ? "bulan" : "tahun"}</span> : null}
                         </div>
                       </div>
                       <PackageFeatures pkg={pkg} catalog={catalog.data} />
@@ -319,7 +319,7 @@ export default function LandingPage() {
                             Daftar dengan paket ini <ArrowUpRight />
                           </Link>
                         </Button>
-                        <span>{price === null && !pkg.isCustom ? "Aktif segera setelah mendaftar." : "Aktif setelah pembayaran dikonfirmasi."}</span>
+                        <span>{activationMessage(pkg.code, pkg.isCustom || Number(price ?? 0) > 0)}</span>
                       </div>
                     </article>
                   );
@@ -337,7 +337,7 @@ export default function LandingPage() {
               ["Isi data koperasi", "Lengkapi data badan hukum dan buat akun pengurus."],
               [
                 "Periksa dan kirim",
-                "Paket gratis langsung aktif. Untuk paket berbayar, ikuti petunjuk pada tagihan pertama."
+                "Trial gratis 3 hari dimulai setelah persetujuan admin platform. Paket berbayar aktif setelah pembayaran dikonfirmasi."
               ]
             ].map(([title, description], index) => (
               <li key={title}>
@@ -370,7 +370,7 @@ export default function LandingPage() {
         <section className='lp-cta content-width reveal' aria-labelledby='cta-title'>
           <ShieldCheck aria-hidden='true' />
           <h2 id='cta-title'>Siap membawa koperasi Anda naik kelas?</h2>
-          <p>Mulai dari paket gratis, tingkatkan kapan pun koperasi Anda siap.</p>
+          <p>Coba gratis selama 3 hari setelah persetujuan admin platform.</p>
           <Button asChild size='lg'>
             <a href='#paket' onClick={() => track("cta_pricing_click", { location: "cta", label: "temukan_paket" })}>
               Temukan paket Anda <ArrowUpRight />

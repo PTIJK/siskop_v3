@@ -1,0 +1,1 @@
+ALTER TABLE "Tenant" ADD COLUMN "trialRequestedAt" TIMESTAMP(3), ADD COLUMN "trialApprovedAt" TIMESTAMP(3), ADD COLUMN "trialEndsAt" TIMESTAMP(3);

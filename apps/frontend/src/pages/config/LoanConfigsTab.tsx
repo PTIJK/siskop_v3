@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { LoanConfig } from "@siskop/types";
 import { apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useEntitlements } from "@/hooks/useEntitlements";
+import { SUBSCRIPTION_KEY, useEntitlements } from "@/hooks/useEntitlements";
 import { QuotaBadge } from "@/components/shared/QuotaBadge";
 import { useToast } from "@/hooks/use-toast";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
@@ -33,6 +33,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export function LoanConfigsTab({ onSetupSaved }: { onSetupSaved?: () => Promise<void> }) {
+  const queryClient = useQueryClient();
   const { can } = usePermissions();
   const { quota } = useEntitlements();
   const { toast } = useToast();
@@ -90,6 +91,7 @@ export function LoanConfigsTab({ onSetupSaved }: { onSetupSaved?: () => Promise<
       }
       setDialogOpen(false);
       void refetch();
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
       if (onSetupSaved) await onSetupSaved();
     } catch (err) {
       setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");

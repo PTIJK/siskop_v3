@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { buildTenantTemplate } from "../src/modules/migration/template.js";
 import { readExcelDraft } from "../src/modules/migration/excel-draft.js";
 
 describe("tenant Excel draft reader", () => {
@@ -122,4 +123,17 @@ describe("tenant Excel draft reader", () => {
     forged.writeUInt32LE(1, directory + 24);
     await expect(readExcelDraft(forged)).rejects.toThrow("File Excel tidak dapat dibaca");
   });
+});
+
+it("reads the downloadable tenant template without importing configuration headers as financial rows", async () => {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await buildTenantTemplate() as never);
+  const members = workbook.getWorksheet("3_Anggota")!;
+  const values: Record<string, string> = {
+    fullName: "Anggota Template", nik: "3171234567890099", address: "Jalan Template Nomor 1",
+    birthPlace: "Jakarta", birthDate: "1990-01-01", occupation: "Wiraswasta"
+  };
+  members.getRow(1).eachCell((cell, column) => { members.getCell(4, column).value = values[String(cell.value)] ?? null; });
+  const parsed = await readExcelDraft(Buffer.from(await workbook.xlsx.writeBuffer()));
+  expect(parsed.counts).toEqual({ anggota: 1, simpanan: 0, pinjaman: 0, neraca: 0, kas: 0, lainnya: 0 });
 });
