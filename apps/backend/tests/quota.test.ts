@@ -1,4 +1,5 @@
 import request from "supertest";
+import ExcelJS from "exceljs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
 import { clearEntitlementCache, getUsage } from "../src/lib/pricing/entitlements.js";
@@ -7,6 +8,7 @@ import { app, createMemberAs, DEFAULT_MEMBER, setupTenant } from "./helpers.js";
 import { attachSubscription, resetCatalog, seedCatalog } from "./billing-fixture.js";
 
 vi.mock("../src/modules/onboarding/firebase.js", () => ({
+  firebaseAuth: () => ({ createUser: vi.fn(async () => ({})), deleteUser: vi.fn(async () => {}) }),
   verifyFirebaseIdentity: vi.fn(async (uid: string) => ({ uid, email: "invitee@quota.test", provider: "google.com", authTime: Math.floor(Date.now() / 1000), emailVerified: true })),
   assertFirebaseSession: vi.fn(async () => {})
 }));
@@ -70,6 +72,33 @@ describe("members", () => {
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
     expect(results.filter((r) => r.status === 403)).toHaveLength(3);
     expect((await getUsage(t.tenantId)).members).toBe(1);
+  });
+
+  it("rejects an Excel batch above quota without partially importing or completing setup", async () => {
+    const t = await tenantWithLimits({ members: 1 });
+    await db.tenant.update({ where: { id: t.tenantId }, data: { setupStep: "DATA" } });
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: t.tenantId } });
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Anggota").addRows([
+      ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+      ...[1, 2].map(n => {
+        const row = member(n);
+        return [row.fullName, row.nik, row.address, row.birthPlace, row.birthDate, row.occupation];
+      })
+    ]);
+    const uploaded = await request(app()).post("/api/excel-imports").auth(t.accessToken, { type: "bearer" })
+      .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "kuota.xlsx");
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(200);
+    const endpoint = `/api/excel-imports/${uploaded.body.data.id}/apply`;
+    const settings = { group: "anggota", unitId: unit.id };
+    const preview = await t.post(endpoint + "/preview", settings);
+    expect(preview.body.data.ready).toBe(2);
+    const result = await t.post(endpoint + "/commit", { settings, token: preview.body.data.token });
+    expect(result.status, JSON.stringify(result.body)).toBe(403);
+    expect(result.body.error.code).toBe("QUOTA_EXCEEDED");
+    expect(await db.member.count({ where: { tenantId: t.tenantId } })).toBe(0);
+    expect(await db.excelImportReceipt.count({ where: { tenantId: t.tenantId } })).toBe(0);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: t.tenantId } })).setupStep).toBe("DATA");
   });
 
   it("blocks approving a self-registration request that would exceed the limit", async () => {

@@ -1,3 +1,4 @@
+import { TrialApprovals } from "./TrialApprovals";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -208,6 +209,7 @@ export function PlatformTenantsPage() {
     <div className="space-y-6">
       <PageHeader title="Koperasi" description="Kelola seluruh koperasi (tenant) yang terdaftar di platform" />
 
+      <TrialApprovals />
       <DataTable
         columns={columns}
         data={data ?? []}

@@ -1,3 +1,8 @@
+import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
+import { db } from "../../lib/db.js";
+import { TRIAL_MS } from "../onboarding/trial.js";
+import { conflict } from "../../lib/errors.js";
+import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
@@ -56,6 +61,43 @@ export function platformRoutes(): Router {
   // Referral partners: application review (approve / reject) and, later, payouts.
   router.use("/partners", partnerAdminRoutes());
   router.use(referralAdminRoutes());
+
+  router.get(
+    "/trials",
+    handle(async (_req, res) => {
+      const data = await db.tenant.findMany({
+        where: { trialRequestedAt: { not: null }, trialApprovedAt: null },
+        select: { id: true, name: true, trialRequestedAt: true, trialApprovedAt: true, trialEndsAt: true },
+        orderBy: { trialRequestedAt: "desc" },
+        take: 100
+      });
+      res.json({ success: true, data, meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/tenants/:id/approve-trial",
+    handle(async (req, res) => {
+      const tenantId = requireParam(req, "id");
+      const now = new Date();
+      const data = await db.$transaction(async (tx) => {
+        const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
+        if (!tenant?.trialRequestedAt) throw conflict("Koperasi ini bukan pendaftar trial.");
+        if (tenant.trialApprovedAt) return tenant;
+        const updated = await tx.tenant.updateMany({
+          where: { id: tenantId, trialApprovedAt: null },
+          data: { isActive: true, trialApprovedAt: now, trialEndsAt: new Date(now.getTime() + TRIAL_MS) }
+        });
+        if (updated.count) await recordAudit(tx, {
+          action: "trial.approve", entityType: "Tenant", entityId: tenantId,
+          after: { approvedAt: now.toISOString() }
+        });
+        return tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+      });
+      if (data.trialEndsAt) await sendTrialAccessEmail(tenantId, data.trialEndsAt);
+      res.json({ success: true, data: { approvedAt: data.trialApprovedAt, endsAt: data.trialEndsAt }, meta: res.locals.meta });
+    })
+  );
 
   router.get(
     "/tenants/:id/subscription",

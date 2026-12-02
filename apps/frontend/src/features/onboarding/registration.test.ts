@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicPricingCatalog } from "@siskop/types";
 import {
+  activationMessage,
   buildRegistration,
   formatTaxRate,
   normalizeRegistrationNo,
@@ -17,6 +18,18 @@ import {
   yearlySaving,
   type RegistrationForm
 } from "./registration";
+
+describe("registration activation message", () => {
+  it.each([
+    ["free", false, "Trial gratis 3 hari dimulai setelah persetujuan admin platform."],
+    ["free", true, "Trial memerlukan persetujuan admin platform. Selesaikan pembayaran sesuai faktur."],
+    ["small", false, "Paket aktif setelah pendaftaran."],
+    ["small", true, "Paket aktif setelah pembayaran dikonfirmasi."],
+    ["custom", false, "Paket aktif setelah pendaftaran."]
+  ] as const)("describes %s with payment required = %s", (packageCode, requiresPayment, expected) => {
+    expect(activationMessage(packageCode, requiresPayment)).toBe(expected);
+  });
+});
 
 describe("cooperative operating principle suggestion", () => {
   it.each([

@@ -219,3 +219,28 @@ describe("POST /api/webhooks/payments/:provider", () => {
     expect(await withoutTenantScope(async () => db.payment.count({ where: { tenantId: tenant.id } }))).toBe(0);
   });
 });
+
+describe("trial payment boundaries", () => {
+  it("does not bypass trial approval when support is paid on the Free package", async () => {
+    const { tenant, invoice } = await makeSubscribedTenant({ tag: "TRIALSUP", packageCode: "free", supportPlanCode: "SP1" });
+    await db.tenant.update({ where: { id: tenant.id }, data: { trialRequestedAt: new Date(), isActive: false } });
+    await confirmPayment(invoice!.id);
+    const saved = await db.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
+    expect(saved.isActive).toBe(false);
+    expect(saved.trialRequestedAt).not.toBeNull();
+    expect(await db.notification.count({ where: { relatedTenantId: tenant.id } })).toBe(0);
+  });
+
+  it("activates the same workspace and ends the trial after a paid-package registration invoice", async () => {
+    const { tenant, invoice } = await makeSubscribedTenant({ tag: "TRIALUPGRADE", packageCode: "small" });
+    await db.tenant.update({ where: { id: tenant.id }, data: {
+      trialRequestedAt: new Date(0), trialApprovedAt: new Date(0), trialEndsAt: new Date(1)
+    } });
+    await confirmPayment(invoice!.id);
+    const saved = await db.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
+    expect(saved.isActive).toBe(true);
+    expect(saved.trialRequestedAt).toBeNull();
+    expect(saved.trialApprovedAt).toBeNull();
+    expect(saved.trialEndsAt).toBeNull();
+  });
+});

@@ -18,6 +18,7 @@ import { track } from "@/lib/analytics";
 import { errorMessage, onboardingApi, pricingApi, usePublicPricing, useReferralCheck } from "../api";
 import { clearFirebaseIdentity, firebaseError, identityToken } from "../firebase";
 import {
+  activationMessage,
   buildRegistration,
   normalizeRegistrationNo,
   parseDeepLink,
@@ -175,7 +176,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     <>
       <QuoteSummary quote={quote.data} taxRate={catalog.settings.taxRate} loading={quote.isFetching} compact={step === 3} />
       {quote.isError ? <div><p className='form-error' role='alert'>{errorMessage(quote.error)}</p><Button type='button' variant='outline' onClick={() => void quote.refetch()}>Hitung ulang tagihan</Button></div> : null}
-      {quote.data ? <p className='payment-note'>{free ? "Paket ini langsung aktif setelah pendaftaran." : "Paket aktif setelah pembayaran dikonfirmasi."}</p> : null}
+      {quote.data ? <p className='payment-note'>{activationMessage(selection.packageCode, !free)}</p> : null}
     </>
   );
   const editDetails = (next: 1 | 2) => {

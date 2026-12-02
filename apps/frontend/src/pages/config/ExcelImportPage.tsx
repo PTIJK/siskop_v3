@@ -10,7 +10,7 @@ import {
   type ExcelImportRecord,
   type ExcelImportSummary
 } from "@siskop/types";
-import { apiFetch, apiUpload } from "@/api/client";
+import { apiDownload, apiFetch, apiUpload } from "@/api/client";
 import { matchesQuery } from "@/components/layout/nav";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +62,16 @@ function ImportInbox({ tenantId }: { tenantId: string }) {
     queryKey: [...queryKey, page],
     queryFn: () => apiFetch<{ drafts: ExcelImportSummary[]; hasMore: boolean }>(API + "?page=" + page)
   });
+  const template = useMutation({
+    mutationFn: () => apiDownload(API + "/template"),
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = "NexCoop-Template-Migrasi.xlsx";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  });
   const upload = useMutation({
     mutationFn: (file: File) => {
       const form = new FormData();
@@ -107,11 +117,13 @@ function ImportInbox({ tenantId }: { tenantId: string }) {
                   upload.mutate(file);
                 }}
               />
+              <Button variant="outline" disabled={template.isPending} onClick={() => template.mutate()}>Unduh template</Button>
               <Button variant="brand" aria-describedby="upload-format" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
                 <Upload aria-hidden="true" /> Pilih file Excel
               </Button>
               <span id="upload-format" className="text-xs text-muted-foreground">.xlsx · Maks. 10 MB</span>
             </div>
+            {template.isError && <p role="alert" className="text-destructive">{errorText(template.error)}</p>}
             {upload.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">Membaca dan menyimpan draf…</p>}
             {(fileError || upload.isError) && <p role="alert" className="mt-3 text-sm text-destructive">{fileError || errorText(upload.error)}</p>}
           </div>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
 import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { clearCatalogCache } from "../src/lib/pricing/catalog.js";
-import { clearEntitlementCache, getTenantEntitlements } from "../src/lib/pricing/entitlements.js";
+import { clearEntitlementCache, getTenantEntitlements, precheckQuota } from "../src/lib/pricing/entitlements.js";
 import { loadPricingSeed, parsePricingSeed } from "../src/lib/pricing/seed.js";
 import { app, createPlatformAdminSession, setupTenant } from "./helpers.js";
 import { seedJson } from "./pricing-fixture.js";
@@ -489,6 +489,26 @@ describe("tenant subscription (platform admin)", () => {
 
     expect(res.body.data.amountPerCycle).toBe("0.00");
     expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).nextBillingDate).toBeNull();
+  });
+
+  it("unlocks the same trial workspace and removes its one-user limit only after paid activation", async () => {
+    const session = await setupTenant({ slug: "trial-admin-upgrade", registrationNo: "TRIAL-ADMIN-UPGRADE" });
+    const tenantId = session.user.tenantId;
+    await db.tenant.update({ where: { id: tenantId }, data: {
+      isActive: false, trialRequestedAt: new Date(0), trialApprovedAt: new Date(0), trialEndsAt: new Date(1)
+    } });
+    await putSub(tenantId, { packageCode: "free", billingCycle: "MONTHLY", status: "ACTIVE" }).expect(200);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).trialRequestedAt).not.toBeNull();
+    await db.tenantSubscription.update({ where: { tenantId }, data: { status: "PENDING_PAYMENT" } });
+    await putSub(tenantId, { packageCode: "small", billingCycle: "MONTHLY" }).expect(200);
+    await expect(precheckQuota(tenantId, "USERS")).rejects.toThrow();
+    expect((await request(app()).get("/api/config/setup").auth(session.accessToken, { type: "bearer" })).status).toBe(403);
+
+    await putSub(tenantId, { packageCode: "small", billingCycle: "MONTHLY", status: "ACTIVE" }).expect(200);
+    const saved = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(saved).toMatchObject({ isActive: true, trialRequestedAt: null, trialApprovedAt: null, trialEndsAt: null });
+    expect((await request(app()).get("/api/config/setup").auth(session.accessToken, { type: "bearer" })).status).toBe(200);
+    await expect(precheckQuota(tenantId, "USERS")).resolves.toBeUndefined();
   });
 
   it("stores limit overrides and reflects them in entitlements", async () => {

@@ -100,7 +100,7 @@ async function disburseLoan(
   return request(app())
     .post("/api/loans")
     .set("Authorization", `Bearer ${accessToken}`)
-    .send({ termMonths: 12, ...data });
+    .send({ termMonths: 12, acknowledgeBmpp: true, ...data });
 }
 
 /**
@@ -162,7 +162,7 @@ async function setupDisbursementMapping(accessToken: string, loanConfigId: strin
 }
 
 describe("GET /api/ksu/consolidated", () => {
-  it("returns per-unit ASET totals matching each unit's disbursed loan principal, plus a tenant-wide total", async () => {
+  it("includes posted opening deposits and loan principal in per-unit and tenant-wide ASET totals", async () => {
     const admin = await setupTenant();
     const unitA = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: admin.user.tenantId } });
     const unitB = await createSecondUnit(admin.accessToken);
@@ -193,12 +193,12 @@ describe("GET /api/ksu/consolidated", () => {
       .set("Authorization", `Bearer ${admin.accessToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.totalAssets).toBe(13_000_000);
+    expect(res.body.data.totalAssets).toBe(14_000_000);
     expect(res.body.data.byUnit).toHaveLength(2);
 
     const unitATotal = res.body.data.byUnit.find((u: { unitId: string }) => u.unitId === unitA.id);
     const unitBTotal = res.body.data.byUnit.find((u: { unitId: string }) => u.unitId === unitB.id);
-    expect(unitATotal?.assets).toBe(5_000_000);
+    expect(unitATotal?.assets).toBe(6_000_000);
     expect(unitATotal?.unitName).toBe(unitA.name);
     expect(unitBTotal?.assets).toBe(8_000_000);
     expect(unitBTotal?.unitName).toBe(unitB.name);
@@ -295,8 +295,8 @@ describe("GET /api/ksu/consolidated", () => {
 
     const kspTotal = res.body.data.byUnit.find((u: { unitId: string }) => u.unitId === unitKsp.id);
     const tokoTotal = res.body.data.byUnit.find((u: { unitId: string }) => u.unitId === unitToko.id);
-    expect(kspTotal?.assets).toBe(5_000_000);
+    expect(kspTotal?.assets).toBe(5_500_000);
     expect(tokoTotal?.assets).toBe(expectedTokoAssets);
-    expect(res.body.data.totalAssets).toBe(5_000_000 + expectedTokoAssets);
+    expect(res.body.data.totalAssets).toBe(5_500_000 + expectedTokoAssets);
   });
 });

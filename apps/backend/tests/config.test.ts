@@ -472,7 +472,7 @@ describe("POST /api/config/accounts/generate-standard", () => {
     expect(second.body.data.mappingsCreated).toBe(0);
   });
 
-  it("wires default mappings for existing saving and loan configs", async () => {
+  it("restores removed default mappings for existing saving and loan configs", async () => {
     const admin = await setupTenant();
     await request(app())
       .post("/api/savings/configs")
@@ -483,6 +483,9 @@ describe("POST /api/config/accounts/generate-standard", () => {
       .set("Authorization", `Bearer ${admin.accessToken}`)
       .send(KUR_MIKRO);
 
+    await db.accountMapping.deleteMany({ where: {
+      tenantId: admin.user.tenantId, sourceType: { in: ["SAVING_CONFIG", "LOAN_CONFIG"] }
+    } });
     const res = await request(app())
       .post("/api/config/accounts/generate-standard")
       .set("Authorization", `Bearer ${admin.accessToken}`);
@@ -953,6 +956,8 @@ describe("GET/POST/DELETE /api/config/account-mappings", () => {
       .post("/api/savings/configs")
       .set("Authorization", `Bearer ${accessToken}`)
       .send({ name: "Simpanan Sukarela", type: "SUKARELA", rateType: "BUNGA", rate: 3, periodUnit: "YEARLY" });
+    // Manual mapping and recovery cases start with the generated product mappings removed.
+    await db.accountMapping.deleteMany({ where: { tenantId: config.body.data.tenantId, sourceId: config.body.data.id } });
     return { kas, simpanan, config: config.body.data as { id: string; name: string } };
   }
 

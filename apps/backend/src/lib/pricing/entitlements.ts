@@ -107,8 +107,17 @@ export async function assertQuota(
   opts: { adding?: number; lock?: boolean } = {}
 ): Promise<void> {
   const mode = enforcementMode();
-  if (mode === "off") return;
+  if (mode === "off" && item !== "USERS") return;
   if (opts.lock ?? true) await tx.$queryRaw`SELECT "id" FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+  if (item === "USERS") {
+    if (opts.lock ?? true) await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${tenantId} FOR UPDATE`;
+    const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { trialRequestedAt: true } });
+    if (tenant?.trialRequestedAt) {
+      const used = await tx.user.count({ where: { tenantId, isActive: true } });
+      if (used + (opts.adding ?? 1) > 1) throw quotaExceeded("USERS", 1, used);
+    }
+  }
+  if (mode === "off") return;
   const ent = await loadEntitlements(tx, tenantId);
 
   if (!ent) {
@@ -148,6 +157,6 @@ export async function withQuota<T>(
  * instead of after. The locked assertQuota inside the insert stays the real guard.
  */
 export async function precheckQuota(tenantId: string, item: VolumeItem, opts: { adding?: number } = {}): Promise<void> {
-  if (enforcementMode() === "off") return;
+  if (enforcementMode() === "off" && item !== "USERS") return;
   await db.$transaction((tx) => assertQuota(tx, tenantId, item, { ...opts, lock: false }));
 }

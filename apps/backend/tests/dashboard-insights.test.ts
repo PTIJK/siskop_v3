@@ -172,7 +172,8 @@ describe("GET /api/dashboard/capital", () => {
 
   it("lists the members nearest their BMPP limit and those holding over 20% of Modal Sendiri", async () => {
     const admin = await setupTenant();
-    await postEquity(admin.user.tenantId, "SIMPANAN_WAJIB", 10_000_000, { entryDate: new Date("2020-01-01T00:00:00Z") });
+    // Posted opening deposits below supply the other Rp2.2M of the Rp10M capital fixture.
+    await postEquity(admin.user.tenantId, "SIMPANAN_WAJIB", 7_800_000, { entryDate: new Date("2020-01-01T00:00:00Z") });
     const pokok = await savingConfig(admin.accessToken, "POKOK");
     const wajib = await savingConfig(admin.accessToken, "WAJIB");
     const config = await loanConfig(admin.accessToken);

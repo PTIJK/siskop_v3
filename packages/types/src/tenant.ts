@@ -44,7 +44,7 @@ export interface UpsertWhitelabelConfigRequest {
   emailSenderAddress?: string | null;
 }
 
-export type TenantSetupStep = "CAPITAL" | "SAVINGS" | "LOANS";
+export type TenantSetupStep = "UNIT" | "CAPITAL" | "SAVINGS" | "LOANS" | "BOOKKEEPING" | "CALENDAR" | "TEAM" | "DATA";
 
 export interface WorkspaceSetup {
   setupStep: TenantSetupStep | null;

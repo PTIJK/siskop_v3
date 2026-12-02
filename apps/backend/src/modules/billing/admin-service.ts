@@ -179,6 +179,7 @@ async function mailReissued(invoiceId: string, paymentInstructions: string | nul
   const contact = await findBillingContact(row.tenantId);
   if (!contact) return;
   await sendInvoiceEmail({
+    tenantId: row.tenant.id,
     to: contact.email,
     adminName: contact.name,
     tenantName: row.tenant.name,

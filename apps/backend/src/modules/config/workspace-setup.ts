@@ -4,7 +4,7 @@ import { getTenantEntitlements } from "../../lib/pricing/entitlements.js";
 import { enforcementMode } from "../../lib/pricing/flags.js";
 
 const STEPS: TenantSetupStep[] = ["CAPITAL", "SAVINGS", "LOANS"];
-const NEXT: Record<TenantSetupStep, TenantSetupStep | null> = { CAPITAL: "SAVINGS", SAVINGS: "LOANS", LOANS: null };
+const NEXT: Record<TenantSetupStep, TenantSetupStep | null> = { UNIT: "CAPITAL", CAPITAL: "SAVINGS", SAVINGS: "LOANS", LOANS: "BOOKKEEPING", BOOKKEEPING: "CALENDAR", CALENDAR: "TEAM", TEAM: "DATA", DATA: null };
 const SELECT = {
   setupStep: true, modalDisetor: true,
   savingConfigs: { where: { isActive: true }, select: { id: true }, take: 1 },

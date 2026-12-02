@@ -89,7 +89,7 @@ describe("GET /api/collections/today", () => {
     await request(app())
       .post("/api/loans")
       .set(bearer(admin.accessToken))
-      .send({ memberId: memberWithLoan.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6, disbursedAt: "2025-01-01" });
+      .send({ memberId: memberWithLoan.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6, disbursedAt: "2025-01-01", acknowledgeBmpp: true }).expect(201);
 
     const res = await request(app()).get("/api/collections/today").set(bearer(collector.accessToken));
 
@@ -282,7 +282,7 @@ describe("POST /api/collections/savings-deposit and /loan-payment", () => {
     const loan = await request(app())
       .post("/api/loans")
       .set(bearer(ctx.admin.accessToken))
-      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6 });
+      .send({ memberId: member.id, loanConfigId: config.body.data.id, principalAmount: 1_000_000, termMonths: 6, acknowledgeBmpp: true }).expect(201);
     const saving = await db.saving.findFirstOrThrow({ where: { tenantId: ctx.admin.user.tenantId, memberId: member.id } });
     return { ...ctx, member, loanId: loan.body.data.id as string, savingId: saving.id };
   }

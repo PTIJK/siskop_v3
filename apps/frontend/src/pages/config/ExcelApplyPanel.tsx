@@ -104,6 +104,8 @@ export function ExcelApplyPanel({ draftId }: { draftId: string }) {
       setConfirm(false);
       preview.reset();
       void queryClient.invalidateQueries({ queryKey: optionsKey });
+      void queryClient.invalidateQueries({ queryKey: ["workspace-setup"] });
+      void queryClient.invalidateQueries({ queryKey: ["config", "subscription"] });
     }
   });
   const inputLocked = preview.isPending || commit.isPending;
@@ -199,8 +201,8 @@ export function ExcelApplyPanel({ draftId }: { draftId: string }) {
                 <AlertDialogTitle>Terapkan {review.ready} data {labels[group].toLowerCase()}?</AlertDialogTitle>
                 <AlertDialogDescription>
                   {financial
-                    ? <>Saldo awal {group === "pinjaman" ? "sisa pokok " : ""}{formatRupiahRinci(review.total)} per {cutoffDate} akan dicatat otomatis ke pembukuan. Pastikan saldo ini belum pernah dibukukan. Data yang perlu diperiksa tetap di draf.</>
-                    : "Anggota baru masuk ke daftar anggota unit yang dipilih. Data yang perlu diperiksa tetap di draf."}
+                    ? <>Saldo awal {group === "pinjaman" ? "sisa pokok " : ""}{formatRupiahRinci(review.total)} per {cutoffDate} akan dicatat otomatis ke pembukuan. Pastikan saldo ini belum pernah dibukukan.</>
+                    : "Anggota baru masuk ke daftar anggota unit yang dipilih."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               {commit.isError && <p role="alert" className="text-sm text-destructive">{errorText(commit.error)}</p>}

@@ -1,8 +1,10 @@
+import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma, type TransactionType } from "@prisma/client";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import { ErrorCode, isPokokSavingType, POKOK_SAVING_TYPES, type MemberSavingsSummary, type SavingStatement } from "@siskop/types";
 import { db } from "../../lib/db.js";
-import { AppError, notFound } from "../../lib/errors.js";
+import { AppError, conflict, notFound } from "../../lib/errors.js";
+import { SAVING_ACCOUNT_KEYS, templateCode } from "../../lib/coaTemplate.js";
 import { postSavingTransaction } from "../../lib/journal.js";
 import { recordAudit } from "../audit-log/service.js";
 import { getDefaultUnitId } from "../../lib/units.js";
@@ -45,15 +47,42 @@ export async function createSavingConfig(tenantId: string, data: CreateSavingCon
       }
     });
     await tx.tenant.updateMany({ where: { id: tenantId, setupStep: "SAVINGS" }, data: { setupStep: "LOANS" } });
+    await generateStandardCoaInTx(tx, tenantId);
     return config;
   });
 }
 
 export async function updateSavingConfig(tenantId: string, id: string, data: UpdateSavingConfigInput) {
-  const config = await db.savingConfig.findFirst({ where: { id, tenantId } });
-  if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
-  if (data.rate !== undefined) validateRegulatoryRate("SAVING", data.rate);
-  return db.savingConfig.update({ where: { id, tenantId }, data });
+  return db.$transaction(async (tx) => {
+    // A new savings account takes a foreign-key lock here, so first use cannot race a type change.
+    await tx.$queryRaw`SELECT id FROM "SavingConfig" WHERE id = ${id} AND "tenantId" = ${tenantId} FOR UPDATE`;
+    const config = await tx.savingConfig.findFirst({ where: { id, tenantId } });
+    if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
+    if (data.rate !== undefined) validateRegulatoryRate("SAVING", data.rate);
+    const changesType = data.type !== undefined && data.type !== config.type;
+    if (changesType) {
+      if (await tx.saving.count({ where: { tenantId, savingConfigId: id } })) {
+        throw conflict("Jenis simpanan tidak dapat diubah setelah rekening dibuat. Buat produk baru untuk jenis yang berbeda.");
+      }
+      const mappings = await tx.accountMapping.findMany({
+        where: { tenantId, sourceType: "SAVING_CONFIG", sourceId: id, transactionKind: { in: ["DEPOSIT", "WITHDRAWAL", "SAVING_INTEREST"] } },
+        include: { debitAccount: { select: { code: true } }, creditAccount: { select: { code: true } } }
+      });
+      const balanceCode = templateCode(SAVING_ACCOUNT_KEYS[config.type]);
+      if (mappings.some(mapping => (mapping.transactionKind === "WITHDRAWAL" ? mapping.debitAccount.code : mapping.creditAccount.code) !== balanceCode)) {
+        throw conflict("Pemetaan akun saldo khusus perlu diperiksa sebelum jenis simpanan diubah.");
+      }
+    }
+    const updated = await tx.savingConfig.update({ where: { id, tenantId }, data });
+    if (changesType) {
+      await generateStandardCoaInTx(tx, tenantId);
+      const balance = await tx.account.findFirstOrThrow({ where: { tenantId, code: templateCode(SAVING_ACCOUNT_KEYS[updated.type]) }, select: { id: true } });
+      const where = { tenantId, sourceType: "SAVING_CONFIG" as const, sourceId: id };
+      await tx.accountMapping.updateMany({ where: { ...where, transactionKind: { in: ["DEPOSIT", "SAVING_INTEREST"] } }, data: { creditAccountId: balance.id } });
+      await tx.accountMapping.updateMany({ where: { ...where, transactionKind: "WITHDRAWAL" }, data: { debitAccountId: balance.id } });
+    }
+    return updated;
+  });
 }
 
 // ── Saving accounts ───────────────────────────────────────────────────────

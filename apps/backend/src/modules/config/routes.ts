@@ -1,3 +1,5 @@
+import { db } from "../../lib/db.js";
+import { trialAccess } from "../onboarding/trial.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
@@ -70,6 +72,20 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 export function configRoutes(): Router {
   const router = Router();
   router.use(requireAuth);
+
+  router.get(
+    "/trial",
+    handle(async (req, res) => {
+      const tenant = await db.tenant.findUniqueOrThrow({
+        where: { id: authClaims(req).tenantId },
+        select: { trialRequestedAt: true, trialApprovedAt: true, trialEndsAt: true }
+      });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: {
+        state: trialAccess(tenant), endsAt: tenant.trialEndsAt?.toISOString() ?? null
+      }, meta: res.locals.meta });
+    })
+  );
 
   router.get(
     "/setup",

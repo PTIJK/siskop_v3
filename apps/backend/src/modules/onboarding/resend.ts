@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NEXCOOP_CONTACT_EMAIL } from "@siskop/types";
 
 export const emailPayloadSchema = z.object({
   from: z.string().min(1),
@@ -32,7 +33,7 @@ export async function sendResendEmail(payload: EmailPayload, idempotencyKey: str
     response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, reply_to: NEXCOOP_CONTACT_EMAIL }),
       signal: AbortSignal.timeout(8000)
     });
   } catch {

@@ -1,3 +1,5 @@
+import { NEXCOOP_CONTACT_EMAIL } from "@siskop/types";
+
 /**
  * Single source for every SEO/AEO string on the landing page. React components,
  * the JSON-LD builder, pricing.md and llms.txt all read from here, so the page
@@ -18,12 +20,9 @@ export const PAGE_DESCRIPTION =
 export const DEFINITION =
   "SISKOP adalah aplikasi koperasi berbasis web untuk pengurus koperasi simpan pinjam dan koperasi lain di Indonesia. SISKOP menyatukan data anggota, simpanan, pinjaman, pembukuan, dan laporan keuangan dalam satu sistem, sehingga pengurus tidak perlu mencatat transaksi yang sama berulang kali dan laporan tersusun dari data yang sama.";
 
-// TODO(owner): legal publisher name and public contact (email / WhatsApp / address).
-// Nothing in the repo states them, so they stay null and are omitted from the page,
-// JSON-LD, pricing.md and llms.txt until filled in.
 export const PUBLISHER: { name: string | null; email: string | null; phone: string | null } = {
   name: null,
-  email: null,
+  email: NEXCOOP_CONTACT_EMAIL,
   phone: null
 };
 
@@ -52,13 +51,13 @@ export const FAQS: Faq[] = [
   {
     question: "Apakah ada paket gratis?",
     answer:
-      "Ada. Paket Free tersedia tanpa kartu kredit dan langsung aktif setelah koperasi didaftarkan. Batas anggota, pengguna, serta jenis simpanan dan pinjaman untuk tiap paket tertera di tabel perbandingan paket."
+      "Ada. Paket Free menyediakan trial tiga hari tanpa kartu kredit. Trial dimulai setelah pendaftaran disetujui admin platform. Batas anggota, pengguna, serta jenis simpanan dan pinjaman untuk tiap paket tertera di tabel perbandingan paket."
   },
   {
     // TODO(owner): typical onboarding / data-migration duration is not documented.
     question: "Berapa lama sampai koperasi saya bisa mulai memakai SISKOP?",
     answer:
-      "Pendaftaran terdiri dari tiga langkah: pilih paket, daftarkan koperasi, lalu bayar atau langsung mulai. Paket Free aktif segera setelah mendaftar, sedangkan paket berbayar aktif setelah pembayaran sesuai faktur dikonfirmasi."
+      "Pilih paket dan daftarkan koperasi Anda. Trial Free berlangsung tiga hari sejak persetujuan admin platform. Paket berbayar aktif setelah pembayaran sesuai faktur dikonfirmasi."
   },
   {
     question: "Apakah data koperasi saya terpisah dari koperasi lain?",

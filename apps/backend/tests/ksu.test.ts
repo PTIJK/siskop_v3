@@ -104,6 +104,7 @@ describe("KSU Day 2: explicit unitId on loan creation", () => {
         loanConfigId: config.id,
         principalAmount: 1_000_000,
         termMonths: 6,
+        acknowledgeBmpp: true,
         unitId: secondUnit.id
       });
 
@@ -123,7 +124,7 @@ describe("KSU Day 2: explicit unitId on loan creation", () => {
     const res = await request(app())
       .post("/api/loans")
       .set("Authorization", `Bearer ${admin.accessToken}`)
-      .send({ memberId: member.id, loanConfigId: config.id, principalAmount: 1_000_000, termMonths: 6 });
+      .send({ memberId: member.id, loanConfigId: config.id, principalAmount: 1_000_000, termMonths: 6, acknowledgeBmpp: true });
 
     expect(res.status).toBe(201);
     const loan = await db.loan.findUnique({ where: { id: res.body.data.id } });

@@ -91,7 +91,6 @@ export function MarketingShell({ children, landing = false }: { children: ReactN
       <footer className='marketing-footer content-width'>
         <Brand />
         <p>Tumbuh bersama, dikelola lebih baik.</p>
-        {/* TODO(owner): publisher name and contact are empty in src/seo/content.ts; nothing renders until set. */}
         {PUBLISHER.name || PUBLISHER.email || PUBLISHER.phone ? (
           <address className='footer-contact'>
             {PUBLISHER.name ? <span>{PUBLISHER.name}</span> : null}

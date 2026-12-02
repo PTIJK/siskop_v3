@@ -108,7 +108,7 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
       <h1 className="text-[26px] font-extrabold leading-[1.15] tracking-[-0.02em]">{resume ? "Lanjutkan pendaftaran" : "Selamat datang kembali"}</h1>
       {workspace ? <p className="mt-1 text-sm font-semibold">Masuk ke {workspace.name}</p> : null}
       <p className="mt-1 text-sm text-muted-foreground">
-        {search.get("registered") === "1" ? "Pembayaran berhasil. Koperasi Anda sudah aktif. Silakan masuk untuk membuka beranda." :
+        {search.get("registered") === "trial" ? "Trial Anda sudah aktif. Masuk dengan akun pendaftar untuk membuka workspace." : search.get("registered") === "1" ? "Pembayaran berhasil. Koperasi Anda sudah aktif. Silakan masuk untuk membuka beranda." :
           resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan." : "Masuk dengan metode yang Anda pilih saat mendaftar."}
       </p>
 

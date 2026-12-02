@@ -1,3 +1,4 @@
+import { assertTrialWorkspaceAccess } from "../modules/onboarding/trial-access.js";
 import { selectionEnabled } from "../modules/tenant-access/config.js";
 import { forbidden } from "../lib/errors.js";
 import jwt from "jsonwebtoken";
@@ -144,7 +145,11 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       try {
         if (selectionEnabled() && !req.workspace && auth.role !== "super_admin") throw forbidden("Buka dashboard melalui alamat koperasi Anda.");
         assertWorkspaceTenant(req, auth.tenantId, auth.role === "super_admin");
-        next();
+        if (auth.role === "super_admin" || req.originalUrl.split("?")[0] === "/api/config/trial") {
+          next();
+          return;
+        }
+        void assertTrialWorkspaceAccess(auth.tenantId).then(() => next()).catch(next);
       } catch (error) {
         next(error);
       }

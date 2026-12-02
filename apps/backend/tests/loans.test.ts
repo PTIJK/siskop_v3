@@ -112,7 +112,7 @@ describe("POST /api/loans", () => {
 
   it("creates a loan with calculated monthly payment and total amount", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -129,7 +129,7 @@ describe("POST /api/loans", () => {
 
   it("computes HARIAN interest from actual calendar days, not termMonths*30", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     // 2026-01-01 -> 2027-01-01 is exactly 365 calendar days (2026 is not a leap year).
     const config = await createLoanConfigAs(admin.accessToken, { rateType: "HARIAN", rate: 12 });
 
@@ -152,7 +152,7 @@ describe("POST /api/loans", () => {
 
   it("resolves unitId to the tenant's sole unit without any client input", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: admin.user.tenantId } });
 
@@ -167,7 +167,7 @@ describe("POST /api/loans", () => {
 
   it("returns a 200 warning (not an error) when the member already has an active loan", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     await request(app())
       .post("/api/loans")
@@ -186,7 +186,7 @@ describe("POST /api/loans", () => {
 
   it("creates a second loan when force:true is set", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     await request(app())
       .post("/api/loans")
@@ -211,7 +211,7 @@ describe("POST /api/loans", () => {
 
   it("rejects a term exceeding the config's maxTermMonths", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken, { maxTermMonths: 12 });
 
     const res = await request(app())
@@ -234,7 +234,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
   it("rejects a pengurus member's loan exceeding 10% of Modal Sendiri", async () => {
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, 10_000_000); // 10% = 1,000,000
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -249,7 +249,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
   it("allows a pengurus member's loan under the 10% threshold", async () => {
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, 10_000_000); // 10% = 1,000,000
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -263,7 +263,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
   it("allows a pengurus member's loan exactly at a fractional 10% cap", async () => {
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, "10000000.30"); // 10% = 1,000,000.03
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -277,7 +277,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
   it("rejects a second loan whose combined principal with an existing active loan exceeds the threshold", async () => {
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, 10_000_000); // 10% = 1,000,000
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengawas: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengawas: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const first = await request(app())
@@ -307,7 +307,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
         createdBy: "test"
       }
     }); // Modal Sendiri 10,000,000 -> cap 1,000,000
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -322,7 +322,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, 1_000_000); // cap 100,000
     await postEquity(admin.user.tenantId, "MODAL_PENYERTAAN", 50_000_000);
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -340,7 +340,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
       .put("/api/config/modal-disetor")
       .set("Authorization", `Bearer ${admin.accessToken}`)
       .send({ modalDisetor: 10_000_000 });
-    const member = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -355,7 +355,7 @@ describe("POST /api/loans — related-party concentration limit (Permenkop UKM 8
   it("allows a non-pengurus/pengawas member to borrow the same amount that would exceed the cap for a pengurus member", async () => {
     const admin = await setupTenant();
     await setModalSendiri(admin.user.tenantId, 10_000_000); // 10% = 1,000,000
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -375,7 +375,7 @@ describe("POST /api/loans — BMPP pihak tidak terkait (Permenkop UKM 8/2023 Pas
     if (modalSendiri > 0) {
       await postEquity(admin.user.tenantId, "SIMPANAN_WAJIB", modalSendiri, { entryDate: new Date("2020-01-01T00:00:00Z") });
     }
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     return { admin, member, config };
   }
@@ -451,7 +451,7 @@ describe("POST /api/loans — BMPP pihak tidak terkait (Permenkop UKM 8/2023 Pas
   it("keeps the related-party 10% cap a hard block, acknowledgement or not", async () => {
     const admin = await setupTenant();
     await postEquity(admin.user.tenantId, "SIMPANAN_WAJIB", 10_000_000, { entryDate: new Date("2020-01-01T00:00:00Z") });
-    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await borrow(admin.accessToken, {
@@ -481,7 +481,7 @@ describe("BMPP basis for a multi-unit (KSU) koperasi — the lending unit's own 
 
   it("caps a pengurus loan at 10% of the unit's Modal Sendiri, not the koperasi's", async () => {
     const { admin, ksp, config } = await ksu();
-    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
 
     const res = await request(app())
       .post("/api/loans")
@@ -494,7 +494,7 @@ describe("BMPP basis for a multi-unit (KSU) koperasi — the lending unit's own 
 
   it("reports the unit basis in the headroom endpoint", async () => {
     const { admin, ksp } = await ksu();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
 
     const res = await request(app())
       .get("/api/loans/bmpp-headroom")
@@ -519,7 +519,7 @@ describe("GET /api/loans/bmpp-headroom", () => {
   it("returns a pengurus member's remaining room under the 10% cap, net of active loans", async () => {
     const admin = await setupTenant();
     await postEquity(admin.user.tenantId, "SIMPANAN_WAJIB", 10_000_000, { entryDate: new Date("2020-01-01T00:00:00Z") });
-    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { isPengurus: true });
+    const pengurus = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0, isPengurus: true });
     const config = await createLoanConfigAs(admin.accessToken);
     await request(app())
       .post("/api/loans")
@@ -546,7 +546,7 @@ describe("GET /api/loans/bmpp-headroom", () => {
   it("never reveals another tenant's member", async () => {
     const tenantA = await setupTenant({ slug: "tenant-a", registrationNo: "KOP-A" });
     const tenantB = await setupTenant({ slug: "tenant-b", registrationNo: "KOP-B" });
-    const memberB = await createMemberWithPokokSaving(tenantB.accessToken);
+    const memberB = await createMemberWithPokokSaving(tenantB.accessToken, { initialDeposit: 0 });
 
     const res = await request(app())
       .get("/api/loans/bmpp-headroom")
@@ -560,7 +560,7 @@ describe("GET /api/loans/bmpp-headroom", () => {
 describe("GET /api/loans", () => {
   it("returns a paginated list", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     await request(app())
       .post("/api/loans")
@@ -577,7 +577,7 @@ describe("GET /api/loans", () => {
 
   it("filters by status", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     await request(app())
       .post("/api/loans")
@@ -606,7 +606,7 @@ describe("GET /api/loans", () => {
 describe("GET /api/loans/:id", () => {
   it("returns loan detail with member and payments", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -635,7 +635,7 @@ describe("GET /api/loans/:id", () => {
 describe("POST /api/loans/:id/pay", () => {
   it("records a partial payment and decreases remainingAmount", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -656,7 +656,7 @@ describe("POST /api/loans/:id/pay", () => {
 
   it("marks the loan COMPLETED once the remaining amount reaches zero", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -676,7 +676,7 @@ describe("POST /api/loans/:id/pay", () => {
 
   it("keeps remainingAmount exact to the cent across payments that don't divide evenly", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken, { rate: 0 });
     const created = await request(app())
       .post("/api/loans")
@@ -702,7 +702,7 @@ describe("POST /api/loans/:id/pay", () => {
 
   it("rejects a payment amount with more than 2 decimal places", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -719,7 +719,7 @@ describe("POST /api/loans/:id/pay", () => {
 
   it("splits principal and interest to the cent so the journal entry balances exactly", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     // "Buat COA Standar" wires the loan config's PAYMENT_* mappings so the payment actually journals.
     await request(app())
@@ -748,7 +748,7 @@ describe("POST /api/loans/:id/pay", () => {
 
   it("rejects a payment on an already-completed loan", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -773,7 +773,7 @@ describe("POST /api/loans/:id/pay", () => {
 describe("GET /api/loans/overdue", () => {
   it("returns ACTIVE loans with a non-LANCAR KOL category, sorted by severity", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -807,7 +807,7 @@ describe("GET /api/loans/overdue", () => {
 describe("Loans audit trail", () => {
   it("audits loan disbursement", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const created = await request(app())
@@ -824,7 +824,7 @@ describe("Loans audit trail", () => {
 
   it("audits a loan payment with before/after remaining balance", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
@@ -846,7 +846,7 @@ describe("Loans audit trail", () => {
 
   it("writes no audit row when a payment is rejected for a non-active loan", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")
