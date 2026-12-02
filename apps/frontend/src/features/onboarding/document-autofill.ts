@@ -40,7 +40,7 @@ export function readRegistrationFields(kind: DocumentKind, text: string, alterna
   const decreeHeading = (page: string) => page.match(/^[ \t]*(?:NOMOR|NO\.?)[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?(AHU[ \t]*-[ \t]*\d+(?:[ \t]*\.[ \t]*[A-Z0-9]+)*(?:[ \t.]+TAHUN[ \t]+\d{4})?)[ \t]*$/im)?.[1]?.replace(/[ \t]*([.-])[ \t]*/g, "$1");
   const decreeName = (page: string) => page.match(/^[ \t]*(?:TENTANG[ \t]+)?PENGESAHAN\s+PENDIRIAN\s+BADAN\s+HUKUM\s+(KOPERASI[ \t]+[^\r\n]+)$/im)?.[1]?.trim();
   const cooperativeNik = [text, alternate]
-    .map((page) => page.match(/^[ \t]*(?:(?:Nomor[ \t]+Induk[ \t]+Koperasi(?:[ \t]+\(NIK\))?|NIK)[ \t:–—=-]*(?:\r?\n[ \t]*)?)((?:\d[ \t]*){13})\r?$/im)?.[1]?.replace(/[ \t]/g, ""))
+    .map((page) => page.match(/(?:\bNomor[ \t]+Induk[ \t]+Koperasi(?:[ \t]*\([ \t]*NIK[ \t]*\))?|^[ \t]*NIK)[ \t:–—=-]*(?:\r?\n[ \t]*)*((?:\d[ \t]*){13})\r?$/im)?.[1]?.replace(/[ \t]/g, ""))
     .find(Boolean);
   return {
     ...(cooperativeNik ? { cooperativeNik } : {}),
