@@ -1,8 +1,11 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import jwt from "jsonwebtoken";
 import express from "express";
 import request from "supertest";
 import { verifyAccessToken, signAccessToken, requireAuth } from "../src/middleware/auth.js";
+import { assertTrialWorkspaceAccess } from "../src/modules/onboarding/trial-access.js";
+
+vi.mock("../src/modules/onboarding/trial-access.js", () => ({ assertTrialWorkspaceAccess: vi.fn().mockResolvedValue(undefined) }));
 
 const SECRET = "test-secret";
 
@@ -122,5 +125,6 @@ describe("requireAuth", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject(CLAIMS);
+    expect(assertTrialWorkspaceAccess).toHaveBeenCalledWith(CLAIMS.tenantId);
   });
 });

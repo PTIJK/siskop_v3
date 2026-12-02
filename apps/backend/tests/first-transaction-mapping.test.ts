@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { app, createMemberAs, createStaffSession, setupTenant } from "./helpers.js";
@@ -129,6 +130,8 @@ it.each(["update", "create", "delete"] as const)("serializes a second admin's ma
   let acquired!: (pid: number) => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const ready = new Promise<number>((resolve) => { acquired = resolve; });
+  // Observe locks outside the worker's three-connection transaction pool.
+  const observer = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
   // Pause regeneration after the type-change request has checked the old mappings.
   const blocker = db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR NO KEY UPDATE`;
@@ -144,7 +147,7 @@ it.each(["update", "create", "delete"] as const)("serializes a second admin's ma
       .send({ type: "SUKARELA" }).then((response) => response);
     let typeChangePid = 0;
     await vi.waitFor(async () => {
-      const waiting = await db.$queryRaw<{ pid: number }[]>`
+      const waiting = await observer.$queryRaw<{ pid: number }[]>`
         SELECT pid FROM pg_stat_activity WHERE datname = current_database()
         AND ${blockerPid}::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%FROM "Tenant"%'
       `;
@@ -162,7 +165,7 @@ it.each(["update", "create", "delete"] as const)("serializes a second admin's ma
     mappingEdit = edit.auth(second.accessToken, { type: "bearer" }).then((response) => { editFinished = true; return response; });
     await vi.waitFor(async () => {
       if (editFinished) return;
-      const waiting = await db.$queryRaw<{ pid: number }[]>`
+      const waiting = await observer.$queryRaw<{ pid: number }[]>`
         SELECT pid FROM pg_stat_activity WHERE datname = current_database()
         AND ${typeChangePid}::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%FROM "SavingConfig"%'
       `;
@@ -172,6 +175,7 @@ it.each(["update", "create", "delete"] as const)("serializes a second admin's ma
     release();
     await blocker;
     await Promise.allSettled([typeChange, mappingEdit]);
+    await observer.$disconnect();
   }
   expect((await typeChange)!.status).toBe(200);
   expect(operation === "create" ? [200, 201] : [200]).toContain((await mappingEdit)!.status);
