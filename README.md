@@ -74,6 +74,6 @@ Run `pnpm hooks:install` once per clone. The pre-push hook checks affected works
 
 The hook starts a disposable PostgreSQL container for backend tests. Install Chrome for the PDF tests with `pnpm --filter @siskop/backend exec puppeteer browsers install chrome`. If you run backend tests directly, create and migrate a separate local `siskop_test` database first. The suite reads `apps/backend/.env.test` and clears fixture tables during tests.
 
-Use `pnpm lint`, `pnpm typecheck`, and `pnpm build` for workspace-wide checks. GitHub Actions runs the full suite on PRs.
+Use `pnpm lint`, `pnpm typecheck`, and `pnpm build` for workspace-wide checks. GitHub Actions runs the backend and infrastructure tests on PRs. Frontend checks cover lint, types, and builds; UI behavior is verified manually.
 
 VS Code users can open [siskop.code-workspace](siskop.code-workspace) for debug configurations.

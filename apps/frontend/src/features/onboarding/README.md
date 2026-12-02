@@ -12,6 +12,11 @@ All frontend code owned by the public signup flow lives here:
 - `metadata.ts`: page titles and metadata, restored when the feature unmounts.
 - `workspace.ts` and `env.d.ts`: public/tenant host selection and Vite environment support.
 
+Cooperative NIK lookup uses the public ODS search form and checks the exact NIK,
+name, and legal registration number. A matching identity does not establish the
+cooperative's operational status or the status of its NIK certificate. Registration
+stays available when lookup fails; the form links to ODS for a manual check.
+
 The existing `App.tsx` registers `onboardingRoutes(<LoginPage />)` inside its routes and Suspense boundary. The existing login page is supplied as a dependency and does not import this feature. Existing UI primitives, authentication state, API error type, and shared API contracts are reused without editing their implementations.
 
 Feature code calls Firebase for credentials and `/api/onboarding` for catalog, signup, login, payment, and recovery. The backend remains in `apps/backend/src/modules/onboarding`; database migrations, route registration, authentication session creation, dependencies, environment settings, and shared contracts are integration points outside this frontend folder. Moving frontend files does not eliminate those payment-to-dashboard dependencies.

@@ -71,7 +71,7 @@ export function DocumentAutofill({ kind, onRead }: {
               match = result.match ?? undefined;
               message = match
                 ? "Nama dan nomor badan hukum diisi dari ODS. Periksa alamat dari foto."
-                : "Data koperasi belum ditemukan di ODS. Anda bisa melanjutkan dengan data dari foto.";
+                : "Identitas koperasi belum dapat dikonfirmasi melalui ODS. Anda bisa melanjutkan dengan data dari foto.";
             } catch {
               message = "ODS Koperasi belum dapat dihubungi. Anda bisa melanjutkan dengan data dari foto.";
             }

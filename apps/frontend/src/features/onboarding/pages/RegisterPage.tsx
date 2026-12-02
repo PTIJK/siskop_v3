@@ -246,13 +246,13 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold">Terverifikasi di ODS Kemenkop</p>
+                        <p className="text-sm font-bold">Identitas cocok dengan ODS Kemenkop</p>
                         <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900 dark:text-emerald-200">
-                          NIK Valid
+                          NIK ditemukan
                         </Badge>
                       </div>
                       <p className="text-xs text-emerald-800 dark:text-emerald-200/90">
-                        Data koperasi ditemukan di database ODS. Nama dan nomor badan hukum telah diisi otomatis.
+                        NIK, nama, dan nomor badan hukum cocok dengan data ODS.
                       </p>
                       {cooperativeNik && (
                         <dl className="grid grid-cols-1 gap-2 border-t border-emerald-200 pt-2.5 text-xs sm:grid-cols-2 dark:border-emerald-900/60">
@@ -262,7 +262,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                           </div>
                           <div>
                             <dt className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Status ODS</dt>
-                            <dd className="mt-0.5 font-bold">Aktif · Terdaftar</dd>
+                            <dd className="mt-0.5 font-bold">Terdaftar</dd>
                           </div>
                         </dl>
                       )}
@@ -280,13 +280,17 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                       <AlertCircle className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm font-bold">Belum ditemukan di ODS</p>
+                      <p className="text-sm font-bold">Identitas belum terverifikasi di ODS</p>
                       <p className="text-xs text-amber-900 dark:text-amber-200/90">
-                        NIK {cooperativeNik} belum terdaftar di ODS. Anda tetap bisa melanjutkan pendaftaran dengan data dari foto.
+                        Data untuk NIK {cooperativeNik} belum dapat dikonfirmasi. Anda tetap bisa melanjutkan pendaftaran.
                       </p>
                     </div>
                   </div>
                 ) : null}
+                {cooperativeNik && <p className='field field-wide form-note'>
+                  Keaktifan koperasi belum diverifikasi. {" "}
+                  <a className='underline underline-offset-2' href='https://nik.kop.go.id/odsnik/nikd' target='_blank' rel='noopener noreferrer'>Periksa di ODS Kemenkop</a>.
+                </p>}
                 <div className='field field-wide'>
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor='tenantName'>Nama koperasi</Label>
