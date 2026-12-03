@@ -301,7 +301,21 @@ describe("POST /api/collections/savings-deposit and /loan-payment", () => {
     expect(batch.expectedTotal.toString()).toBe("50000");
   });
 
-  it("accrues a loan payment into the same day's batch as a prior deposit", async () => {
+  it("records simultaneous first deposits in one daily batch", async () => {
+    const ctx = await setupBinaanWithLoan();
+    const api = request(app());
+    const deposit = (amount: number) => api.post("/api/collections/savings-deposit")
+      .set(bearer(ctx.collector.accessToken)).send({ savingId: ctx.savingId, amount });
+    const replies = await Promise.all([deposit(20_000), deposit(30_000)]);
+    expect(replies.map(reply => reply.status)).toEqual([201, 201]);
+    const tenantId = ctx.admin.user.tenantId;
+    const batches = await db.collectionBatch.findMany({ where: { tenantId, collectorId: ctx.collector.user.id } });
+    expect(batches).toHaveLength(1);
+    expect(batches[0].expectedTotal.toString()).toBe("50000");
+    expect(await db.savingTransaction.count({ where: { tenantId, collectionBatchId: batches[0].id } })).toBe(2);
+  });
+
+  it("includes the loan penalty in the same day's expected cash", async () => {
     const ctx = await setupBinaanWithLoan();
     await request(app())
       .post("/api/collections/savings-deposit")
@@ -311,11 +325,11 @@ describe("POST /api/collections/savings-deposit and /loan-payment", () => {
     const res = await request(app())
       .post("/api/collections/loan-payment")
       .set(bearer(ctx.collector.accessToken))
-      .send({ loanId: ctx.loanId, amount: 30_000 });
+      .send({ loanId: ctx.loanId, amount: 30_000, penalty: 2500 });
 
     expect(res.status).toBe(201);
     const batch = await db.collectionBatch.findFirstOrThrow({ where: { tenantId: ctx.admin.user.tenantId, collectorId: ctx.collector.user.id } });
-    expect(batch.expectedTotal.toString()).toBe("80000");
+    expect(batch.expectedTotal.toString()).toBe("82500");
   });
 
   it("403s a deposit for a member not assigned to this collector", async () => {
@@ -410,6 +424,18 @@ describe("POST /api/collections/batches/:id/verify", () => {
     await request(app()).post(`/api/collections/batches/${batch.id}/submit`).set(bearer(setup.collector.accessToken));
     return { ...setup, batchId: batch.id };
   }
+
+  it("posts one journal when two requests verify the same batch", async () => {
+    const ctx = await setupSubmittedBatch(100_000);
+    const api = request(app());
+    const verify = () => api.post(`/api/collections/batches/${ctx.batchId}/verify`)
+      .set(bearer(ctx.admin.accessToken)).send({ receivedTotal: 100_000 });
+    const replies = await Promise.all([verify(), verify()]);
+    expect(replies.map(reply => reply.status).sort()).toEqual([200, 409]);
+    expect(await db.journalEntry.count({
+      where: { tenantId: ctx.admin.user.tenantId, sourceType: "COLLECTION_BATCH", sourceId: ctx.batchId }
+    })).toBe(1);
+  });
 
   it("rejects the collector verifying their own batch", async () => {
     const ctx = await setupSubmittedBatch(100_000);

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { ErrorCode } from "@siskop/types";
+import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db } from "../../lib/db.js";
 import { AppError, notFound } from "../../lib/errors.js";
 import { postChargePayment } from "../../lib/journal.js";
@@ -64,6 +65,7 @@ export async function payCharge(
   collector?: { batchId: string }
 ) {
   return db.$transaction(async (tx) => {
+    if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount);
     const charge = await tx.charge.findFirst({ where: { id: chargeId, tenantId } });
     if (!charge) throw notFound("Tagihan tidak ditemukan");
 

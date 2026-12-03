@@ -2,6 +2,7 @@ import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma } from "@prisma/client";
 import { addMonths, differenceInCalendarDays } from "date-fns";
 import { ErrorCode, type BmppHeadroom, type InstallmentFrequency, type LoanType, type RateType } from "@siskop/types";
+import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db } from "../../lib/db.js";
 import { AppError, notFound, validationError } from "../../lib/errors.js";
 import { calculateLoan } from "../../lib/loan-calc.js";
@@ -476,6 +477,7 @@ export async function recordLoanPayment(
   collector?: { batchId: string }
 ) {
   const result = await db.$transaction(async (tx) => {
+    if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount.plus(data.penalty));
     const loan = await tx.loan.findUnique({
       where: { id: loanId },
       include: { installments: { orderBy: { seq: "asc" } } }

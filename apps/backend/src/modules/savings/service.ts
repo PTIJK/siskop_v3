@@ -2,6 +2,7 @@ import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma, type TransactionType } from "@prisma/client";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import { ErrorCode, isPokokSavingType, POKOK_SAVING_TYPES, type MemberSavingsSummary, type SavingStatement } from "@siskop/types";
+import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { SAVING_ACCOUNT_KEYS, templateCode } from "../../lib/coaTemplate.js";
@@ -386,6 +387,7 @@ export async function depositToSaving(
   collector?: { batchId: string }
 ) {
   return db.$transaction(async (tx) => {
+    if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount);
     const saving = await tx.saving.findUnique({ where: { id: savingId } });
     if (!saving?.isActive || saving.tenantId !== tenantId) throw notFound("Rekening simpanan tidak ditemukan");
 
