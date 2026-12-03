@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { PAR_BUCKETS, type CollectionEfficiency, type ParBucket, type ParLoanRow, type PortfolioPar } from "@siskop/types";
 import { db } from "../../lib/db.js";
+import { activeLoansSql, outstandingPrincipalSql } from "../../lib/loan-portfolio.js";
 import { businessDate, dateKey } from "../../lib/operating-calendar.js";
 import { assertValidPeriod } from "./regulatory-service.js";
 
@@ -27,19 +28,6 @@ const BUCKET_SQL = Prisma.sql`CASE
   WHEN l."daysOverdue" <= 90 THEN 'D61_90'
   ELSE 'D90_PLUS' END`;
 
-/**
- * Principal still owed on a loan: the unpaid principal of its schedule when it has one,
- * otherwise (a loan older than the schedule feature) the remaining payable scaled by the
- * principal share of the total, the same flat split the rest of the system uses.
- */
-const outstandingSql = (tenantId: string) => Prisma.sql`COALESCE(
-  (SELECT SUM(i."principalDue" - i."principalPaid") FROM "LoanInstallment" i WHERE i."loanId" = l."id" AND i."tenantId" = ${tenantId}),
-  l."remainingAmount" * l."principalAmount" / NULLIF(l."totalAmount", 0),
-  0)`;
-
-const activeLoans = (tenantId: string, unitId?: string) =>
-  Prisma.sql`l."tenantId" = ${tenantId} AND l."status" = 'ACTIVE' ${unitId ? Prisma.sql`AND l."unitId" = ${unitId}` : Prisma.empty}`;
-
 interface BucketRow {
   bucket: ParBucket;
   loans: number;
@@ -55,8 +43,8 @@ interface ProductRow {
 }
 
 export async function getPortfolioPar(tenantId: string, unitId?: string): Promise<PortfolioPar> {
-  const outstanding = outstandingSql(tenantId);
-  const scope = activeLoans(tenantId, unitId);
+  const outstanding = outstandingPrincipalSql(tenantId);
+  const scope = activeLoansSql(tenantId, unitId);
 
   const [bucketRows, productRows] = await Promise.all([
     db.$queryRaw<BucketRow[]>(Prisma.sql`
@@ -130,8 +118,8 @@ export async function listParLoans(
   page: number,
   limit: number
 ): Promise<{ items: ParLoanRow[]; total: number }> {
-  const outstanding = outstandingSql(tenantId);
-  const scope = activeLoans(tenantId, unitId);
+  const outstanding = outstandingPrincipalSql(tenantId);
+  const scope = activeLoansSql(tenantId, unitId);
 
   const [rows, count] = await Promise.all([
     db.$queryRaw<LoanListRow[]>(Prisma.sql`
