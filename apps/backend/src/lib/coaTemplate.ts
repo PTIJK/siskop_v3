@@ -51,6 +51,7 @@ export const COA_TEMPLATE: AccountSeed[] = [
     normalBalance: "KREDIT" // contra-asset — credit-normal, reduces Piutang Pinjaman Anggota
   },
   { key: "aset_tetap", code: "1-2000", name: "Aset Tetap", category: "ASET", normalBalance: "DEBIT", isHeader: true },
+  { key: "aset_tetap_lainnya", code: "1-2900", name: "Aset Tetap Lainnya", category: "ASET", normalBalance: "DEBIT", parentKey: "aset_tetap" },
   // Koperasi pasar plan F4 — always generated (not Toko-gated, unlike the
   // Konsumen accounts below): a collector-initiated transaction's Kas side
   // redirects here (lib/journal.ts#substituteCollectorCash), and a batch
