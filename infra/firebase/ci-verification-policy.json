@@ -3,7 +3,7 @@
   "repository": "PTIJK/siskop_v3",
   "workflowPath": ".github/workflows/ci.yml",
   "workflowId": 321261660,
-  "workflowBlob": "5cdb705fd5130db817bc3c9d4786b9bc60896521",
+  "workflowBlob": "66917851a5a357ec008d97449872b23e25586198",
   "jobName": "verify",
   "maxAgeSeconds": 86400
 }
