@@ -62,6 +62,60 @@ describe("POST /api/loans/configs — frequency/method compatibility", () => {
 });
 
 describe("POST /api/loans — DAILY installment schedule", () => {
+  it.each([11, 12])("rejects %s installments when rounding leaves a zero or negative final payment", async (installmentCount) => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
+    const config = await createLoanConfigAs(admin.accessToken, { rate: 0 });
+    const body = { loanConfigId: config.id, principalAmount: 5000, installmentCount };
+    const api = request(app());
+    const preview = await api.post("/api/loans/configs/preview-schedule").auth(admin.accessToken, { type: "bearer" }).send(body);
+    const create = await api.post("/api/loans").auth(admin.accessToken, { type: "bearer" }).send({ ...body, memberId: member.id });
+
+    expect(preview.status).toBe(422);
+    expect(create.status).toBe(422);
+    expect(await db.loan.count({ where: { tenantId } })).toBe(0);
+  });
+
+  it.each([
+    ["DAILY", "2026-10-06", "986.3"],
+    ["WEEKLY", "2026-10-17", "4602.74"]
+  ])("prices %s MARGIN on actual calendar days to the last due date", async (frequency, maturity, interest) => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
+    const config = await createLoanConfigAs(admin.accessToken, { rateType: "MARGIN", rate: 12, installmentFrequency: frequency });
+    const body = { loanConfigId: config.id, principalAmount: 1_000_000, installmentCount: 2, disbursedAt: "2026-10-03" };
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const api = request(app());
+    const preview = await auth(api.post("/api/loans/configs/preview-schedule")).send(body).expect(200);
+    expect(preview.body.data.totalInterest).toBe(interest);
+    expect(preview.body.data.installments[1].dueDate).toBe(maturity);
+    const created = await auth(api.post("/api/loans")).send({ ...body, memberId: member.id }).expect(201);
+    const schedule = await db.loanInstallment.findMany({ where: { tenantId, loanId: created.body.data.id }, orderBy: { seq: "asc" } });
+    expect(schedule.map(row => ({
+      seq: row.seq, dueDate: row.dueDate.toISOString().slice(0, 10),
+      principalDue: row.principalDue.toString(), interestDue: row.interestDue.toString()
+    }))).toEqual(preview.body.data.installments);
+  });
+
+  it("creates new annuities with interest on the declining principal", async () => {
+    const admin = await setupTenant();
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
+    const config = await createLoanConfigAs(admin.accessToken, { rateType: "BUNGA", rate: 12, installmentFrequency: "MONTHLY" });
+    const res = await request(app()).post("/api/loans").auth(admin.accessToken, { type: "bearer" })
+      .send({ loanConfigId: config.id, memberId: member.id, principalAmount: 3_000_000, termMonths: 12 }).expect(201);
+    const rows = await db.loanInstallment.findMany({
+      where: { tenantId: admin.user.tenantId, loanId: res.body.data.id }, orderBy: { seq: "asc" }
+    });
+    expect(rows[0].interestDue.toFixed(2)).toBe("30000.00");
+    expect(rows[1].interestDue.toFixed(2)).toBe("27634.54");
+    expect(rows.at(-1)!.interestDue.lt(rows[1].interestDue)).toBe(true);
+    const { Prisma } = await import("@prisma/client");
+    const total = rows.reduce((sum, row) => sum.plus(row.principalDue).plus(row.interestDue), new Prisma.Decimal(0));
+    expect(total.toString()).toBe(res.body.data.totalAmount);
+  });
+
   it("creates an installment for each operating day, none on Sunday/holiday", async () => {
     const admin = await setupTenant();
     const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
@@ -290,7 +344,7 @@ describe("POST /api/loans/:id/pay — installment allocation", () => {
         memberId: member.id,
         loanConfigId: config.id,
         principalAmount: "1000000",
-        installmentCount: 100,
+        installmentCount: 101,
         disbursedAt: "2025-01-01"
       });
     const loanId = created.body.data.id as string;

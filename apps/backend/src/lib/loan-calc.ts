@@ -17,7 +17,7 @@ export function calculateLoan(
   termMonths: number,
   loanType: LoanType,
   rateType: RateType,
-  options?: { termDays?: number }
+  options?: { termDays?: number; marginDays?: number }
 ): LoanCalculation {
   const principal = new Prisma.Decimal(principalAmount);
   const rate = new Prisma.Decimal(annualRate);
@@ -30,7 +30,9 @@ export function calculateLoan(
     totalInterest = principal.mul(rate).mul(termDays).div(36_000);
     monthlyPayment = principal.plus(totalInterest).div(termMonths);
   } else if (loanType === "SYARIAH" || rateType === "MARGIN") {
-    totalInterest = principal.mul(rate).mul(termMonths).div(1_200);
+    totalInterest = options?.marginDays === undefined
+      ? principal.mul(rate).mul(termMonths).div(1_200)
+      : principal.mul(rate).mul(options.marginDays).div(36_500);
     monthlyPayment = principal.plus(totalInterest).div(termMonths);
   } else if (rate.isZero()) {
     totalInterest = new Prisma.Decimal(0);
