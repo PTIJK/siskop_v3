@@ -31,6 +31,21 @@ test('separate QA runs receive different signing keys', () => {
   assert.notEqual(first.JWT_SECRET, second.JWT_SECRET);
 });
 
+test('keeps library and package-store paths needed by an unprivileged cloud installation', () => {
+  const saved = { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH, pnpm_config_store_dir: process.env.pnpm_config_store_dir };
+  try {
+    process.env.LD_LIBRARY_PATH = '/workspace/qa/pg/usr/lib/x86_64-linux-gnu';
+    process.env.pnpm_config_store_dir = '/workspace/qa/pnpm-store';
+    const env = qaEnvironment('/tmp/test', 55435);
+    assert.equal(env.LD_LIBRARY_PATH, process.env.LD_LIBRARY_PATH);
+    assert.equal(env.pnpm_config_store_dir, process.env.pnpm_config_store_dir);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});
+
 test('backend tests use an explicitly named test DB and the suite default enforcement mode', () => {
   const env = qaEnvironment('/tmp/test', 55435, 'test');
   assert.equal(new URL(env.DATABASE_URL).pathname, '/nexcoop_cloud_test');

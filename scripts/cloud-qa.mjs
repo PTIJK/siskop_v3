@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function qaEnvironment(directory, port, mode = 'dev') {
   // dotenv must never fill missing QA settings from an operator's production .env.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_.*|TMPDIR|TMP|TEMP|.*_PROXY|.*_proxy|NO_PROXY|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|NPM_CONFIG_.*|npm_config_.*|PNPM_HOME)$/.test(key)));
+    /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_.*|TMPDIR|TMP|TEMP|.*_PROXY|.*_proxy|NO_PROXY|no_proxy|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|LD_LIBRARY_PATH|NPM_CONFIG_.*|npm_config_.*|pnpm_config_.*|PNPM_HOME)$/.test(key)));
   return {
     ...env,
     NODE_ENV: 'test',
