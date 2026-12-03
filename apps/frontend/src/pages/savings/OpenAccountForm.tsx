@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -28,9 +29,10 @@ function toPicker(m: Pick<Member, "id" | "memberId" | "fullName" | "accountNumbe
   return { id: m.id, memberNumber: m.memberId, fullName: m.fullName, accountNumber: m.accountNumber };
 }
 
-/** Opens a savings account for a member (the original /savings/new form), restyled; behaviour unchanged. */
+/** Opens a savings account for a member, with an optional first deposit. */
 export function OpenAccountForm() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { can } = usePermissions();
   const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
@@ -38,6 +40,7 @@ export function OpenAccountForm() {
   const [configs, setConfigs] = useState<SavingConfig[]>([]);
   const [selectedMember, setSelectedMember] = useState<PickerMember | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<SavingConfig | null>(null);
+  const [cashAtTeller, setCashAtTeller] = useState(false);
   const [initialDeposit, setInitialDeposit] = useState("");
   const [apiError, setApiError] = useState("");
 
@@ -81,8 +84,10 @@ export function OpenAccountForm() {
       const saving = await apiPost<Saving>("/savings", {
         memberId: data.memberId,
         savingConfigId: data.savingConfigId,
-        initialDeposit: initialDeposit ? Number(initialDeposit) : 0
+        initialDeposit: initialDeposit ? Number(initialDeposit) : 0,
+        cashAtTeller: Number(initialDeposit) > 0 && cashAtTeller
       });
+      if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
       toast({ title: "Rekening simpanan berhasil dibuat" });
       navigate(`/savings/${saving.id}`);
     } catch (err) {
@@ -159,6 +164,12 @@ export function OpenAccountForm() {
           <div className="space-y-1.5">
             <Label htmlFor="open-initial">Setoran awal (opsional)</Label>
             <MoneyInput id="open-initial" value={initialDeposit} onValueChange={setInitialDeposit} hint="Boleh dikosongkan, setoran pertama bisa dilakukan nanti." />
+            {Number(initialDeposit) > 0 && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={cashAtTeller} onChange={event => setCashAtTeller(event.target.checked)} />
+                Setoran awal tunai di kas teller
+              </label>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-2">

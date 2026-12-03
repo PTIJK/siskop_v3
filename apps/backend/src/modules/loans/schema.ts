@@ -43,7 +43,8 @@ export const loanPaymentSchema = z.object({
   amount: moneySchema("Nominal bayar", { positive: true }),
   penalty: moneySchema("Denda").default(0),
   paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal: YYYY-MM-DD"),
-  note: z.string().optional()
+  note: z.string().optional(),
+  cashAtTeller: z.boolean().optional()
 });
 
 export const previewScheduleSchema = z.object({

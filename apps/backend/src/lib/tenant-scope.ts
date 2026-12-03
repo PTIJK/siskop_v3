@@ -21,6 +21,7 @@ const TENANT_SCOPED_MODELS = new Set<Prisma.ModelName>([
   "LoanConfig",
   "Loan",
   "LoanPayment",
+  "TellerCashSession",
   "Account",
   "AccountMapping",
   "JournalEntry",

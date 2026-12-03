@@ -712,6 +712,7 @@ model TrialUploadCleanup {
 }
 
 model Tenant {
+  tellerCashSessions TellerCashSession[]
   trialRequestedAt           DateTime?
   trialApprovedAt            DateTime?
   trialEndsAt                DateTime?
@@ -885,6 +886,7 @@ model TenantSlugChange {
 // registerTenant(). Phase 1 always auto-provisions exactly one unit per tenant
 // and no UI exposes creating a second one yet — see merge plan "unit scoping".
 model CooperativeUnit {
+  tellerCashSessions TellerCashSession[]
   id        String   @id @default(cuid())
   tenantId  String
   type      String // KSP | KONSUMEN | PRODUSEN | JASA | PEMASARAN
@@ -945,6 +947,7 @@ model Role {
 }
 
 model User {
+  tellerCashSessions TellerCashSession[]
   id              String           @id @default(cuid())
   tenantId        String
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1328,6 +1331,9 @@ model Saving {
 }
 
 model SavingTransaction {
+  tellerCashSessionId String?
+  tellerCashSession   TellerCashSession? @relation(fields: [tellerCashSessionId], references: [id], onDelete: SetNull)
+
   id                String           @id @default(cuid())
   savingId          String
   saving            Saving           @relation(fields: [savingId], references: [id])
@@ -1345,6 +1351,7 @@ model SavingTransaction {
   collectionBatchId String?
   collectionBatch   CollectionBatch? @relation(fields: [collectionBatchId], references: [id])
 
+  @@index([tellerCashSessionId])
   @@index([savingId])
   @@index([tenantId])
   @@index([createdAt])
@@ -1419,6 +1426,9 @@ model Loan {
 }
 
 model LoanPayment {
+  tellerCashSessionId String?
+  tellerCashSession   TellerCashSession? @relation(fields: [tellerCashSessionId], references: [id], onDelete: SetNull)
+
   id                String           @id @default(cuid())
   loanId            String
   loan              Loan             @relation(fields: [loanId], references: [id])
@@ -1442,6 +1452,7 @@ model LoanPayment {
 
   allocations LoanPaymentAllocation[]
 
+  @@index([tellerCashSessionId])
   @@index([loanId])
   @@index([tenantId])
   @@index([dueDate])
@@ -1906,6 +1917,28 @@ enum CollectionBatchStatus {
   OPEN
   SUBMITTED
   VERIFIED
+}
+
+model TellerCashSession {
+  id             String          @id @default(cuid())
+  tenantId       String
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unitId         String
+  unit           CooperativeUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tellerId       String
+  teller         User            @relation(fields: [tellerId], references: [id], onDelete: Cascade)
+  openedAt       DateTime        @default(now())
+  closedAt       DateTime?
+  openingAmount  Decimal         @db.Decimal(15, 2)
+  expectedAmount Decimal         @db.Decimal(15, 2)
+  countedAmount  Decimal?        @db.Decimal(15, 2)
+  variance       Decimal?        @db.Decimal(15, 2)
+
+  savings SavingTransaction[]
+  payments LoanPayment[]
+
+  @@index([tenantId, tellerId, unitId, openedAt])
+  // One open session per teller and unit is enforced by a partial unique index.
 }
 
 // One Kolektor's cash-in-hand for one operating day. expectedTotal accrues as

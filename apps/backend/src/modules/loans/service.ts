@@ -2,6 +2,7 @@ import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma } from "@prisma/client";
 import { addMonths, differenceInCalendarDays } from "date-fns";
 import { ErrorCode, type BmppHeadroom, type InstallmentFrequency, type LoanType, type RateType } from "@siskop/types";
+import { applyTellerCash } from "../../lib/teller-cash.js";
 import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db } from "../../lib/db.js";
 import { AppError, notFound, validationError } from "../../lib/errors.js";
@@ -478,6 +479,7 @@ export async function recordLoanPayment(
 ) {
   const result = await db.$transaction(async (tx) => {
     if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount.plus(data.penalty));
+    await tx.$queryRaw`SELECT id FROM "Loan" WHERE id = ${loanId} AND "tenantId" = ${tenantId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({
       where: { id: loanId },
       include: { installments: { orderBy: { seq: "asc" } } }
@@ -494,6 +496,9 @@ export async function recordLoanPayment(
 
     const paidAt = new Date(data.paidAt);
 
+    const tellerCashSessionId = data.cashAtTeller && !collector
+      ? await applyTellerCash(tx, tenantId, createdBy, loan.unitId, amount.plus(data.penalty))
+      : undefined;
     const payment = await tx.loanPayment.create({
       data: {
         loanId,
@@ -503,7 +508,8 @@ export async function recordLoanPayment(
         paidAt,
         note: data.note,
         createdBy,
-        collectionBatchId: collector?.batchId ?? null
+        collectionBatchId: collector?.batchId ?? null,
+        tellerCashSessionId
       }
     });
 

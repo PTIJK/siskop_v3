@@ -37,6 +37,7 @@ export function SavingDetailPage() {
   const queryClient = useQueryClient();
   const [action, setAction] = useState<ActionType>(null);
   const [amount, setAmount] = useState("");
+  const [cashAtTeller, setCashAtTeller] = useState(false);
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -50,12 +51,14 @@ export function SavingDetailPage() {
     setIsSubmitting(true);
     try {
       const endpoint = action === "deposit" ? "deposit" : "withdraw";
-      await apiPost(`/savings/${id}/${endpoint}`, { amount: parseFloat(amount), note: note || undefined });
+      await apiPost(`/savings/${id}/${endpoint}`, { amount: parseFloat(amount), note: note || undefined, cashAtTeller });
       toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil" });
       setAction(null);
       setAmount("");
       setNote("");
+      setCashAtTeller(false);
       await queryClient.invalidateQueries({ queryKey: ["savings", id] });
+      if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
     } catch (err) {
       const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
       toast({ title: "Gagal", description: message, variant: "destructive" });
@@ -107,10 +110,10 @@ export function SavingDetailPage() {
 
           {can("savings", "create") && (
             <div className="mt-5 flex gap-3">
-              <Button variant="outline" onClick={() => setAction("deposit")}>
+              <Button variant="outline" onClick={() => { setCashAtTeller(false); setAction("deposit"); }}>
                 <ArrowDownCircle className="mr-2 h-4 w-4 text-success" /> Setor
               </Button>
-              <Button variant="outline" onClick={() => setAction("withdraw")}>
+              <Button variant="outline" onClick={() => { setCashAtTeller(false); setAction("withdraw"); }}>
                 <ArrowUpCircle className="mr-2 h-4 w-4 text-warning" /> Tarik
               </Button>
             </div>
@@ -136,6 +139,10 @@ export function SavingDetailPage() {
               <Label htmlFor="transaction-amount">Nominal (Rp)</Label>
               <RupiahInput id="transaction-amount" placeholder="0" value={amount} onValueChange={setAmount} />
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={cashAtTeller} onChange={event => setCashAtTeller(event.target.checked)} />
+              Tunai di kas teller
+            </label>
             <div className="space-y-1.5">
               <Label>Catatan (opsional)</Label>
               <Textarea rows={2} placeholder="Keterangan transaksi" value={note} onChange={(e) => setNote(e.target.value)} />
