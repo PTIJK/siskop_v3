@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
-import { formatRupiah, formatTanggalPendek } from "@/lib/format";
+import { formatRupiah, formatRupiahRinci, formatTanggalPendek } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -28,6 +28,8 @@ interface LoanDetail {
   principalAmount: string;
   totalAmount: string;
   monthlyPayment: string;
+  installmentAmount?: string | null;
+  installmentCount?: number | null;
   remainingAmount: string;
   termMonths: number;
   installmentFrequency: "DAILY" | "WEEKLY" | "MONTHLY";
@@ -175,7 +177,7 @@ export function LoanDetailPage() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <Badge variant="accent">{loan.loanConfig.name}</Badge>
                 <Badge variant="outline">{loan.status}</Badge>
-                <Badge variant="outline">{FREQUENCY_LABEL[loan.installmentFrequency]} · {loan.termMonths} bln</Badge>
+                <Badge variant="outline">{FREQUENCY_LABEL[loan.installmentFrequency]} · {loan.installmentFrequency === "MONTHLY" ? `${loan.termMonths} bln` : `${loan.installmentCount ?? loan.installments.length} cicilan`}</Badge>
                 <KOLBadge category={loan.kolCategory} />
               </div>
             </div>
@@ -202,8 +204,8 @@ export function LoanDetailPage() {
               <dd className="money mt-1 text-xl font-extrabold">{formatRupiah(loan.totalAmount)}</dd>
             </div>
             <div className="rounded-xl border bg-muted/35 p-4">
-              <dt className="text-sm font-semibold text-muted-foreground">Angsuran / bln</dt>
-              <dd className="money mt-1 text-xl font-extrabold">{formatRupiah(loan.monthlyPayment)}</dd>
+              <dt className="text-sm font-semibold text-muted-foreground">Angsuran / {loan.installmentFrequency === "DAILY" ? "hari" : loan.installmentFrequency === "WEEKLY" ? "minggu" : "bln"}</dt>
+              <dd className="money mt-1 text-xl font-extrabold">{formatRupiah(loan.installmentAmount ?? loan.monthlyPayment)}</dd>
             </div>
           </dl>
 
@@ -241,13 +243,13 @@ export function LoanDetailPage() {
                   <TableRow key={inst.id}>
                     <TableCell className="font-semibold">{inst.seq}</TableCell>
                     <TableCell>{formatTanggalPendek(inst.dueDate)}</TableCell>
-                    <TableCell className="money text-right">{formatRupiah(inst.principalDue)}</TableCell>
-                    <TableCell className="money text-right text-muted-foreground">{formatRupiah(inst.interestDue)}</TableCell>
+                    <TableCell className="money text-right">{formatRupiahRinci(inst.principalDue)}</TableCell>
+                    <TableCell className="money text-right text-muted-foreground">{formatRupiahRinci(inst.interestDue)}</TableCell>
                     <TableCell className="money text-right font-semibold">
-                      {formatRupiah(Number(inst.principalDue) + Number(inst.interestDue))}
+                      {formatRupiahRinci(Number(inst.principalDue) + Number(inst.interestDue))}
                     </TableCell>
                     <TableCell className="money text-right">
-                      {formatRupiah(Number(inst.principalPaid) + Number(inst.interestPaid))}
+                      {formatRupiahRinci(Number(inst.principalPaid) + Number(inst.interestPaid))}
                     </TableCell>
                     <TableCell>
                       <Badge variant={INSTALLMENT_STATUS_VARIANT[inst.status]}>{inst.status}</Badge>

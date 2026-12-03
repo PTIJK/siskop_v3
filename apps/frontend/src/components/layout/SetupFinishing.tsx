@@ -21,6 +21,7 @@ export function SetupFinishing({ step, onRefresh }: { step: FinishingStep; onRef
   const limit = ent.info?.limits.users;
   const used = ent.info?.usage.users ?? 0;
   const full = limit != null && used >= limit;
+  const canEditCalendar = !ent.isLoading && !ent.isLocked("config_holidays");
   async function next() {
     if (pending) return;
     setPending(true); setError("");
@@ -41,8 +42,8 @@ export function SetupFinishing({ step, onRefresh }: { step: FinishingStep; onRef
     </>}
     {step === "CALENDAR" && <>
       <p>Kalender standar menggunakan Minggu sebagai hari tutup. Jadwal penagihan yang jatuh pada hari tutup atau libur bergeser ke hari operasional berikutnya.</p>
-      <Button variant="outline" onClick={() => setEditing(!editing)}>Ubah kalender</Button>
-      {editing && <Suspense fallback={<p>Memuat kalender…</p>}><Calendar /></Suspense>}
+      {canEditCalendar && <Button variant="outline" onClick={() => setEditing(!editing)}>Ubah kalender</Button>}
+      {editing && canEditCalendar && <Suspense fallback={<p>Memuat kalender…</p>}><Calendar /></Suspense>}
     </>}
     {step === "TEAM" && <>
       <p>{limit == null ? "Tambahkan pengguna sesuai peran dan unit kerjanya." : used + " dari " + limit + " pengguna aktif."}</p>

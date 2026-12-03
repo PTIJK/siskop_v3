@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, Loader2 } from "lucide-react";
-import { matchesCooperativeRegistry, type CooperativeRegistryMatch } from "@siskop/types";
+import { COOPERATIVE_REGISTRY_SOURCES, displayReferralCode, matchesCooperativeRegistry, type CooperativeRegistryMatch } from "@siskop/types";
 import type { PricingQuote, PricingSelection, PublicPricingCatalog, RegistrationStatus } from "@siskop/types";
 import { MarketingShell } from "../components/MarketingShell";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ function WizardSteps({ active }: { active: number }) {
 function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: ReturnType<typeof parseDeepLink> }) {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>(1);
-  const [form, setForm] = useState<RegistrationForm>(() => ({ ...EMPTY, referralCode: link.referralCode ?? recalledReferral() ?? "" }));
+  const [form, setForm] = useState<RegistrationForm>(() => ({ ...EMPTY, referralCode: displayReferralCode(link.referralCode ?? recalledReferral()) }));
   const [referralOpen, setReferralOpen] = useState(() => Boolean(form.referralCode));
   const [typeChosen, setTypeChosen] = useState(false);
   const [cooperativeKind, setCooperativeKind] = useState<"KSP" | "KSU">("KSP");
@@ -103,11 +103,11 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
   const registryVerified = registryRecord && matchesCooperativeRegistry(registryRecord, form.tenantName, form.registrationNo);
   const cooperativeNikInvalid = cooperativeNikTouched && cooperativeNik !== "" && !cooperativeNikValid;
   const registryPending = registryCheck?.status === "checking";
-  const registryMessage = registryVerified ? "Identitas cocok dengan ODS"
-    : registryPending ? "Memeriksa NIK di ODS…"
-      : registryCheck?.status === "unavailable" ? "ODS belum dapat dihubungi. Anda bisa lanjut."
-        : registryRecord ? "Nama atau nomor badan hukum berbeda dari ODS."
-          : registryCheck ? "Identitas belum terverifikasi. Anda bisa lanjut." : "";
+  const registrySource = COOPERATIVE_REGISTRY_SOURCES[registryRecord?.source ?? "ODS"];
+  const registryMessage = registryVerified ? `Identitas cocok dengan ${registrySource}`
+    : registryPending ? "Memeriksa NIK koperasi…"
+      : registryRecord ? `Nama atau nomor badan hukum berbeda dari ${registrySource}.`
+        : registryCheck ? "Pemeriksaan NIK belum berhasil. Anda tetap bisa lanjut daftar." : "";
   const copy = STEP_COPY[step - 1]!;
 
   useEffect(() => {
@@ -275,7 +275,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                       onChange={(event) => changeCooperativeNik(event.target.value.trim())} />
                     <Button type='button' variant='outline'
                       disabled={!cooperativeNikValid || registryPending}
-                      onClick={() => void checkCooperativeNik(cooperativeNik)}>Cek ODS</Button>
+                      onClick={() => void checkCooperativeNik(cooperativeNik)}>Cek NIK</Button>
                   </div>
                   {!registryCheck && <p id='cooperative-nik-hint' className={cooperativeNikInvalid ? "form-error" : "form-note"}>
                     {cooperativeNikInvalid ? "Gunakan 13 digit angka atau kosongkan kolom ini." : "Gunakan 13 digit dari sertifikat NIK."}
@@ -347,10 +347,10 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                 </div>
                 <details className='registration-referral field-wide' open={referralOpen}
                   onToggle={(event) => setReferralOpen(event.currentTarget.open)}>
-                  <summary>Kode referral (opsional)</summary>
+                  <summary>Kode mitra (opsional)</summary>
                   <div className='field'>
-                    <Label className='sr-only' htmlFor='referralCode'>Kode referral</Label>
-                    <Input id='referralCode' value={form.referralCode} maxLength={30} placeholder='NEX-XXXXXX' autoComplete='off' onChange={(e) => set("referralCode", e.target.value)} />
+                    <Label className='sr-only' htmlFor='referralCode'>Kode mitra</Label>
+                    <Input id='referralCode' value={form.referralCode} maxLength={30} placeholder='7K2Q' autoComplete='off' onChange={(e) => set("referralCode", displayReferralCode(e.target.value))} />
                     {form.referralCode.trim() === "" ? null : referral.checking ? (
                       <p className='form-note'>Memeriksa kode…</p>
                     ) : referral.current && referral.data?.valid ? (
@@ -414,7 +414,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                     <Button type='button' variant='outline' aria-label='Ubah data koperasi' onClick={() => editDetails(1)}>Ubah</Button>
                   </div>
                   <p className='confirmation-name'>{form.tenantName}</p>
-                  {registryVerified ? <p className='registry-status' data-state='verified'><BadgeCheck aria-hidden='true' /> Identitas cocok dengan ODS</p> : null}
+                  {registryVerified ? <p className='registry-status' data-state='verified'><BadgeCheck aria-hidden='true' /> Identitas cocok dengan {registrySource}</p> : null}
                   <dl className='confirmation-facts'>
                     <div><dt>Nomor badan hukum</dt><dd>{form.registrationNo}</dd></div>
                     <div><dt>Prinsip operasional</dt><dd>{operationType === "SYARIAH" ? "Syariah" : "Konvensional"}</dd></div>

@@ -55,7 +55,7 @@ export function DocumentAutofill({ kind, onRead }: {
       if (Object.values(fields).some(Boolean)) {
         onRead(fields);
         setStatus(kind === "cooperative" && !fields.cooperativeNik
-          ? "NIK belum terbaca. Masukkan 13 digit NIK koperasi di bawah untuk mengecek ODS."
+          ? "NIK belum terbaca. Masukkan 13 digit NIK koperasi di bawah untuk memeriksa identitas koperasi."
           : "Pembacaan selesai. Periksa isian dari foto dan lengkapi sisanya.");
       } else setStatus("Data belum ditemukan. Coba foto yang lebih jelas atau isi secara manual.");
     } catch {

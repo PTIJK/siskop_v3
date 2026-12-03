@@ -1,0 +1,13 @@
+Findings from Code Review,,,,
+Observed by reading code. Not reproduced by running the app; needs Engineer/QA triage.,,,,
+,,,,
+ID,Severity,Finding,Detail,Location
+F1,High,Savings interest has no default mapping,"Standard COA generation maps DEPOSIT and WITHDRAWAL only. Interest raises member balances but its journal is stored unposted, so statements omit the expense.",config/service.ts; savings/daily-interest.ts
+F2,High,Unposted savings/loan entries can block year-end close,"Close is refused while any entry in the year is unposted. Repost covers only store sales, credit repayments and restocks, so unposted savings or loan entries (including F1) have no repost path.",journal/year-close.ts; lib/journal.ts
+F3,Medium,Flat-rate daily/weekly loans round tenor up to whole months,"A 100-day flat-margin loan is charged as 4 months, about 20% more margin than 100 days.",loans/service.ts
+F4,Medium,Two different NPL figures,Dashboard NPL uses principal + interest by KOL category; portfolio report uses principal only by days overdue. Percentages can differ.,dashboard/service.ts; reports/portfolio-service.ts
+F5,Medium,Money math in floating point,"Loan totals, per-period savings interest and SHU distribution use JavaScript numbers, against the project's Decimal rule.",lib/loan-calc.ts; lib/saving-calc.ts; reports/regulatory-service.ts
+F6,Low,No fixed-asset detail account,"Aset Tetap (1-2000) is a header and has no child in the template; manual journals refuse headers, so users must add a child account first.",lib/coaTemplate.ts
+F7,Low,No automatic loan-loss provision,"Penyisihan and Beban Penyisihan accounts exist, but no formula or job posts to them. Manual journal only.",lib/coaTemplate.ts
+F8,Low,Annuity schedule split is proportional,"Each installment splits principal/interest by the loan-wide ratio, not by declining balance.",lib/installment-schedule.ts
+F9,Low,Collection efficiency drifts over time,"Uses paid-to-date, not paid-by-period-end, so past months improve later.",reports/portfolio-service.ts

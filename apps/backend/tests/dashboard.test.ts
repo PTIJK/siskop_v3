@@ -32,6 +32,19 @@ describe("GET /api/dashboard/summary", () => {
     expect(res.body.data.overdueCount).toBe(0);
   });
 
+  it("exposes a Jatim identity match separately from ODS", async () => {
+    const admin = await setupTenant();
+    const verifiedAt = new Date("2026-12-03T00:00:00Z");
+    await db.tenant.update({ where: { id: admin.user.tenantId }, data: {
+      jatimVerifiedAt: verifiedAt, jatimCooperativeNik: "3573050110003"
+    } });
+    const res = await request(app()).get("/api/dashboard/summary")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.jatimVerifiedAt).toBe(verifiedAt.toISOString());
+    expect(res.body.data.odsVerifiedAt).toBeNull();
+  });
+
   it("lets a teller read the summary", async () => {
     const admin = await setupTenant();
     const teller = await createStaffSession(admin.user.tenantId, "demo", "Teller", "teller@demo.test");

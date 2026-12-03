@@ -1,0 +1,56 @@
+notes:
+- referral code disederhanakan (kalo bs 4 karakter / custom)
+- landing page:
+- harga di card langsung di compare bulanan tahunan side by side (biar opsi tombol keliatan)
+- cek tentang kepatuhan pinjaman
+- dipisah menu setor dan tarik biar lebih jelas
+- UI UX dibuat lebih mudah untuk pengurus koperasi
+- struk transaksi bisa di print (setor-tarik)
+- role collector perlu disiapkan untuk portal sendiri (seperti teller keliiing, bawa saldo)
+- nomor rekening jangan banyak-banyak, karena perlu int dgn bank, perlu prefix untuk mapping VA, PT nexcoop akan buka giro di bank, daftar VA ke bank (sebagai PT) akan dapat 4/5 digit prefix, biasanya norek dilimit di 16 digit (termasuk 5 sebagai prefix/identifikasi perusahaan), di belakang perlu ada prefix untuk identifikasi koperasi. buat norek anggota 10 digit aja (3 digit depan kode koperasi, 7 digit di belakang norek anggota), standar VA 16 digit. 
+- kuncinya norek anggota koperasi 10 digit.
+- foto ktp wajib kita simpan
+- wajib data pribadi: foto ktp, foto anggota, email (opt.), nomor WA (required)
+- history transaksi
+- daftar anggota > data anggota
+- di data angggota jangan ada transaksional, lebih bbaik history transaksi, atau blok rekening, tambahkan status rekening aktif dan dormant (6 bulan tidak aktif)
+- rekening dormant bisa di settting setelah sekian bulan tidak ada transaksi
+- meminimalisir fraud ketika akun dormant agar tidak bisa ditarik
+- kasih tombol view detail transaksi di detail halaman anggota > card simpanan
+- transaksional: hal terkait aktivitas (pendaftaran, pemblokiran, transaksional, tambah rekening anggota, tutup rekening anggota) buat ada log nya, log bisa di klik kelihatan petugas, pencatatan untuk historis
+- tambahkan waktu transaksi di riwayat tranasksi
+- kolom riwayat transaksi: saldo awal, transaksi (debit/kredit), saldo akhir, kolom note/keterangan, view detail (terlihat transaksi oleh petugas siapa/dari setor tunai/dari VA/dari channel mana)
+- bikin transaction ID (kode-nama)
+- misal teller 1001, dari luar 3001, kodefikasi nama transaksi
+- nomor REF transaksi: tiap transaksi harus ada REF transaksi kita
+- nama transaksi - jenis transaksi
+- perhitungan pokok, common practice bank, diskusi cara hitung bunga
+- ? perlu dibuatkan setting perhitungan bunga (case perbedaan koperasi beda perhitungan bunga)
+- perhitungan SHU berdasarkan tabungan di cut off / skema nya seperti apa?
+- seharusnya pada saat setting pinjaman, perlu adanya produk parameter, nama pinjaman-bunga-
+- settingan jumlah cicilan di setting saat membuka rekening pinjaman, pada saat dibuka saldo rek.pinjaman 0, rek.pinjaman baru ada saldonya saat ada transaksi pencairan pinjaman (debet pinjaman, kredit ke simpanan sukarela), saldo dari simpanan sukarela ditarik/ditransfer ke bank tujuan.
+- tahap nya 3: (produk parameter) pembukaan rekening, pencairan pinjaman, pembayaran angsuran
+- seharusnya pencairan ini dipisah jurnalnya, pada saat pencairan pinjaman
+- critical: sistem koperasi harus lengkap dengan laporan keuangan koperasi dan harus realtime dengan real money dia di bank, ada uang koperasi dan keuntungannya koperasi, biasanya keuntungan koperasi saat cut off akhir bulan dipindah ke rekening yang lain (utk menampung keuntungan), berbeda dari rekening bank simpanan anggota.
+- di dashboard yang paling kritikal: total pinjaman berpa, total tabungan berapa, pinjaman dibagi jadi 5 bucket harus terlihat tiap kategori KOL ada berapa dan nilainya berapa (pokoknya aja),
+- di pinjaman ada denda keterlambatan harus dilunasi di akhir periode sebelum rekening pinjaman dinyatakan lunas dan ditutup
+- bagusnya: denda sudah ditentukan sistem skemanya, tapi pada pelaksanaannya denda bisa atur manual
+- sistem yang baik tdk boleh mengedit data, jika ada revisi pencatatan, misal pada akhir hari di pembukuan ada selisih dengan uang real, biasanya di input sebagai transaksi baru, terlihat sebagai inputan koreksi (harus ada acuannya transaksi mana yang dikoreksi)
+- yang harus ditekankan, system kita secure: menerapkan standar perbankan dengan benar, traceable
+- laporan keuangan: kok gini yah? ini cuplikan aja
+- pada saat koperasi onboard, existing data harus di mapping COA nya, harus dimasukkan data anggotanya, apakah history transaksinya juga dipindahkan itu harus di charge untuk migrasi data
+- data existing koperasi di convert ke data system kita (template data migrasi) dasarnya jurnal, ada 1 jurnal penyesuaian (input manual, untuk menyesuaikan dengan saldo giro)
+- siapkan parameter untuk autodebet fee admin bulanan (admin simpanan)
+- PRIORITAS - petugas bank: pagi buka buku, ambil cash/saldo (pencatatan lembaran), uang kas naik turun Ketika ada nasabah setor Tarik, sore tutup buku, cash/saldo dicatatakan. kas petugas jadi 0, kas brankas jadi bertambah.
+- flow kas buka buku tutup buku (pagi-sore)
+- kualitas portofolio ini yg mandatory (coba sisipkan ke dashboard Utama)
+- tambahkan menu aktivitas petugas (teller, kolektor, ) 
+- pada alokasi pembagian SHU tambahkan porsi untuk modal koperasi
+- parameter setting critical yg missing: setting transaction ID (parameter nama transaksi custom)
+- next time kita bahas yang KSU (jual beli, nyicil, inventory, POS) 
+- di mobile app: info "Saldo per xxx" nggak perlu
+- rintis bisa buka akses Tarik tunai tanpa kartu
+- setor langsung transfer aja
+- tambahkan fitur ajukan pinjaman lewat mobile (inquiry ke petugas di BO)
+- tambahkan fitur menu LOS untuk membantu pencatatan administrasi saat anggota mengajukan pinjaman (pengajuan, Analisa, persetujuan, pembukaan rekening, pencairan)
+- KBLI nya apa > konsultan IT, pilih yang resiko rendah aja

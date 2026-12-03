@@ -1,5 +1,6 @@
 import { emailPayloadSchema, type EmailPayload } from "../../modules/onboarding/resend.js";
 import { render, sendSafely } from "../payments/emails.js";
+import { displayReferralCode, referralSharePath } from "@siskop/types";
 
 const percent = (rate: string) => `${Number((Number(rate) * 100).toFixed(2))}%`;
 
@@ -19,7 +20,7 @@ export function buildPartnerReceivedEmail(data: PartnerReceivedEmailData, from: 
     greeting: `Halo ${data.name},`,
     paragraphs: [
       "Terima kasih sudah mendaftar sebagai mitra SISKOP. Tim kami akan meninjau pendaftaran Anda dalam 2×24 jam kerja dan mengabari Anda lewat email ini.",
-      "Kode referral baru dikirim setelah pendaftaran disetujui."
+      "Kode mitra baru dikirim setelah pendaftaran disetujui."
     ],
     rows: []
   });
@@ -34,10 +35,10 @@ export interface PartnerApprovedEmailData {
   months: number;
 }
 
-/** The share link points at the public register page, so the code is captured even if the visitor never types it. */
+/** Opens package selection with the partner code attached. */
 export function partnerShareLink(code: string): string {
   const base = (process.env.PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
-  return `${base}/register?ref=${encodeURIComponent(code)}`;
+  return `${base}${referralSharePath(code)}`;
 }
 
 export function buildPartnerApprovedEmail(data: PartnerApprovedEmailData, from: string): EmailPayload {
@@ -49,7 +50,7 @@ export function buildPartnerApprovedEmail(data: PartnerApprovedEmailData, from: 
       `Anda mendapat komisi ${percent(data.rate)} dari tagihan yang dibayar koperasi tersebut selama ${data.months} bulan sejak mereka mendaftar.`
     ],
     rows: [
-      ["Kode referral", data.code],
+      ["Kode mitra", displayReferralCode(data.code)],
       ["Komisi", percent(data.rate)],
       ["Masa komisi", `${data.months} bulan`],
       ["Tautan pendaftaran", partnerShareLink(data.code)]

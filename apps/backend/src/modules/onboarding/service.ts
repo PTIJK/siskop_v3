@@ -71,8 +71,8 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
   assertFirstUnitAllowed(firstUnit.type, priced.effectiveFeatures);
 
   const identity = await verifyFirebaseIdentity(data.idToken);
-  const odsMatch = data.cooperativeNik ? await lookupCooperative(data.cooperativeNik).catch(() => null) : null;
-  const odsVerified = odsMatch && matchesCooperativeRegistry(odsMatch, data.tenantName, data.registrationNo);
+  const registryMatch = data.cooperativeNik ? await lookupCooperative(data.cooperativeNik).catch(() => null) : null;
+  const registryVerified = registryMatch && matchesCooperativeRegistry(registryMatch, data.tenantName, data.registrationNo);
   const slug = workspaceSlug(data.tenantName, data.slug);
   const free = new Prisma.Decimal(priced.subtotal).isZero();
   const settings = published.snapshot.settings;
@@ -98,14 +98,16 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
         ...(data.subscription.packageCode === "free" ? { trialRequestedAt: new Date() } : {}),
         setupStep: data.firstUnit ? "CAPITAL" : "UNIT",
         packageId: pkg.id,
-        ...(odsVerified ? { odsVerifiedAt: new Date(), odsCooperativeNik: data.cooperativeNik } : {})
+        ...(registryVerified ? registryMatch.source === "JATIM"
+          ? { jatimVerifiedAt: new Date(), jatimCooperativeNik: data.cooperativeNik }
+          : { odsVerifiedAt: new Date(), odsCooperativeNik: data.cooperativeNik } : {})
       } });
 
       const role = roles.find((r) => r.name === "Super Admin");
       if (!role) throw new Error("Missing provisioned admin role");
       const referralPartner = data.referralCode ? await findActivePartnerByCode(tx, data.referralCode) : null;
       if (data.referralCode && !referralPartner) {
-        throw validationError("Kode referral tidak valid atau tidak aktif. Periksa kembali atau kosongkan kolom ini.", { field: "referralCode" });
+        throw validationError("Kode mitra tidak valid atau tidak aktif. Periksa kembali atau kosongkan kolom ini.", { field: "referralCode" });
       }
       if (referralPartner) await attributeRegistration(tx, { tenantId: tenant.id, partner: referralPartner, adminEmail: identity.email });
       await tx.user.create({
@@ -206,6 +208,7 @@ export async function status(tenantId: string): Promise<RegistrationStatus> {
     },
     tenantName: tenant.name,
     odsVerifiedAt: tenant.odsVerifiedAt?.toISOString() ?? null,
+    jatimVerifiedAt: tenant.jatimVerifiedAt?.toISOString() ?? null,
     slug: tenant.slug,
     status: sub.status,
     packageName: (sub.snapshot as { packageName?: string }).packageName ?? "",

@@ -80,6 +80,10 @@ export function createTenantWeb({ baseDomain, apiOrigin, secret, staticDir, prod
       }
       res.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream');
       res.setHeader('Content-Length', metadata.size);
+      if (pathname === '/member-app/sw.js') {
+        res.setHeader('Service-Worker-Allowed', '/anggota/');
+        res.setHeader('Cache-Control', 'no-cache');
+      }
       if (pathname.startsWith('/assets/') || pathname.startsWith('/member-app/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       if (req.method === 'HEAD') { res.end(); return; }
       const stream = createReadStream(file); stream.on('error', () => res.destroy()); stream.pipe(res);

@@ -1,4 +1,5 @@
 export const TRIAL_MS = 72 * 60 * 60 * 1000;
+export const TRIAL_PAYMENT_GRACE_MS = 48 * 60 * 60 * 1000;
 
 export function trialAccess(tenant: {
   trialRequestedAt: Date | null;

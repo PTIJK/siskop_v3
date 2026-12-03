@@ -119,9 +119,10 @@ export default function StatusPage() {
               ) : active ? <strong>Gratis</strong> : null}
               <div className='checkout-account'>
                 <p>{status.tenantName}</p>
-                {status.odsVerifiedAt ? <Badge variant='ok' className='my-1'>Terverifikasi di ODS</Badge> : null}
+                {status.odsVerifiedAt || status.jatimVerifiedAt ? <Badge variant='ok' className='my-1'>Identitas cocok dengan {status.odsVerifiedAt ? "ODS" : "data Diskop Jatim"}</Badge> : null}
                 <span>Paket {status.packageName}</span>
                 {status.trial?.endsAt && <p>Trial berakhir {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(status.trial.endsAt))} WIB.</p>}
+                {status.trial?.endsAt && <p>Data workspace dihapus 2 hari setelah trial berakhir jika pembayaran belum dikonfirmasi.</p>}
               </div>
               {pendingInvoice ? (
                 <p className='checkout-due'>Bayar paling lambat <b>{date(pendingInvoice.dueDate)}</b>. Pendaftaran yang belum dibayar akan dihapus setelah tenggat.</p>

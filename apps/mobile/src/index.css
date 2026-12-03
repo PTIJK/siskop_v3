@@ -127,3 +127,23 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+.member-mobile {
+  --background: 220 43% 97%;
+  --foreground: 226 76% 18%;
+  --primary: 216 100% 43%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 202 87% 94%;
+  --accent-foreground: 216 100% 43%;
+  --muted-foreground: 215 25% 27%;
+  --ring: 216 100% 43%;
+  --hero: 226 76% 18%;
+  --hero-foreground: 0 0% 100%;
+  --hero-muted: 202 87% 94%;
+  --hero-line: 216 100% 43%;
+  color-scheme: light;
+  color: #0B1B4F;
+}
+.member-mobile header { padding-top: env(safe-area-inset-top); min-height: calc(60px + env(safe-area-inset-top)); }
+.member-mobile nav[aria-label="Menu anggota"] { max-width: 480px; margin-inline: auto; }

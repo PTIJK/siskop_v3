@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), file: vi.fn(), bucket: vi.fn() }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), file: vi.fn(), bucket: vi.fn(), deleteFiles: vi.fn() }));
 vi.mock("firebase-admin/storage", () => ({ getStorage: () => ({ bucket: mocks.bucket }) }));
 vi.mock("../src/modules/onboarding/firebase.js", () => ({ firebaseAuth: () => ({ app: {} }) }));
-import { saveKtp } from "../src/lib/upload-storage.js";
+import { deleteTenantUploads, saveKtp } from "../src/lib/upload-storage.js";
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
 afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
@@ -50,5 +50,16 @@ describe("portable upload storage", () => {
     await expect(saveKtp("../another-app", jpeg)).rejects.toThrow("File KTP tidak valid");
     await expect(saveKtp("tenant_a", Buffer.from("fake image"))).rejects.toThrow("File KTP tidak valid");
     expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it("deletes only the expired tenant's cloud prefix and surfaces cleanup failures", async () => {
+    vi.stubEnv("STORAGE_DRIVER", "gcs");
+    vi.stubEnv("STORAGE_BUCKET", "siskop-d0f8c-staging-uploads");
+    mocks.bucket.mockReturnValue({ deleteFiles: mocks.deleteFiles });
+    mocks.deleteFiles.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("storage unavailable"));
+    await deleteTenantUploads("tenant_a");
+    expect(mocks.deleteFiles).toHaveBeenCalledWith({ prefix: "ktp/tenant_a/" });
+    await expect(deleteTenantUploads("tenant_a")).rejects.toThrow("storage unavailable");
+    await expect(deleteTenantUploads("../tenant_b")).rejects.toThrow("Invalid tenant upload directory");
+    expect(mocks.deleteFiles).toHaveBeenCalledTimes(2);
   });
 });

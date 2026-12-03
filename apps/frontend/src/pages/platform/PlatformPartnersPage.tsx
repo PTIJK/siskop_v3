@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Settings } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReferralPartnerDetail, ReferralPartnerSummary } from "@siskop/types";
+import { displayReferralCode } from "@siskop/types";
 import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -96,7 +97,7 @@ function ReviewDialog({ id, onClose, onDone }: { id: string; onClose: () => void
             {p.status !== "PENDING" ? (
               <p className="text-sm">
                 Status: <Badge variant={STATUS_VARIANT[p.status]}>{STATUS_LABEL[p.status]}</Badge>
-                {p.code ? <> · Kode <strong>{p.code}</strong></> : null}
+                {p.code ? <> · Kode mitra <strong>{displayReferralCode(p.code)}</strong></> : null}
                 {p.rejectReason ? <> · {p.rejectReason}</> : null}
               </p>
             ) : mode === "view" ? (
@@ -106,8 +107,8 @@ function ReviewDialog({ id, onClose, onDone }: { id: string; onClose: () => void
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="appr-code">Kode (opsional)</Label>
-                    <Input id="appr-code" placeholder="NEX-BUDI" value={code} onChange={(e) => setCode(e.target.value)} />
+                    <Label htmlFor="appr-code">Kode mitra (opsional)</Label>
+                    <Input id="appr-code" placeholder="BUDI" value={code} onChange={(e) => setCode(displayReferralCode(e.target.value))} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="appr-rate">Komisi %</Label>
@@ -182,11 +183,11 @@ export function PlatformPartnersPage() {
   const partnerColumns: ColumnDef<ReferralPartnerSummary>[] = [
     { header: "Nama", accessorKey: "name" },
     {
-      header: "Kode",
+      header: "Kode mitra",
       cell: ({ row }) =>
         row.original.code ? (
           <span className="flex items-center gap-2">
-            {row.original.code}
+            {displayReferralCode(row.original.code)}
             <CopyButton text={shareLink(window.location.origin, row.original.code)} label="Salin tautan" />
           </span>
         ) : (

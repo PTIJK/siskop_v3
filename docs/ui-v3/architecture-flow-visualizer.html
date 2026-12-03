@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SISKOP — 4 Alur Arsitektur Sistem</title>
+  <style>
+    :root {
+      --bg: #111214;
+      --surface: #16181c;
+      --surface-raised: #1c1f24;
+      --surface-active: #222730;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-1: #f2f4f7;
+      --text-2: #a0a8b5;
+      --text-3: #6c7482;
+      --accent: #3b9eff;
+      --accent-soft: rgba(59, 158, 255, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text-1);
+      font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      width: 100%;
+      padding: 28px 32px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .page-header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-3);
+    }
+
+    /* Section card */
+    .flow-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-1);
+    }
+    .section-head p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+    .section-step-text {
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Horizontal scrollable lane */
+    .lane-wrap {
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .lane {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      min-width: max-content;
+    }
+
+    .node {
+      width: 220px;
+      flex-shrink: 0;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 1;
+      transition: background-color 220ms ease, border-color 220ms ease;
+    }
+    .node.is-visited {
+      border-color: rgba(59, 158, 255, 0.35);
+    }
+    .node.is-current {
+      background: var(--surface-active);
+      border-color: var(--accent);
+    }
+
+    .icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease;
+    }
+    .node.is-current .icon-box {
+      background: var(--accent-soft);
+      border-color: rgba(59, 158, 255, 0.35);
+      color: var(--accent);
+    }
+
+    .node-body { flex: 1; min-width: 0; }
+    .node-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-1);
+      line-height: 1.3;
+    }
+    .node-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
+    /* Connector between cards */
+    .connector {
+      width: 76px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .conn-label {
+      font-size: 11px;
+      color: var(--text-3);
+      white-space: nowrap;
+      transition: color 200ms ease;
+    }
+    .connector.is-active .conn-label {
+      color: var(--text-1);
+    }
+    .conn-track {
+      position: relative;
+      width: 100%;
+      height: 16px;
+      display: flex;
+      align-items: center;
+    }
+    .conn-line {
+      width: 100%;
+      height: 2px;
+      background: var(--border-strong);
+      position: relative;
+      transition: background-color 200ms ease;
+    }
+    .connector.is-done .conn-line {
+      background: rgba(59, 158, 255, 0.45);
+    }
+    .connector.is-active .conn-line {
+      background: var(--accent);
+    }
+    .conn-arrow {
+      width: 0;
+      height: 0;
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+      border-left: 7px solid var(--border-strong);
+      flex-shrink: 0;
+      transition: border-left-color 200ms ease;
+    }
+    .connector.is-done .conn-arrow { border-left-color: rgba(59, 158, 255, 0.45); }
+    .connector.is-active .conn-arrow { border-left-color: var(--accent); }
+
+    .conn-arrow-left {
+      width: 0;
+      height: 0;
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+      border-right: 7px solid var(--border-strong);
+      flex-shrink: 0;
+      transition: border-right-color 200ms ease;
+    }
+    .connector.is-done .conn-arrow-left { border-right-color: rgba(59, 158, 255, 0.45); }
+    .connector.is-active .conn-arrow-left { border-right-color: var(--accent); }
+
+    .dot {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .connector.is-active .dot {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <h1>Alur Arsitektur Sistem SISKOP</h1>
+      <p>4 alur utama dibaca dari kiri ke kanan · scroll ke bawah untuk melihat tiap skenario</p>
+    </header>
+
+    <div id="sectionsRoot" style="display:flex;flex-direction:column;gap:24px;"></div>
+  </div>
+
+  <script>
+    const ICONS = {
+      web: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      mobile: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+      cron: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      firebase: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+      gateway: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
+      cloud: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>`,
+      proxy: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      api: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>`,
+      ext: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+      db: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`,
+      ledger: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`
+    };
+
+    const SECTIONS = [
+      {
+        title: "1. Alur Login & Pendaftaran Koperasi",
+        desc: "Saat pengurus membuka web utama, mendaftar koperasi baru, atau masuk akun.",
+        nodes: [
+          { icon: "web", title: "Aplikasi web", sub: "Browser pengguna", note: "Pengguna membuka halaman login / daftar" },
+          { icon: "firebase", title: "Firebase Hosting", sub: "Halaman utama", edge: "Buka web", note: "Firebase Hosting menampilkan halaman pendaftaran" },
+          { icon: "gateway", title: "Cloud Run (Gateway)", sub: "Penerus API pusat", edge: "/api/daftar", note: "Cloud Run meneruskan data ke VPS Contabo" },
+          { icon: "proxy", title: "Reverse Proxy (Nginx)", sub: "Contabo · port :18443", edge: "HTTPS :18443", note: "Nginx di VPS Contabo membuka enkripsi HTTPS dengan aman" },
+          { icon: "api", title: "siskop-api", sub: "Otak sistem di Contabo", edge: "Teruskan", note: "siskop-api memeriksa data pendaftaran & akun" },
+          { icon: "ext", title: "Layanan eksternal", sub: "Firebase Auth & ODS", edge: "Cek ↔", bidir: true, note: "Verifikasi dua arah ke Firebase Auth & NIK ODS Kemenkop" },
+          { icon: "db", title: "PostgreSQL", sub: "Brankas data Contabo", edge: "Simpan", note: "Sesi login & data koperasi baru tersimpan di database" }
+        ]
+      },
+      {
+        title: "2. Alur Transaksi Web (Simpanan & Pinjaman)",
+        desc: "Saat pengurus mencatat setoran, penarikan, atau angsuran pinjaman di dashboard.",
+        nodes: [
+          { icon: "web", title: "Aplikasi web", sub: "Dashboard koperasi", note: "Pengurus mengirim transaksi simpanan / pinjaman" },
+          { icon: "cloud", title: "Cloud Run (Subdomain)", sub: "Alamat tiap koperasi", edge: "HTTPS + JWT", note: "Cloud Run mengenali koperasi dari subdomain" },
+          { icon: "proxy", title: "Reverse Proxy (Nginx)", sub: "Contabo · port :18443", edge: "HTTPS :18443", note: "Nginx di VPS Contabo meneruskan transaksi ke siskop-api" },
+          { icon: "api", title: "siskop-api", sub: "Otak sistem di Contabo", edge: "Cek izin", note: "siskop-api validasi role, saldo, & kunci anti-duplikat" },
+          { icon: "db", title: "PostgreSQL", sub: "Brankas data Contabo", edge: "Update saldo", note: "Saldo simpanan / sisa pinjaman diperbarui" },
+          { icon: "ledger", title: "Jurnal & audit log", sub: "Buku besar Contabo", edge: "Catat jurnal", note: "Jurnal debit/kredit & catatan aktivitas tersimpan otomatis" }
+        ]
+      },
+      {
+        title: "3. Alur Kolektor & Aplikasi Mobile",
+        desc: "Saat anggota cek saldo atau kolektor lapangan mencatat setoran dari HP.",
+        nodes: [
+          { icon: "mobile", title: "Aplikasi mobile", sub: "HP anggota / kolektor", note: "Kolektor mencatat setoran lapangan lewat HP" },
+          { icon: "cloud", title: "Cloud Run (Subdomain)", sub: "Alamat tiap koperasi", edge: "API Mobile", note: "Permintaan masuk lewat subdomain koperasi" },
+          { icon: "proxy", title: "Reverse Proxy (Nginx)", sub: "Contabo · port :18443", edge: "HTTPS :18443", note: "Nginx di VPS Contabo menerima koneksi terenkripsi" },
+          { icon: "api", title: "siskop-api", sub: "Otak sistem di Contabo", edge: "Cek sesi", note: "siskop-api memverifikasi sesi & wilayah kolektor" },
+          { icon: "db", title: "PostgreSQL", sub: "Brankas data Contabo", edge: "Simpan data", note: "Data tagihan pasar & saldo anggota tersimpan" },
+          { icon: "ledger", title: "Jurnal & audit log", sub: "Buku besar Contabo", edge: "Catat jurnal", note: "Jurnal kas & riwayat aktivitas kolektor dicatat" }
+        ]
+      },
+      {
+        title: "4. Alur Scheduler Harian (Otomatis)",
+        desc: "Tugas rutin malam hari tanpa klik manusia: hitung KOL, bunga simpanan, dan tagihan.",
+        nodes: [
+          { icon: "cron", title: "Cloud Scheduler", sub: "Penjadwal Google Cloud", note: "Cloud Scheduler aktif otomatis setiap malam" },
+          { icon: "proxy", title: "Reverse Proxy (Nginx)", sub: "Contabo · port :18443", edge: "POST + token", note: "Langsung menuju Nginx (port :18443) di VPS Contabo" },
+          { icon: "api", title: "siskop-api", sub: "Otak sistem di Contabo", edge: "Cek token", note: "siskop-api memvalidasi token scheduler & hitung massal" },
+          { icon: "db", title: "PostgreSQL", sub: "Brankas data Contabo", edge: "Update massal", note: "Status KOL pinjaman & bunga harian diperbarui" },
+          { icon: "ledger", title: "Jurnal & audit log", sub: "Buku besar Contabo", edge: "Posting jurnal", note: "Jurnal bunga & biaya otomatis masuk buku besar" }
+        ]
+      }
+    ];
+
+    const root = document.getElementById("sectionsRoot");
+    const states = SECTIONS.map((sec, sIdx) => {
+      const sectionEl = document.createElement("section");
+      sectionEl.className = "flow-section";
+
+      let laneHtml = "";
+      sec.nodes.forEach((n, nIdx) => {
+        if (nIdx > 0) {
+          laneHtml += `
+            <div class="connector" id="conn-${sIdx}-${nIdx - 1}">
+              <span class="conn-label">${n.edge || ""}</span>
+              <div class="conn-track">
+                ${n.bidir ? '<span class="conn-arrow-left"></span>' : ""}
+                <div class="conn-line"><span class="dot" id="dot-${sIdx}-${nIdx - 1}"></span></div>
+                <span class="conn-arrow"></span>
+              </div>
+            </div>`;
+        }
+        laneHtml += `
+          <div class="node" id="node-${sIdx}-${nIdx}">
+            <span class="icon-box">${ICONS[n.icon]}</span>
+            <div class="node-body">
+              <div class="node-title">${n.title}</div>
+              <div class="node-sub">${n.sub}</div>
+            </div>
+          </div>`;
+      });
+
+      sectionEl.innerHTML = `
+        <div class="section-head">
+          <div>
+            <h2>${sec.title}</h2>
+            <p>${sec.desc}</p>
+          </div>
+          <span class="section-step-text" id="note-${sIdx}">${sec.nodes[0].note}</span>
+        </div>
+        <div class="lane-wrap">
+          <div class="lane">${laneHtml}</div>
+        </div>
+      `;
+      root.appendChild(sectionEl);
+
+      return { step: 0, phase: "hold", progress: 0, hold: sIdx * 18 };
+    });
+
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function updateSection(sIdx) {
+      const sec = SECTIONS[sIdx];
+      const st = states[sIdx];
+      const len = sec.nodes.length;
+
+      for (let i = 0; i < len; i++) {
+        const el = document.getElementById(`node-${sIdx}-${i}`);
+        const isCurrent = st.phase === "hold" ? i === st.step : i === st.step - 1;
+        const isVisited = i < st.step;
+        el.classList.toggle("is-current", isCurrent);
+        el.classList.toggle("is-visited", isVisited && !isCurrent);
+      }
+
+      for (let i = 0; i < len - 1; i++) {
+        const c = document.getElementById(`conn-${sIdx}-${i}`);
+        const dot = document.getElementById(`dot-${sIdx}-${i}`);
+        const isActive = st.phase === "travel" && i === st.step - 1;
+        const isDone = i < st.step - 1 || (st.phase === "hold" && i === st.step - 1);
+        c.classList.toggle("is-active", isActive);
+        c.classList.toggle("is-done", isDone);
+        if (isActive) {
+          dot.style.left = `${st.progress * 100}%`;
+        }
+      }
+
+      document.getElementById(`note-${sIdx}`).textContent = sec.nodes[st.step].note;
+    }
+
+    function loop() {
+      SECTIONS.forEach((sec, sIdx) => {
+        const st = states[sIdx];
+        if (!reducedMotion) {
+          if (st.phase === "hold") {
+            st.hold++;
+            const limit = st.step === sec.nodes.length - 1 ? 85 : 48;
+            if (st.hold >= limit) {
+              st.hold = 0;
+              if (st.step < sec.nodes.length - 1) {
+                st.step++;
+                st.phase = "travel";
+                st.progress = 0;
+              } else {
+                st.step = 0;
+                st.phase = "hold";
+              }
+            }
+          } else {
+            st.progress += 0.028;
+            if (st.progress >= 1) {
+              st.progress = 1;
+              st.phase = "hold";
+              st.hold = 0;
+            }
+          }
+        }
+        updateSection(sIdx);
+      });
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -72,13 +72,14 @@ export async function getDashboardSummary(tenantId: string, unitId?: string): Pr
         },
         _sum: { amount: true }
       }),
-      db.tenant.findUnique({ where: { id: tenantId }, select: { odsVerifiedAt: true } })
+      db.tenant.findUnique({ where: { id: tenantId }, select: { odsVerifiedAt: true, jatimVerifiedAt: true } })
     ]);
 
   const total = totalSavings._sum.balance ?? ZERO;
   const equity = savingsEquity._sum.balance ?? ZERO;
   return {
     odsVerifiedAt: tenant?.odsVerifiedAt?.toISOString() ?? null,
+    jatimVerifiedAt: tenant?.jatimVerifiedAt?.toISOString() ?? null,
     totalSavings: total.toString(),
     savingsEquity: equity.toString(),
     savingsLiability: total.sub(equity).toString(),

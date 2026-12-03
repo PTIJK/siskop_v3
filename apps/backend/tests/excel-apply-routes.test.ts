@@ -6,6 +6,54 @@ import { db } from "../src/lib/db.js";
 import { testDatabaseUrl } from "./database-isolation.js";
 import { app, createMemberAs, DEFAULT_MEMBER, setupTenant } from "./helpers.js";
 
+it("blocks the entire onboarding member batch until invalid identity is corrected", async () => {
+  testDatabaseUrl(process.env.DATABASE_URL ?? "");
+  const admin = await setupTenant({ slug: "excel-onboarding-strict", registrationNo: "EXCEL-ONBOARDING-STRICT" });
+  const tenantId = admin.user.tenantId;
+  try {
+    await db.tenant.update({ where: { id: tenantId }, data: { setupStep: "DATA" } });
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const server = app();
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const settings = { group: "anggota", unitId: unit.id };
+    const review = async (secondNik: string) => {
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet("Anggota").addRows([
+        ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+        [DEFAULT_MEMBER.fullName, DEFAULT_MEMBER.nik, DEFAULT_MEMBER.address, DEFAULT_MEMBER.birthPlace, DEFAULT_MEMBER.birthDate, DEFAULT_MEMBER.occupation],
+        ["Anggota Kedua", secondNik, "Jalan Pengujian Nomor 2", "Jakarta", "1990-01-01", "Guru"]
+      ]);
+      const upload = await auth(request(server).post("/api/excel-imports"))
+        .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "onboarding.xlsx");
+      expect(upload.status, JSON.stringify(upload.body)).toBe(200);
+      const endpoint = `/api/excel-imports/${upload.body.data.id}/apply`;
+      const response = await auth(request(server).post(endpoint + "/preview")).send(settings);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      return { endpoint, plan: response.body.data };
+    };
+    const invalid = await review("123");
+    expect(invalid.plan.ready).toBe(1);
+    expect(invalid.plan.items.some((item: { status: string }) => item.status === "review")).toBe(true);
+    expect(invalid.plan.postingIssue).toContain("Perbaiki seluruh baris");
+    expect(invalid.plan.token).toBeUndefined();
+    expect((await auth(request(server).post(invalid.endpoint + "/commit")).send({ settings, token: "invalid" })).status).toBe(409);
+    expect(await db.member.count({ where: { tenantId } })).toBe(0);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBe("DATA");
+
+    const valid = await review("3171234567890099");
+    expect(valid.plan.ready).toBe(2);
+    expect(valid.plan.postingIssue).toBeUndefined();
+    expect(valid.plan.token).toEqual(expect.any(String));
+    const committed = await auth(request(server).post(valid.endpoint + "/commit")).send({ settings, token: valid.plan.token });
+    expect(committed.status, JSON.stringify(committed.body)).toBe(200);
+    expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBeNull();
+    expect(await db.journalEntry.count({ where: { tenantId } })).toBe(0);
+  } finally {
+    await db.tenant.delete({ where: { id: tenantId } });
+  }
+});
+
 it("reviews and applies verified members, savings and loan openings once, with balanced journals", async () => {
   testDatabaseUrl(process.env.DATABASE_URL ?? "");
   const slug = "excel-apply-test";

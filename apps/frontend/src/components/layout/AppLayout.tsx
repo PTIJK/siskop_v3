@@ -133,6 +133,7 @@ export function AppLayout() {
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6" role="dialog" aria-modal="true" aria-labelledby="trial-heading">
       <h1 id="trial-heading" className="text-2xl font-semibold">{trial.data?.state === "PENDING_APPROVAL" ? "Menunggu persetujuan trial" : "Masa trial berakhir"}</h1>
       <p>{trial.data?.state === "PENDING_APPROVAL" ? "Admin platform sedang memverifikasi pendaftaran koperasi Anda." : "Lanjutkan berlangganan untuk membuka kembali workspace dan data koperasi Anda."}</p>
+      {trial.data?.state === "PAYMENT_ONLY" && <p>Data workspace dihapus 2 hari setelah trial berakhir jika pembayaran belum dikonfirmasi.</p>}
       <p className="text-sm text-muted-foreground">{trial.data?.state === "PAYMENT_ONLY" ? "Pembayaran online sedang disiapkan. Hubungi tim NexCoop melalui email untuk informasi pembayaran." : "Hubungi tim NexCoop melalui email jika membutuhkan bantuan pendaftaran."}</p>
       <Button asChild><a href={nexcoopEmailLink(trial.data?.state === "PAYMENT_ONLY" ? "Perpanjangan trial NexCoop" : "Bantuan pendaftaran NexCoop",
         `Halo tim NexCoop,\n\nID koperasi: ${user?.tenantId}\nNama pengurus: ${user?.name}\n\nMohon bantuan untuk melanjutkan pendaftaran atau langganan.\n`)}>

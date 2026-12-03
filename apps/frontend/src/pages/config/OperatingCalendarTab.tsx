@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OperatingDaysConfig, TenantHoliday } from "@siskop/types";
 import { apiDelete, apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useToast } from "@/hooks/use-toast";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
 import { FormError } from "@/components/shared/FormError";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LockedFeature } from "@/components/shared/LockedFeature";
 import { Trash2 } from "lucide-react";
 
 // Same indexing as the backend (Date#getUTCDay): 0 = Minggu.
@@ -33,7 +35,11 @@ function formatDate(date: string): string {
  */
 export function OperatingCalendarTab() {
   const { can } = usePermissions();
+  const ent = useEntitlements();
   const canEdit = can("config", "update");
+
+  if (ent.isLoading) return <PageLoading />;
+  if (ent.isLocked("config_holidays")) return <LockedFeature featureName="Hari tutup dan libur" variant="inline" />;
 
   return (
     <div className="space-y-6">

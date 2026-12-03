@@ -19,10 +19,23 @@ package appears as Trial; its 72-hour duration after platform approval is curren
 fixed in the backend, rather than a pricing setting. Custom remains available in
 registration but is not promoted in the landing pricing section.
 
-Cooperative NIK lookup uses the public ODS search form and checks the exact NIK,
-name, and legal registration number. A matching identity does not establish the
-cooperative's operational status or the status of its NIK certificate. Registration
-stays available when lookup fails; the form links to ODS for a manual check.
+Cooperative NIK lookup first checks the bundled Diskop Jatim snapshot downloaded
+on 2026-12-03. A missing NIK then uses the public ODS search and detail pages.
+Both sources require agreement on NIK, name, and legal registration number.
+If ODS has no match, errors, returns unexpected HTML, or times out, the form
+shows “Pemeriksaan NIK belum berhasil. Anda tetap bisa lanjut daftar.” Registration
+remains available, with a link to ODS for a manual check.
+The bundled snapshot covers identity matching; operational and certificate status
+require a current source check. Its 28,898 records contain the public Detail
+button's 13-digit IDKOP, name, and legal registration number. Source page is
+https://data.diskopukm.jatimprov.go.id/satu_data/ and the public table endpoint is
+https://layanan.diskopukm.jatimprov.go.id/external/api/satu-data/master/koperasi/datatables.
+The snapshot includes nine identifiers with prefixes outside East Java. A Jatim
+match is labeled “Identitas cocok dengan data Diskop Jatim” and stored separately
+from an ODS match. A missing record or identity mismatch permits registration
+without a verification badge. The source data's update date is unknown; the
+snapshot establishes identity agreement as of the downloaded data.
+
 
 The existing `App.tsx` registers `onboardingRoutes(<LoginPage />)` inside its routes and Suspense boundary. The existing login page is supplied as a dependency and does not import this feature. Existing UI primitives, authentication state, API error type, and shared API contracts are reused without editing their implementations.
 

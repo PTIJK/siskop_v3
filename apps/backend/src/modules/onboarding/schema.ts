@@ -26,7 +26,7 @@ export const registrationSchema = z
     idToken: z.string().min(1, "Sesi verifikasi akun tidak valid. Silakan ulangi.").max(10000),
     firstUnit: z.object({ type: z.nativeEnum(CooperativeType), name: z.string().trim().min(1, "Nama unit wajib diisi").max(100) }).optional(),
     // Blank means "no code"; a code that does not resolve is rejected in the service.
-    referralCode: z.string().trim().max(30, "Kode referral maksimal 30 karakter").optional()
+    referralCode: z.string().trim().max(30, "Kode mitra maksimal 30 karakter").optional()
   })
   .strict();
 

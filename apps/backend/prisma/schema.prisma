@@ -705,6 +705,12 @@ enum TenantSetupStep {
   LOANS
 }
 
+// No tenant FK: file cleanup must survive the workspace deletion and retry on storage failure.
+model TrialUploadCleanup {
+  tenantId  String   @id
+  createdAt DateTime @default(now())
+}
+
 model Tenant {
   trialRequestedAt           DateTime?
   trialApprovedAt            DateTime?
@@ -722,6 +728,8 @@ model Tenant {
   registrationNo             String               @unique
   odsVerifiedAt              DateTime?
   odsCooperativeNik          String?
+  jatimVerifiedAt            DateTime?
+  jatimCooperativeNik        String?
   type                       TenantType
   cooperativeType            String               @default("KSP")
   // Kemendagri 2-digit province code (see PROVINCES in @siskop/types) and a free-text city.

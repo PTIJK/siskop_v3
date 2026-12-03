@@ -25,7 +25,7 @@ describe("ODS cooperative lookup", () => {
       .mockResolvedValueOnce(new Response("<table><tr><th>Nomor Induk Koperasi (NIK)</th><td>0000000000000</td></tr></table>"));
     vi.stubGlobal("fetch", fetch);
     await expect(lookupCooperative("0000000000000")).resolves.toEqual({
-      name: "Koperasi Contoh & Mitra", registrationNo: "7615/BH/II/93"
+      name: "Koperasi Contoh & Mitra", registrationNo: "7615/BH/II/93", source: "ODS"
     });
     expect(fetch.mock.calls[0]?.[1].body.toString()).toBe("dcat=0000000000000");
     expect(fetch.mock.calls[1]?.[0]).toBe("https://nik.kop.go.id/odsnik/detail");
@@ -43,8 +43,60 @@ describe("ODS cooperative lookup", () => {
     await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
   });
 
-  it("reports an unavailable registry instead of a missing match", async () => {
+  it("allows registration without a match when ODS fails and Jatim has no record", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 403 })));
-    await expect(lookupCooperative("0000000000000")).rejects.toThrow("ODS Koperasi unavailable");
+    await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
+  });
+});
+
+
+describe("Jatim-first cooperative lookup", () => {
+  const nik = "3573050110003";
+  const jatimMatch = {
+    name: "KOPERASI JASA GADAI RAP MAJU", registrationNo: "518/II/35.73.112/2015", source: "JATIM"
+  };
+
+  it("returns a local Jatim identity without making an ODS request", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const result = await lookupCooperative(nik);
+    expect(result).toEqual(jatimMatch);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(matchesCooperativeRegistry(result!, jatimMatch.name, jatimMatch.registrationNo)).toBe(true);
+    expect(matchesCooperativeRegistry(result!, "Koperasi lain", jatimMatch.registrationNo)).toBe(false);
+    expect(matchesCooperativeRegistry(result!, jatimMatch.name, "nomor-lain")).toBe(false);
+  });
+
+  it.each([403, 503])("returns no match when a missing local NIK reaches ODS HTTP %i", async (status) => {
+    const fetch = vi.fn().mockResolvedValue(new Response("unavailable", { status }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([new TypeError("network unavailable"), new DOMException("Timed out", "TimeoutError")])(
+    "returns no match after an ODS network failure or timeout", async (error) => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(error));
+      await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
+    }
+  );
+
+  it("returns no match when ODS serves unexpected HTML", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Akses Ditolak</html>")));
+    await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
+  });
+
+  it("returns no match when both Jatim and ODS have no matching record", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response('<input name="dcat" value="0000000000000">'));
+    vi.stubGlobal("fetch", fetch);
+    await expect(lookupCooperative("0000000000000")).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects invalid NIK before accessing ODS or the dataset", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await expect(lookupCooperative("__proto__")).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

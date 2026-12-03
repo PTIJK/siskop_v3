@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import type { ReferralCommissionRow, ReferralPartnerDetail, TenantReferralRow } from "@siskop/types";
+import { displayReferralCode } from "@siskop/types";
 import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -196,7 +197,7 @@ export function PlatformPartnerDetailPage() {
         <Badge variant={STATUS_VARIANT[p.status]}>{STATUS_LABEL[p.status]}</Badge>
         {p.code && (
           <span className="flex items-center gap-2 text-sm">
-            Kode <strong>{p.code}</strong> <CopyButton text={p.code} label="Salin kode" />
+            Kode mitra <strong>{displayReferralCode(p.code)}</strong> <CopyButton text={displayReferralCode(p.code)} label="Salin kode mitra" />
           </span>
         )}
         {link && <CopyButton text={link} label="Salin tautan" />}

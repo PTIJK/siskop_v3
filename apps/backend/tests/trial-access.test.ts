@@ -17,13 +17,14 @@ it("requires platform approval and repeated approval never restarts the trial", 
   const owner = await createPlatformAdminSession();
   const member = await setupTenant({ slug: "trial-api", registrationNo: "TRIAL-API", adminEmail: "trial-api@example.test" });
   const id = member.user.tenantId;
-  await db.tenant.update({ where: { id }, data: { trialRequestedAt: new Date(), isActive: false } });
+  await db.tenant.update({ where: { id }, data: { trialRequestedAt: new Date(Date.now() - 10 * 86_400_000), isActive: false } });
   const server = app();
   expect((await request(server).get("/api/config/setup").auth(member.accessToken, { type: "bearer" })).status).toBe(403);
   expect((await request(server).post("/api/platform/tenants/" + id + "/approve-trial").auth(member.accessToken, { type: "bearer" })).status).toBe(403);
   const approve = () => request(server).post("/api/platform/tenants/" + id + "/approve-trial").auth(owner.accessToken, { type: "bearer" });
   const first = await approve();
   expect(first.status, JSON.stringify(first.body)).toBe(200);
+  expect(Math.abs(Date.now() - new Date(first.body.data.approvedAt).getTime())).toBeLessThan(5000);
   expect(new Date(first.body.data.endsAt).getTime() - new Date(first.body.data.approvedAt).getTime()).toBe(TRIAL_MS);
   expect((await approve()).body.data).toEqual(first.body.data);
   expect((await request(server).get("/api/config/setup").auth(member.accessToken, { type: "bearer" })).status).toBe(200);
@@ -50,6 +51,21 @@ it("keeps legacy workspaces accessible", async () => {
   expect((await request(server).get("/api/config/setup").auth(session.accessToken, { type: "bearer" })).status).toBe(200);
   const status = await request(server).get("/api/config/trial").auth(session.accessToken, { type: "bearer" });
   expect(status.body.data.state).toBe("LEGACY");
+});
+
+it("moves an approved trial past team setup when its one-user quota is full", async () => {
+  const session = await setupTenant({ slug: "trial-team-full", registrationNo: "TRIAL-TEAM-FULL" });
+  const tenantId = session.user.tenantId;
+  await db.tenant.update({ where: { id: tenantId }, data: {
+    trialRequestedAt: new Date(), trialApprovedAt: new Date(), trialEndsAt: new Date(Date.now() + TRIAL_MS), setupStep: "TEAM"
+  } });
+  const server = app();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await request(server).get("/api/config/setup").auth(session.accessToken, { type: "bearer" });
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+    expect(response.body.data.setupStep).toBe("DATA");
+  }
+  expect(await db.user.count({ where: { tenantId, isActive: true } })).toBe(1);
 });
 
 it("enforces the one-user trial limit even when pricing enforcement is off", async () => {

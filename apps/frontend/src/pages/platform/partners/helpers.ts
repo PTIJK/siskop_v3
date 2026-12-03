@@ -7,7 +7,7 @@ import type {
   UpdateReferralSettingsInput,
   UpdateTenantReferralInput
 } from "@siskop/types";
-import { REFERRAL_MONTHS_MAX, REFERRAL_MONTHS_MIN, REFERRAL_RATE_MAX } from "@siskop/types";
+import { referralSharePath, REFERRAL_MONTHS_MAX, REFERRAL_MONTHS_MIN, REFERRAL_RATE_MAX } from "@siskop/types";
 import { applicationProblems, buildApplication, EMPTY_APPLICATION } from "@/features/onboarding/partner";
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; problem: string };
@@ -19,9 +19,9 @@ export function percent(rate: string): string {
   return `${String(value).replace(".", ",")}%`;
 }
 
-/** The public register link a partner shares. */
+/** Opens package selection with the partner code attached. */
 export function shareLink(origin: string, code: string): string {
-  return `${origin.replace(/\/+$/, "")}/register?ref=${encodeURIComponent(code)}`;
+  return `${origin.replace(/\/+$/, "")}${referralSharePath(code)}`;
 }
 
 /** Percent as typed ("30", "12,5") to the API's fraction string. */

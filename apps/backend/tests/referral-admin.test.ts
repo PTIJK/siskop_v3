@@ -83,7 +83,7 @@ describe("POST /partners", () => {
     const res = await call.post("/partners", newPartner());
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ status: "ACTIVE", source: "ADMIN", commissionRate: "0.2000", commissionMonths: 12, phone: "081311112222" });
-    expect(res.body.data.code).toMatch(/^NEX-[A-Z0-9]{6}$/);
+    expect(res.body.data.code).toMatch(/^NEX-[A-Z0-9]{4}$/);
     expect((await partnerRow(res.body.data.id)).createdById).toBe(adminId);
     expect(await audit("referral_partner", "CREATED")).toHaveLength(1);
   });

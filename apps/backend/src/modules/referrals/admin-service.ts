@@ -28,7 +28,7 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
   let vanity: string | undefined;
   if (requestedCode) {
     vanity = normalizeReferralCode(requestedCode);
-    if (!isValidReferralCode(vanity)) throw validationError("Kode referral tidak valid", { field: "code" });
+    if (!isValidReferralCode(vanity)) throw validationError("Kode mitra tidak valid", { field: "code" });
   }
 
   const id = await withoutTenantScope(async () => {
@@ -37,7 +37,7 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
         const dup = await tx.referralPartner.findFirst({ where: { OR: emailOrPhone(fields.email, fields.phone) }, select: { id: true } });
         if (dup) throw conflict("Email atau nomor WhatsApp sudah terdaftar sebagai mitra");
         const exists = async (code: string) => (await tx.referralPartner.findUnique({ where: { code }, select: { id: true } })) !== null;
-        if (vanity && (await exists(vanity))) throw conflict("Kode referral sudah dipakai");
+        if (vanity && (await exists(vanity))) throw conflict("Kode mitra sudah dipakai");
         const code = vanity ?? (await createUniqueReferralCode(exists));
         const settings = await tx.pricingSetting.findUniqueOrThrow({ where: { id: "singleton" } });
         const created = await tx.referralPartner.create({
@@ -61,7 +61,7 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
         return created.id;
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode referral sudah dipakai");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode mitra sudah dipakai");
       throw error;
     }
   });

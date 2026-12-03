@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+
+<html lang="id">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NexCoop · Mobile Mockup</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --primary:#0057D9;
+    --primary-dark:#0B1B4F;
+    --primary-light:#E2F3FD;
+    --accent:#12B8F5;
+    --bg:#F5F7FB;
+    --card:#FFFFFF;
+    --text:#0B1B4F;
+    --muted:#475569;
+    --danger:#D64550;
+    --warning:#E9B44C;
+    --success:#0057D9;
+    --radius:16px;
+    --shadow:0 8px 24px rgba(11,27,79,.10);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'IBM Plex Sans',sans-serif;}
+  body{background:linear-gradient(160deg,#F5F7FB 0%,#E2F3FD 100%);min-height:100vh;padding:40px 20px;color:var(--text);}
+
+  /* ---------- Showcase layout ---------- */
+  .showcase-header{max-width:1400px;margin:0 auto 36px;text-align:center;}
+  .showcase-header h1{font-size:28px;color:var(--primary-dark);letter-spacing:-.5px;}
+  .showcase-header p{color:var(--muted);margin-top:8px;font-size:14px;}
+  .showcase-grid{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;gap:36px;justify-content:center;}
+
+  .screen-block{display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .screen-label{font-size:13px;font-weight:600;color:var(--primary-dark);background:var(--primary-light);
+    padding:6px 16px;border-radius:999px;letter-spacing:.3px;}
+
+  /* ---------- Phone frame ---------- */
+  .phone{width:340px;height:700px;background:#111;border-radius:44px;padding:12px;
+    box-shadow:0 24px 60px rgba(0,0,0,.28), inset 0 0 0 2px #2a2a2a;position:relative;flex-shrink:0;}
+  .phone::before{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);
+    width:120px;height:26px;background:#111;border-radius:0 0 18px 18px;z-index:30;}
+  .screen{width:100%;height:100%;background:var(--bg);border-radius:32px;overflow:hidden;position:relative;
+    display:flex;flex-direction:column;}
+  .statusbar{height:44px;display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 22px 6px;font-size:12.5px;font-weight:600;color:var(--text);background:transparent;z-index:20;}
+  .statusbar .icons{display:flex;gap:5px;align-items:center;font-size:11px;}
+  .app-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 16px 90px;scrollbar-width:none;}
+  .app-body::-webkit-scrollbar{display:none;}
+
+  /* ---------- Shared components ---------- */
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px;}
+  .row{display:flex;align-items:center;justify-content:space-between;}
+  .muted{color:var(--muted);font-size:12px;}
+  .h1{font-size:17px;font-weight:700;}
+  .h2{font-size:14.5px;font-weight:700;}
+  .small{font-size:12px;}
+  .amount{font-size:22px;font-weight:800;letter-spacing:-.4px;}
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;
+    padding:3px 9px;border-radius:999px;}
+  .chip.green{background:var(--primary-light);color:var(--primary);}
+  .chip.orange{background:#FDF1E3;color:#B96E1E;}
+  .chip.red{background:#FBE9EA;color:var(--danger);}
+  .chip.grey{background:#EDF1F6;color:var(--muted);}
+  .divider{height:1px;background:#E1E7EF;margin:12px 0;}
+  .avatar{width:38px;height:38px;border-radius:12px;background:var(--primary);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;}
+  .icon-btn{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid #DCE4EE;
+    display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;position:relative;}
+  .badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;
+    background:var(--danger);color:#fff;font-size:9.5px;font-weight:700;display:flex;
+    align-items:center;justify-content:center;padding:0 4px;}
+  .quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 2px;}
+  .quick-item{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10.5px;
+    color:var(--muted);text-align:center;}
+  .quick-ico{width:44px;height:44px;border-radius:14px;background:var(--primary-light);
+    color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:18px;}
+  .list-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #E8EDF4;}
+  .list-row:last-child{border-bottom:none;}
+  .list-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;
+    justify-content:center;font-size:16px;flex-shrink:0;}
+  .grow{flex:1;min-width:0;}
+  .truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .btn{display:block;width:100%;text-align:center;padding:13px;border-radius:14px;font-weight:700;
+    font-size:13.5px;border:none;cursor:pointer;}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-outline{background:#fff;color:var(--primary);border:1.5px solid var(--primary);}
+  .progress{height:7px;border-radius:4px;background:#E1E7EF;overflow:hidden;margin-top:8px;}
+  .progress > div{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--primary),var(--success));}
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:74px;background:#fff;
+    border-top:1px solid #DCE4EE;display:flex;z-index:25;border-radius:0 0 32px 32px;}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-size:10px;color:var(--muted);cursor:pointer;}
+  .tab.active{color:var(--primary);font-weight:700;}
+  .tab .t-ico{font-size:19px;}
+  .fab-ai{position:absolute;bottom:92px;right:16px;z-index:26;background:var(--primary);color:#fff;
+    width:52px;height:52px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+    font-size:22px;box-shadow:0 8px 20px rgba(11,27,79,.4);cursor:pointer;border:none;}
+  .skeleton{background:linear-gradient(90deg,#EDF1F0 25%,#F6F8F7 50%,#EDF1F0 75%);
+    background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:8px;}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  /* ---------- Screen 1: Home ---------- */
+  .home-header{padding:6px 2px 14px;}
+  .balance-card{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);
+    border-radius:20px;padding:20px;color:#fff;box-shadow:0 12px 28px rgba(11,27,79,.35);}
+  .balance-card .label{font-size:12px;opacity:.85;}
+  .balance-card .big{font-size:26px;font-weight:800;letter-spacing:-.5px;margin:4px 0 2px;}
+  .balance-card .sub{font-size:11.5px;opacity:.8;}
+  .insight-strip{display:flex;gap:10px;align-items:flex-start;background:#FFF8EC;border:1px solid #F3E3C2;
+    border-radius:14px;padding:12px 14px;margin-bottom:14px;}
+  .event-mini{display:flex;gap:12px;align-items:center;}
+
+  /* ---------- Screen 2: AI Assistant ---------- */
+  .chat-wrap{display:flex;flex-direction:column;height:100%;}
+  .chat-head{padding:10px 4px 12px;border-bottom:1px solid #DCE4EE;display:flex;align-items:center;gap:10px;}
+  .chat-body{flex:1;overflow-y:auto;padding:14px 2px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none;}
+  .chat-body::-webkit-scrollbar{display:none;}
+  .msg{max-width:82%;padding:11px 14px;border-radius:16px;font-size:12.5px;line-height:1.55;}
+  .msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px;}
+  .msg.ai{align-self:flex-start;background:#fff;box-shadow:var(--shadow);border-bottom-left-radius:4px;}
+  .msg-card{background:var(--primary-light);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:12px;}
+  .msg-card .amt{font-size:16px;font-weight:800;color:var(--primary-dark);}
+  .src-link{color:var(--primary);font-size:11px;font-weight:600;text-decoration:none;}
+  .suggests{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none;}
+  .suggests::-webkit-scrollbar{display:none;}
+  .sug{flex-shrink:0;font-size:11px;background:#fff;border:1px solid #CAD5E4;border-radius:999px;
+    padding:7px 13px;color:var(--text);cursor:pointer;}
+  .chat-input{display:flex;gap:8px;padding:10px 0 4px;}
+  .chat-input input{flex:1;border:1px solid #CAD5E4;border-radius:999px;padding:11px 16px;font-size:12.5px;outline:none;background:#fff;}
+  .send-btn{width:42px;height:42px;border-radius:50%;background:var(--primary);color:#fff;border:none;font-size:15px;cursor:pointer;flex-shrink:0;}
+  .typing{display:flex;gap:4px;align-items:center;padding:4px 2px;}
+  .dot{width:6px;height:6px;border-radius:50%;background:#B9C7C2;animation:blink 1.2s infinite;}
+  .dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  /* ---------- Screen 3: Savings / Simulation ---------- */
+  .seg{display:flex;background:#E1E7EF;border-radius:12px;padding:4px;margin-bottom:14px;}
+  .seg button{flex:1;border:none;background:transparent;padding:8px;border-radius:9px;font-size:12px;
+    font-weight:600;color:var(--muted);cursor:pointer;}
+  .seg button.on{background:#fff;color:var(--primary);box-shadow:0 2px 6px rgba(0,0,0,.08);}
+  .field{margin-bottom:12px;}
+  .field label{font-size:11.5px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px;}
+  .field input{width:100%;border:1px solid #CAD5E4;border-radius:12px;padding:11px 13px;font-size:13px;outline:none;background:#fff;}
+  .sim-result{background:var(--primary-light);border-radius:14px;padding:14px;margin-top:6px;}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;}
+  .kv b{font-weight:700;}
+
+  /* ---------- Screen 4: Loans ---------- */
+  .loan-hero{background:linear-gradient(135deg,#0B1B4F 0%,#0057D9 100%);border-radius:20px;padding:18px;color:#fff;}
+  .next-pay{background:#fff;border-radius:14px;padding:12px 14px;color:var(--text);margin-top:12px;}
+  .aging{display:flex;gap:8px;margin-top:10px;}
+  .aging div{flex:1;text-align:center;background:#F5F7FB;border-radius:10px;padding:9px 4px;}
+  .aging .n{font-size:15px;font-weight:800;}
+  .aging .l{font-size:9.5px;color:var(--muted);}
+
+  /* ---------- Screen 5: Events ---------- */
+  .evt-card{display:flex;gap:12px;}
+  .date-box{width:52px;height:56px;border-radius:12px;background:var(--primary-light);color:var(--primary);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;}
+  .date-box .d{font-size:19px;font-weight:800;line-height:1;}
+  .date-box .m{font-size:10px;font-weight:700;text-transform:uppercase;}
+  .qr-zone{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px;}
+  .qr{width:130px;height:130px;border:6px solid #fff;outline:1px solid #E0E6E3;border-radius:12px;
+    background:
+      conic-gradient(#0B1B4F 25%,#fff 0 50%,#0B1B4F 0 75%,#fff 0);
+    background-size:26px 26px;position:relative;}
+  .qr::after{content:"✦";position:absolute;inset:0;margin:auto;width:34px;height:34px;background:#fff;
+    border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--primary);}
+  .stepper{display:flex;justify-content:space-between;margin:14px 0 4px;position:relative;}
+  .stepper::before{content:"";position:absolute;top:14px;left:24px;right:24px;height:2px;background:#CAD5E4;}
+  .step{display:flex;flex-direction:column;align-items:center;gap:5px;position:relative;font-size:9.5px;color:var(--muted);flex:1;}
+  .step .dot-s{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #CAD5E4;
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--muted);z-index:1;}
+  .step.done .dot-s{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .step.done{color:var(--primary);font-weight:700;}
+
+  /* ---------- Screen 6: Management insights (pengurus) ---------- */
+  .mgmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .metric{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:13px;}
+  .metric .v{font-size:17px;font-weight:800;margin-top:3px;}
+  .metric .t{font-size:10.5px;color:var(--muted);}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:90px;padding:6px 4px 0;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .bar{width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,var(--primary),var(--primary-dark));}
+  .bar.warn{background:linear-gradient(180deg,var(--warning),#C98A1E);}
+  .bar.red{background:linear-gradient(180deg,var(--danger),#A82F38);}
+  .bar-l{font-size:9.5px;color:var(--muted);}
+  .flag{font-size:9.5px;background:#FBE9EA;color:var(--danger);padding:2px 7px;border-radius:999px;font-weight:700;}
+  .flag.ok{background:var(--primary-light);color:var(--primary);}
+
+  /* ---------- Screen 7: Community ---------- */
+  .post-head{display:flex;gap:10px;align-items:center;margin-bottom:8px;}
+  .verified{color:var(--primary);font-size:12px;}
+  .post-img{height:110px;border-radius:12px;margin:10px 0;background:linear-gradient(120deg,#E2F3FD,#12B8F5);
+    display:flex;align-items:center;justify-content:center;font-size:34px;}
+  .post-actions{display:flex;gap:16px;font-size:11.5px;color:var(--muted);margin-top:8px;}
+  .room-pill{font-size:10.5px;font-weight:700;padding:4px 11px;border-radius:999px;background:#EDF1F6;color:var(--muted);}
+  .room-pill.on{background:var(--primary);color:#fff;}
+
+  .footer-note{max-width:1400px;margin:44px auto 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.7;}
+
+  /* NexCoop palette and density applied to the supplied screen compositions. */
+  :root{--radius:10px;--shadow:none}
+  body{background:#F5F7FB;padding:28px 16px}
+  .showcase-header{margin-bottom:24px}
+  .showcase-header h1{font-size:25px;font-weight:700}
+  .showcase-header p{font-size:13px}
+  .showcase-grid{gap:28px}
+  .screen-label{border-radius:5px;padding:6px 12px;letter-spacing:0}
+  .app-body{padding:8px 14px 90px}
+  .card{border:1px solid #E1E7EF;padding:14px;margin-bottom:12px}
+  .balance-card{background:#0B1B4F;box-shadow:none;border-radius:12px;padding:18px}
+  .balance-card .big{font-size:28px;font-weight:600;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+  .loan-hero{background:#0B1B4F;border-radius:12px}
+  .quick-ico{background:var(--primary-light);border-radius:8px}
+  .quick-grid{margin:14px 0;gap:8px}
+  .btn{border-radius:6px;min-height:44px;font-weight:600}
+  .btn-primary{background:#0057D9}
+  .btn-outline{border-width:1px}
+  .icon-btn{border-radius:6px}
+  .chip{border-radius:4px}
+  .chip.orange{background:#FFF3DC;color:#7A4D05}
+  .insight-strip{background:#E2F3FD;border-color:#C5E4F7;border-radius:8px}
+  .insight-strip .small[style]{color:#0B1B4F!important}
+  .progress>div{background:#0057D9}
+  .msg{border-radius:10px;font-size:13px}
+  .msg.user{background:#0B1B4F}
+  .msg.ai{border:1px solid #E1E7EF}
+  .msg-card,.sim-result{border-radius:6px}
+  .sug,.field input,.seg,.seg button{border-radius:6px}
+  .field input:focus,.chat-input input:focus{outline:2px solid #0057D9;outline-offset:2px}
+  button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid #0057D9;outline-offset:3px}
+  .fab-ai{background:#0B1B4F;border-radius:12px;box-shadow:none}
+  .date-box,.next-pay,.metric,.aging div,.post-img{border-radius:8px}
+  .metric{border:1px solid #E1E7EF}
+  .bar{background:#0057D9}
+  .post-img{background:#E2F3FD}
+  .amount,.metric .v{font-weight:600;font-variant-numeric:tabular-nums}
+  .footer-note{margin-top:28px}
+  @media(max-width:380px){body{padding:20px 8px}.phone{width:min(340px,calc(100vw - 16px))}.showcase-header h1{font-size:22px}.showcase-grid{gap:24px}.row{gap:6px}}
+  @media(prefers-reduced-motion:reduce){.skeleton,.dot{animation:none}}
+  .kv{gap:8px}.kv>b,.kv>.amt,.msg-card .amt{white-space:nowrap;font-size:12px}.kv>span:first-child{min-width:0}.msg-card{padding:10px}.balance-card .row b{white-space:nowrap}
+
+  body{padding:0;background:#E5EAF0}
+  .showcase-header,.screen-label,.footer-note,.statusbar{display:none}
+  .showcase-grid{display:block;max-width:430px;margin:auto}
+  .screen-block{display:none;gap:0}
+  .screen-block.current{display:block}
+  .phone{width:100%;height:100dvh;padding:0;border-radius:0;box-shadow:none;background:var(--bg)}
+  .phone::before{display:none}
+  .screen{border-radius:0}
+  .app-body{padding:16px 16px calc(88px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .tabbar{height:calc(70px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-radius:0}
+  .tab{border:0;background:white;min-width:0;min-height:48px}
+  .app-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid #E1E7EF;min-height:60px}
+  .app-toolbar strong{font-size:16px}
+  .app-toolbar button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--primary-dark);font-size:20px}
+  .demo-note{background:#E2F3FD;color:#475569;font-size:10px;padding:4px 16px}
+  .profile-page{padding:18px 16px}
+  .profile-page button{margin-top:12px}
+  .profile-detail{padding:12px 0;border-bottom:1px solid #E1E7EF}
+  .fab-ai{bottom:calc(84px + env(safe-area-inset-bottom))}
+  #typing{display:none}
+  .chat-input input{min-width:0}
+  dialog{border:0;border-radius:12px;padding:22px;width:calc(100% - 32px);max-width:380px;color:var(--text)}
+  dialog::backdrop{background:#0B1B4F88}
+  dialog p{font-size:14px;margin:14px 0}
+  .clickable{cursor:pointer}
+  @media(max-width:380px){body{padding:0}.phone{width:100%}}
+
+  /* Banking hierarchy: navy balances, flat records, blue reserved for actions. */
+  :root{--danger:#B42334;--warning:#7A4D05}
+  body{background:#E5EAF0}
+  .screen{min-height:0}.app-body{min-height:0;scrollbar-width:thin}
+  button,input{font:inherit}button,a{-webkit-tap-highlight-color:transparent}button{cursor:pointer}
+  [hidden]{display:none!important}
+  .h2{font-size:15px}.small{font-size:13px;line-height:1.5}.muted{line-height:1.5}
+  .card,.balance-card,.loan-hero{border-radius:8px}
+  .tab{font-size:11px;gap:4px}.tab.active{background:#F0F7FC;border-top:2px solid #0057D9}
+  .nav-mark{display:block;width:20px;height:20px}
+  .quick-item{background:transparent;border:0;border-radius:6px;min-height:66px;font-size:12px;color:var(--text)}
+  .quick-item .nav-mark{width:24px;height:24px;margin-bottom:4px}
+  .balance-toggle{background:transparent;color:white;border:0;font-size:12px;min-height:44px;padding:4px}
+  .balance-toggle:focus-visible{outline-color:white}
+  .balance-card .label{font-size:13px}.balance-card .row{gap:8px}
+  .home-header .h2{font-size:14px}.home-header .muted{font-size:12px}
+  .balance-card .sub{font-size:12px}.event-mini .truncate{white-space:normal}
+  .room-pill,.sug{min-height:44px;border-radius:6px;white-space:nowrap;border:1px solid #DCE4EE;font-size:12px;flex-shrink:0}
+  .room-pill{padding:8px 12px}.suggests{gap:6px}
+  .calc-intro{font-size:12px;margin:8px 0 14px}.field label{font-size:13px}
+  .field input{font-size:16px;min-height:46px;border-radius:6px}
+  .sim-result{margin-top:12px;line-height:1.6}.sim-result strong{display:block;font-size:20px}
+  .sim-result.error{color:var(--danger);background:#FBE9EA}
+  .list-row{flex-wrap:wrap;gap:8px}.kv{flex-wrap:wrap}.kv b{font-variant-numeric:tabular-nums}
+  .ticket-placeholder{width:100%;padding:24px;text-align:center;border:1px dashed #94A3B8;background:#F5F7FB;line-height:1.8;color:#475569}
+  .ticket-placeholder strong{font-size:24px;letter-spacing:3px;color:var(--text)}
+  .qr-zone .row{gap:8px}.bars{height:130px}.bar-col b{font-size:12px}.bar{background:#0057D9!important;border-radius:2px 2px 0 0}
+  .metric .t{font-size:12px}.aging .l{font-size:11px}.aging>div{padding:10px 2px}.aging .n{font-size:16px}
+  .post-actions{gap:4px;flex-wrap:wrap}.post-actions button,.text-button{border:0;background:transparent;color:#0057D9;min-height:44px;font-size:12px;padding:4px 8px;border-radius:4px}
+  .text-button{display:block;margin:0 0 12px auto}.post-actions button[aria-pressed=true]{background:#E2F3FD}
+  .chat-head{padding-top:0}.msg{max-width:95%;font-size:14px}.chat-body{min-height:0}.chat-head,.chat-input,.suggests{flex-shrink:0}
+  #asisten .app-body{padding-bottom:calc(82px + env(safe-area-inset-bottom));overflow:hidden}.chat-input input{font-size:16px;border-radius:6px}
+  .send-btn{width:56px;min-height:44px;height:auto;border-radius:6px;font-size:13px}
+  #typing{font-size:12px;color:#475569}.dot,.skeleton{animation:none}
+  dialog{max-height:85dvh;overflow:auto}dialog p{line-height:1.6}.dialog-actions{display:flex;gap:8px;margin-top:16px}
+  .profile-page .btn{min-height:48px;text-align:left}
+  .empty-state{padding:24px 8px;font-size:14px;color:#475569}
+  @media(max-width:350px){.app-body{padding-left:12px;padding-right:12px}.card{padding:12px}.balance-card .big{font-size:26px}.aging{gap:3px}}
+
+.list-row > .text-button{margin:0;padding:4px 6px}.msg-card .kv:last-child{font-weight:600}
+
+  button:hover:not(:disabled){filter:brightness(.95)}button:active:not(:disabled){filter:brightness(.88)}
+  button:disabled{cursor:default;opacity:.6}
+  dialog p{overflow-wrap:anywhere}
+  .muted[style*="font-size:9"],.muted[style*="font-size:10"]{font-size:11px!important}
+</style>
+</head>
+<body>
+<div class="showcase-grid">
+<div class="screen-block" id="beranda">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="home-header row">
+<div class="row" style="gap:10px">
+<div class="avatar">BS</div>
+<div>
+<div class="muted small">Koperasi Melati Sejahtera</div>
+<div class="h2">Sari Rahayu · •••• 0398</div>
+</div>
+</div>
+<div class="row" style="gap:8px">
+</div>
+</div>
+<div class="balance-card">
+<div class="row">
+<span class="label">Total Simpanan</span>
+<button aria-label="Sembunyikan saldo" aria-pressed="false" class="balance-toggle" onclick="toggleBalance()" type="button">Sembunyikan</button>
+</div>
+<div class="big" data-balance="Rp 12.450.000">Rp 12.450.000</div>
+<div class="sub">Saldo per 28 November 2026</div>
+<div class="divider" style="background:rgba(255,255,255,.2);margin:12px 0"></div>
+<div class="row" style="font-size:11.5px">
+<span>Pokok + Wajib<br/><b data-balance="Rp 10.000.000">Rp 10.000.000</b></span>
+<span style="text-align:right">Sukarela<br/><b data-balance="Rp 2.450.000">Rp 2.450.000</b></span>
+</div>
+</div>
+<div class="quick-grid">
+<button aria-label="Setor" class="quick-item" type="button">Setor</button>
+<button aria-label="Tarik" class="quick-item" type="button">Tarik</button>
+<button aria-label="Angsuran" class="quick-item" type="button">Angsuran</button>
+<button aria-label="Simulasi" class="quick-item" type="button">Simulasi</button>
+</div>
+<div class="card event-mini">
+<div class="date-box"><span class="d">06</span><span class="m">Des</span></div>
+<div class="grow">
+<div class="h2 truncate">Bazar UMKM Anggota &amp; Gathering</div>
+<div class="muted small">09.00 · Balai Warga · 42/100 terdaftar</div>
+<div style="margin-top:8px"><button class="btn btn-primary" data-action="kegiatan" style="padding:8px;width:auto;padding-left:18px;padding-right:18px;font-size:12px">Lihat kegiatan</button></div>
+</div>
+</div>
+<div class="card">
+<div class="row" style="margin-bottom:6px">
+<span class="h2">Pengumuman Resmi</span>
+<span class="chip green">Pengurus</span>
+</div>
+<div class="small" style="line-height:1.6">Pembayaran SHU Tahun Buku 2026 ditransfer mulai <b>15 Desember 2026</b>. Pastikan data rekening Anda sudah benar di halaman Profil.</div>
+<div class="muted" style="margin-top:8px;font-size:10.5px">Diposting 2 jam lalu · Koperasi Melati Sejahtera</div>
+</div>
+<div class="row" style="gap:10px">
+<button class="btn btn-outline" data-action="asisten" style="display:flex;gap:8px;align-items:center;justify-content:center">Tanya asisten</button>
+<button class="btn btn-primary" data-action="komunitas" style="width:auto;padding-left:18px;padding-right:18px">Komunitas</button>
+</div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab active" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="asisten">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="chat-wrap" style="height:100%">
+<div class="chat-head">
+<div class="grow">
+<div class="h2">NexCoop AI</div>
+<div class="muted" style="font-size:11px">Contoh jawaban · belum terhubung ke akun</div>
+</div>
+</div>
+<div class="chat-body" id="chatBody">
+<div class="msg ai">Saya bisa membantu membaca contoh saldo dan angsuran. Apa yang ingin Anda ketahui?</div>
+<div class="msg user">Berapa total simpanan saya?</div>
+<div class="msg ai">Total simpanan Anda <b>Rp 12.450.000</b> per 28 November 2026:<div class="msg-card">
+<div class="kv"><span>Simpanan pokok + wajib</span><b>Rp 10.000.000</b></div>
+<div class="kv"><span>Simpanan sukarela</span><b>Rp 2.450.000</b></div>
+<div class="divider" style="margin:8px 0"></div>
+<div class="kv"><span><b>Total</b></span><span class="amt">Rp 12.450.000</span></div>
+</div>
+<div style="margin-top:8px"><a class="src-link" href="#simpanan" onclick="navigateApp('simpanan');return false">Lihat rincian transaksi</a></div>
+</div>
+<div class="typing" id="typing" role="status">Menyiapkan contoh jawaban…</div>
+</div>
+<div class="suggests">
+<button class="sug" onclick="ask(this)" type="button">Apa itu SHU?</button>
+<button class="sug" onclick="ask(this)" type="button">Cek angsuran berikutnya</button>
+<button class="sug" onclick="ask(this)" type="button">Bagaimana cara daftar bazar?</button>
+<button class="sug" onclick="ask(this)" type="button">Kebijakan penarikan sukarela</button>
+</div>
+<div class="chat-input">
+<input aria-label="Pertanyaan untuk asisten" id="chatIn" onkeydown="if(event.key==='Enter')ask()" placeholder="Tulis pertanyaan Anda…"/>
+<button aria-label="Kirim pertanyaan" class="send-btn" onclick="ask()">Kirim</button>
+</div>
+</div>
+</main>
+</div></div>
+</div>
+<div class="screen-block" id="simpanan">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="balance-card" style="margin-bottom:14px">
+<div class="label">Total simpanan</div>
+<div class="big" data-balance="Rp 12.450.000">Rp 12.450.000</div>
+<div class="sub">Saldo per 28 November 2026</div>
+</div>
+<div class="card">
+<div class="row">
+<div class="row" style="gap:10px">
+<div><div class="h2" style="font-size:13px">Pokok + Wajib</div><div class="muted" style="font-size:10.5px">Tidak dapat ditarik</div></div>
+</div>
+<b style="font-size:14px">Rp 10.000.000</b>
+</div>
+<div class="divider"></div>
+<div class="row">
+<div class="row" style="gap:10px">
+<div><div class="h2" style="font-size:13px">Sukarela</div><div class="muted" style="font-size:10.5px">Dapat ditarik sesuai kebijakan</div></div>
+</div>
+<b style="font-size:14px">Rp 2.450.000</b>
+</div>
+</div>
+<div class="card"><h2 class="h2">Hitung target simpanan</h2><p class="muted calc-intro">Dari saldo sukarela Rp 2.450.000. Tanpa perkiraan SHU atau bunga.</p><div class="field"><label for="goal-target">Target saldo (Rp)</label><input autocomplete="off" id="goal-target" inputmode="numeric" value="15.000.000"/></div><div class="field"><label for="goal-deposit">Setoran per bulan (Rp)</label><input autocomplete="off" id="goal-deposit" inputmode="numeric" value="500.000"/></div><button class="btn btn-primary" onclick="updateGoal()">Hitung target</button><div aria-live="polite" class="sim-result" id="goal-result" role="status"></div></div>
+<div class="card">
+<div class="h2" style="margin-bottom:4px">Riwayat Transaksi</div>
+<div class="list-row">
+<div class="grow"><div class="small" style="font-weight:600">Setoran sukarela</div><div class="muted" style="font-size:10.5px">25 Nov 2026 · via teller</div></div>
+<b style="font-size:12.5px;color:var(--success)">+250.000</b>
+<button class="text-button" onclick="appMessage('Rincian transaksi contoh','Referensi DEMO-2511. Setoran sukarela Rp 250.000 melalui teller, 25 November 2026. Status dikonfirmasi.')">Rincian</button></div>
+<div class="list-row">
+<div class="grow"><div class="small" style="font-weight:600">Penarikan sukarela</div><div class="muted" style="font-size:10.5px">18 Nov 2026 · disetujui pengurus</div></div>
+<b style="font-size:12.5px;color:var(--danger)">−1.000.000</b>
+<button class="text-button" onclick="appMessage('Rincian transaksi contoh','Referensi DEMO-1811. Penarikan sukarela Rp 1.000.000, 18 November 2026. Status dikonfirmasi.')">Rincian</button></div>
+</div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab active" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="pinjaman">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="loan-hero">
+<div class="row">
+<span style="font-size:12px;opacity:.85">Sisa pokok pinjaman</span>
+<span class="chip" style="background:rgba(255,255,255,.15);color:#fff">Lancar</span>
+</div>
+<div style="font-size:26px;font-weight:800;margin:4px 0">Rp 5.625.000</div>
+<div style="font-size:11.5px;opacity:.85">Pokok awal Rp 7.500.000 · 12 bulan</div>
+<div class="next-pay">
+<div class="row">
+<div>
+<div class="muted" style="font-size:10.5px">Angsuran berikutnya</div>
+<div style="font-weight:800;font-size:16px">Rp 687.500</div>
+</div>
+<div style="text-align:right">
+<div class="muted" style="font-size:10.5px">Jatuh tempo</div>
+<div style="font-weight:700;font-size:13px;color:var(--warning)">5 Des 2026</div>
+</div>
+</div>
+<button class="btn btn-primary" data-action="payment" style="margin-top:10px;padding:10px">Bayar Sekarang</button>
+</div>
+</div>
+<div class="card" style="margin-top:14px">
+<div class="h2" style="margin-bottom:4px">Jadwal Angsuran</div>
+<div class="list-row">
+<div class="grow"><div class="small" style="font-weight:600">Angsuran 4 / 12</div><div class="muted" style="font-size:10.5px">5 Des 2026</div></div>
+<span class="chip orange">Berikutnya</span><b style="font-size:12.5px">Rp 687.500</b>
+</div>
+<div class="list-row">
+<div class="grow"><div class="small" style="font-weight:600">Angsuran 3 / 12</div><div class="muted" style="font-size:10.5px">5 Nov 2026 · dibayar 3 Nov</div></div>
+<span class="chip green">Lunas</span><b style="font-size:12.5px">Rp 687.500</b>
+</div>
+<div class="list-row">
+<div class="grow"><div class="small" style="font-weight:600">Angsuran 2 / 12</div><div class="muted" style="font-size:10.5px">5 Okt 2026 · dibayar 5 Okt</div></div>
+<span class="chip green">Lunas</span><b style="font-size:12.5px">Rp 687.500</b>
+</div>
+</div>
+<div class="card"><h2 class="h2">Hitung angsuran</h2><p class="muted calc-intro">Contoh bunga flat 10% per tahun. Belum termasuk biaya lainnya.</p><div class="field"><label for="loan-amount">Jumlah pinjaman (Rp)</label><input autocomplete="off" id="loan-amount" inputmode="numeric" value="10.000.000"/></div><div class="field"><label for="loan-months">Lama cicilan (bulan)</label><input id="loan-months" max="120" min="1" step="1" type="number" value="12"/></div><button class="btn btn-primary" onclick="updateLoan()">Hitung angsuran</button><div aria-live="polite" class="sim-result" id="loan-result" role="status"></div><p class="muted calc-intro">Hasil ilustrasi. Ketentuan dan persetujuan mengikuti koperasi Anda.</p></div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab active" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="kegiatan">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="suggests" style="padding-top:0">
+<button aria-pressed="true" class="room-pill on" type="button">Semua</button><button aria-pressed="false" class="room-pill" type="button">RAT</button>
+<button aria-pressed="false" class="room-pill" type="button">UMKM</button><button aria-pressed="false" class="room-pill" type="button">Sosial</button><button aria-pressed="false" class="room-pill" type="button">Workshop</button>
+</div>
+<div class="card evt-card">
+<div class="date-box"><span class="d">06</span><span class="m">Des</span></div>
+<div class="grow">
+<div class="h2" style="font-size:13.5px">Bazar UMKM Anggota &amp; Gathering</div>
+<div class="muted" style="font-size:10.5px;margin:3px 0">09.00–14.00 · Balai Warga Melati · Gratis</div>
+<div class="row">
+<span class="chip green">Terdaftar</span>
+<span class="muted" style="font-size:10.5px">42/100</span>
+</div>
+</div>
+</div>
+<div class="card">
+<div class="qr-zone">
+<div class="h2" style="margin-bottom:2px">Tiket Digital Anda</div>
+<div class="muted" style="font-size:10.5px;margin-bottom:10px">Bazar UMKM · 6 Desember 2026</div>
+<div class="ticket-placeholder">Pratinjau tiket<br/><strong>8F3K</strong></div>
+<div style="margin-top:10px;font-size:11px;font-weight:700;letter-spacing:2px">KODE ···· 8F3K</div>
+<div class="muted" style="font-size:9.5px;margin-top:4px">Kode contoh. Tidak dapat digunakan untuk check-in.</div>
+<div class="stepper" style="width:100%;max-width:260px">
+<div class="step done"><div class="dot-s">1</div>Daftar</div>
+<div class="step done"><div class="dot-s">2</div>Konfirmasi</div>
+<div class="step"><div class="dot-s">3</div>Check-in</div>
+<div class="step"><div class="dot-s">4</div>Feedback</div>
+</div>
+<div class="row" style="width:100%;max-width:260px;margin-top:6px">
+<button class="btn btn-outline" data-action="calendar" style="padding:9px;font-size:12px">Simpan kalender</button>
+<button class="btn btn-outline" data-action="cancel-event" style="padding:9px;font-size:12px;color:var(--danger);border-color:#F1C6C9">Batalkan contoh</button>
+</div>
+</div>
+</div>
+<div class="card evt-card" style="opacity:.85">
+<div class="date-box" style="background:#EDF1F6;color:var(--muted)"><span class="d">20</span><span class="m">Des</span></div>
+<div class="grow">
+<div class="h2" style="font-size:13.5px">Workshop Literasi Keuangan</div>
+<div class="muted" style="font-size:10.5px;margin:3px 0">13.00–16.00 · Online via Zoom</div>
+<div class="row"><span class="chip grey">Segera dibuka</span><span class="muted" style="font-size:10.5px">80 kapasitas</span></div>
+</div>
+</div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab active" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="pengurus">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="muted" style="font-size:10.5px;padding:0 2px 10px">Koperasi Melati Sejahtera · contoh laporan</div>
+<div class="mgmt-grid">
+<div class="metric"><div class="t">Kas tersedia</div><div class="v">Rp 184 jt</div></div>
+<div class="metric"><div class="t">Anggota peminjam</div><div class="v">320</div></div>
+<div class="metric"><div class="t">Total tunggakan</div><div class="v" style="color:var(--danger)">Rp 38,5 jt</div></div>
+<div class="metric"><div class="t">Rasio tunggakan</div><div class="v" style="color:var(--warning)">7,19%</div></div>
+</div>
+<div class="card">
+<div class="row" style="margin-bottom:4px">
+<span class="h2">Proyeksi Kas 30 Hari</span>
+<span class="chip grey">Data contoh</span>
+</div>
+<div class="bars">
+<div class="bar-col"><b>184 jt</b><div class="bar" style="height:70px"></div><span class="bar-l">Minggu 1</span></div>
+<div class="bar-col"><b>126 jt</b><div class="bar warn" style="height:48px"></div><span class="bar-l">Minggu 2</span></div>
+<div class="bar-col"><b>89 jt</b><div class="bar warn" style="height:34px"></div><span class="bar-l">Minggu 3</span></div>
+<div class="bar-col"><b>58 jt</b><div class="bar red" style="height:22px"></div><span class="bar-l">Minggu 4</span></div>
+</div>
+<div class="insight-strip" style="margin:12px 0 0">Contoh skenario kas turun dari Rp 184 juta menjadi Rp 58 juta. Belum berdasarkan transaksi nyata.</div>
+</div>
+<div class="card">
+<div class="h2" style="margin-bottom:8px">Tunggakan per Umur</div>
+<div class="aging"><div><div class="n">12</div><div class="l">1–30 hari</div></div><div><div class="n">8</div><div class="l">31–60 hari</div></div><div><div class="n">0</div><div class="l">61–90 hari</div></div><div><div class="n">3</div><div class="l">&gt;90 hari</div></div></div>
+<div class="muted" style="font-size:10.5px;margin-top:10px;line-height:1.6">23 dari 320 peminjam memiliki tunggakan. Total contoh Rp 38,5 juta.</div>
+<button class="btn btn-outline" data-action="reminder" style="margin-top:10px">Minta AI jadikan draf pengingat</button>
+<button class="btn btn-primary" data-action="report" style="margin-top:8px">Buka Laporan Lengkap</button>
+</div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab active" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="komunitas">
+<div class="phone"><div class="screen">
+<main class="app-body">
+<div class="suggests" style="padding-top:0">
+<button aria-pressed="true" class="room-pill on" type="button">Feed Resmi</button><button aria-pressed="false" class="room-pill" type="button">UMKM</button>
+<button aria-pressed="false" class="room-pill" type="button">Umum</button><button aria-pressed="false" class="room-pill" type="button">Bantuan</button>
+</div>
+<div class="card" data-category="Feed Resmi">
+<div class="post-head">
+<div class="avatar" style="background:#0B1B4F">PH</div>
+<div class="grow">
+<div class="h2" style="font-size:13px">Pengurus Koperasi</div>
+<div class="muted" style="font-size:10px">Pengumuman · 2 jam lalu</div>
+</div>
+<span class="chip green">Pin</span>
+</div>
+<div class="small" style="line-height:1.6"><b>SHU 2026 ditransfer mulai 15 Des.</b> Cek kelengkapan data rekening Anda di menu Profil. Laporan keuangan RAT tersedia di dokumen resmi.</div>
+<div class="post-actions">
+<button aria-pressed="false" data-action="like" type="button">Suka 48</button><button data-action="comments" type="button">12 komentar</button><button data-action="share" style="margin-left:auto" type="button">Bagikan</button>
+</div>
+</div>
+<div class="card" data-category="UMKM">
+<div class="post-head">
+<div class="avatar" style="background:var(--accent);color:#0B1B4F">DA</div>
+<div class="grow">
+<div class="h2" style="font-size:13px">Dewi Anggraini</div>
+<div class="muted" style="font-size:10px">Ruangan UMKM · 5 jam lalu</div>
+</div>
+</div>
+<div class="small" style="line-height:1.6">Katering sehat untuk acara kantor? Stand kami ada di <b>Bazar UMKM, 6 Des</b> ! Menu hemat mulai Rp 15rb</div>
+<div class="post-actions">
+<button aria-pressed="false" data-action="like" type="button">Suka 23</button><button data-action="comments" type="button">6 komentar</button><button data-action="report-post" style="margin-left:auto;color:var(--danger)" type="button">Laporkan</button>
+</div>
+</div>
+<div class="card" data-category="Bantuan" style="">
+<div class="row" style="margin-bottom:6px">
+<span class="h2">Tiket Bantuan #1042</span>
+<span class="chip orange">DIPROSES</span>
+</div>
+<div class="small" style="line-height:1.6"><b>Saya:</b> Bagaimana mengunduh bukti setoran?<br/><b>Staf:</b> Buka Simpanan, lalu pilih transaksi untuk melihat rinciannya.</div>
+<div class="muted" style="font-size:10px;margin-top:8px">Contoh percakapan bantuan</div>
+</div>
+<button class="btn btn-outline" data-action="help">＋ Buat Tiket Bantuan Baru</button>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab active" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+<div class="screen-block" id="notifikasi">
+<div class="phone"><div class="screen">
+<main class="app-body"><button class="text-button" onclick="markAllRead()">Tandai semua dibaca</button>
+<div class="suggests" style="padding-top:0">
+<button aria-pressed="true" class="room-pill on" type="button">Semua</button><button aria-pressed="false" class="room-pill" type="button">Transaksi</button>
+<button aria-pressed="false" class="room-pill" type="button">Angsuran</button><button aria-pressed="false" class="room-pill" type="button">Event</button><button aria-pressed="false" class="room-pill" type="button">Umum</button>
+</div>
+<div class="card notif" data-category="Angsuran" style="background:var(--primary-light)">
+<div class="list-row">
+<div class="grow">
+<div class="small" style="font-weight:700">Angsuran terdekat · 5 Des 2026<span class="dot-n" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-left:4px"></span></div>
+<div class="muted" style="font-size:11px;margin-top:2px">Angsuran Rp 687.500 jatuh tempo dalam 7 hari. Bayar lebih awal untuk menghindari tunggakan.</div>
+<div class="muted" style="font-size:9.5px;margin-top:5px">09.05 · Pengingat angsuran</div>
+</div>
+</div>
+</div>
+<div class="card notif" data-category="Transaksi" style="background:var(--primary-light)">
+<div class="list-row">
+<div class="grow">
+<div class="small" style="font-weight:700">Setoran berhasil diposting<span class="dot-n" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-left:4px"></span></div>
+<div class="muted" style="font-size:11px;margin-top:2px">Simpanan sukarela +Rp 250.000 telah masuk. Lihat rincian contoh di Simpanan.</div>
+<div class="muted" style="font-size:9.5px;margin-top:5px">Kemarin 16.22 · Transaksi</div>
+</div>
+</div>
+</div>
+<div class="card notif" data-category="Event" style="background:var(--primary-light)">
+<div class="list-row">
+<div class="grow">
+<div class="small" style="font-weight:700">Pendaftaran bazar dikonfirmasi<span class="dot-n" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-left:4px"></span></div>
+<div class="muted" style="font-size:11px;margin-top:2px">Contoh tiket bazar tersedia di Komunitas, bagian Kegiatan &amp; tiket.</div>
+<div class="muted" style="font-size:9.5px;margin-top:5px">Kemarin 10.14 · Event</div>
+</div>
+</div>
+</div>
+<div class="card notif" data-category="Umum">
+<div class="list-row">
+<div class="grow">
+<div class="small" style="font-weight:700">Pengumuman: SHU 2026</div>
+<div class="muted" style="font-size:11px;margin-top:2px">Distribusi SHU dimulai 15 Des. Pastikan data rekening sudah benar.</div>
+<div class="muted" style="font-size:9.5px;margin-top:5px">2 jam lalu · Resmi</div>
+</div>
+</div>
+</div>
+</main>
+<nav aria-label="Navigasi utama" class="tabbar">
+<button class="tab" data-destination="beranda" type="button">Beranda</button>
+<button class="tab" data-destination="simpanan" type="button">Simpanan</button>
+<button class="tab" data-destination="pinjaman" type="button">Pinjaman</button>
+<button class="tab" data-destination="komunitas" type="button">Komunitas</button>
+<button class="tab active" data-destination="profil" type="button">Profil</button>
+</nav>
+</div></div>
+</div>
+</div>
+<dialog aria-labelledby="app-dialog-title" id="app-dialog"><h2 id="app-dialog-title"></h2><p id="app-dialog-copy"></p><button class="btn btn-primary" onclick="document.getElementById('app-dialog').close()">Tutup</button></dialog>
+<script>
+const pageNames = {beranda:'Beranda',asisten:'Asisten',simpanan:'Simpanan',pinjaman:'Pinjaman',kegiatan:'Kegiatan',pengurus:'Contoh pengurus',komunitas:'Komunitas',notifikasi:'Notifikasi',profil:'Profil'};
+const iconPaths = {
+  beranda:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+  simpanan:'M3 6h18v15H3ZM3 6l14-3v3M16 12h5v5h-5Z',
+  pinjaman:'M5 3h14v18H5ZM8 8h8M8 12h8M8 16h5',
+  komunitas:'M4 21v-3a5 5 0 0 1 10 0v3M16 13a5 5 0 0 1 5 5v3M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 4a3 3 0 0 1 0 6',
+  profil:'M4 21v-3a8 8 0 0 1 16 0v3M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+  setor:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
+  tarik:'M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6',
+  simulasi:'M5 3h14v18H5ZM8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 4h2m4 0h2',
+  bell:'M5 17h14l-2-4V8a5 5 0 0 0-10 0v5ZM10 21h4',
+  back:'m14 5-7 7 7 7'
+};
+function icon(name) { return `<svg class="nav-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="${iconPaths[name]}"></path></svg>`; }
+const blocks = Array.from(document.querySelectorAll('.screen-block'));
+for (const block of blocks) {
+  const toolbar = document.createElement('header');
+  toolbar.className='app-toolbar';
+  toolbar.innerHTML=`<button aria-label="Kembali ke Beranda" data-action="beranda">${icon('back')}</button><strong tabindex="-1" role="heading" aria-level="1">${pageNames[block.id]}</strong><button aria-label="Notifikasi" data-action="notifikasi">${icon('bell')}</button>`;
+  block.querySelector('.screen').prepend(toolbar);
+  const note=document.createElement('div');note.className='demo-note';note.textContent='Pratinjau · Semua data adalah contoh';toolbar.after(note);
+}
+const profile=document.createElement('section');profile.id='profil';profile.className='screen-block';
+profile.innerHTML=`<div class="phone"><div class="screen"><header class="app-toolbar"><button data-action="beranda" aria-label="Kembali ke Beranda">${icon('back')}</button><strong tabindex="-1">Profil</strong><button data-action="notifikasi" aria-label="Notifikasi">${icon('bell')}</button></header><div class="demo-note">Pratinjau · Semua data adalah contoh</div><main class="app-body profile-page"><h1 class="h1">Sari Rahayu</h1><p class="muted">Anggota •••• 0398</p><div class="profile-detail">Koperasi Melati Sejahtera</div><button class="btn btn-outline" data-action="security">Keamanan akun</button><button class="btn btn-outline" data-action="notifikasi">Notifikasi</button><button class="btn btn-outline" data-action="help">Bantuan koperasi</button><button class="btn btn-outline" data-action="pengurus">Lihat contoh layar pengurus</button></main></div></div>`;
+document.querySelector('.showcase-grid').append(profile);
+for(const id of ['asisten','profil'])document.querySelector(`#${id} .screen`).append(document.querySelector('.tabbar').cloneNode(true));
+for(const nav of document.querySelectorAll('.tabbar'))for(const tab of nav.querySelectorAll('.tab')){
+  tab.insertAdjacentHTML('afterbegin',icon(tab.dataset.destination));
+  tab.onclick=()=>navigateApp(tab.dataset.destination);
+}
+const quickActions=['deposit','withdraw','payment','goal'];
+document.querySelectorAll('.quick-item').forEach((button,i)=>{
+  button.insertAdjacentHTML('afterbegin',icon(['setor','tarik','pinjaman','simulasi'][i]));button.dataset.action=quickActions[i];
+});
+function renderRoute(focus=false) {
+  const id=Object.hasOwn(pageNames,location.hash.slice(1))?location.hash.slice(1):'beranda';
+  document.querySelectorAll('.screen-block').forEach(block=>{block.hidden=block.id!==id;block.classList.toggle('current',block.id===id);});
+  const parent={asisten:'beranda',kegiatan:'komunitas',pengurus:'profil',notifikasi:'profil'}[id]||id;
+  document.querySelectorAll('.tab').forEach(tab=>{
+    const active=tab.dataset.destination===parent;tab.classList.toggle('active',active);
+    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+  });
+  document.title=`${pageNames[id]} · NexCoop Pratinjau`;
+  if(focus)document.querySelector(`#${id} .app-toolbar strong`).focus();
+}
+function navigateApp(id){if(!Object.hasOwn(pageNames,id))return;if(location.hash==='#'+id)renderRoute(true);else location.hash=id;}
+window.addEventListener('hashchange',()=>renderRoute(true));
+function appMessage(title,copy) {
+  const dialog=document.getElementById('app-dialog');
+  document.getElementById('app-dialog-title').textContent=title;
+  document.getElementById('app-dialog-copy').textContent=copy;
+  dialog.querySelectorAll('.dialog-extra').forEach(e=>e.remove());
+  if(!dialog.open)dialog.showModal();
+}
+function toggleBalance(){
+  const button=document.querySelector('.balance-toggle');const hide=button.getAttribute('aria-pressed')!=='true';
+  document.querySelectorAll('[data-balance]').forEach(e=>e.textContent=hide?'••••••':e.dataset.balance);
+  button.setAttribute('aria-pressed',String(hide));button.textContent=hide?'Tampilkan':'Sembunyikan';button.setAttribute('aria-label',hide?'Tampilkan saldo':'Sembunyikan saldo');
+}
+const rupiah=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+function readMoney(id){const value=document.getElementById(id).value.replace(/\./g,'');return /^\d+$/.test(value)?Number(value):NaN;}
+function calculateGoal(target,deposit){
+  if(!Number.isSafeInteger(target)||target<=0||!Number.isSafeInteger(deposit)||deposit<=0||target>1e12||deposit>1e12)return null;
+  const months=Math.max(0,Math.ceil((target-2450000)/deposit));
+  return {months,additional:Math.max(0,target-2450000)};
+}
+function updateGoal(){
+  const result=document.getElementById('goal-result');const value=calculateGoal(readMoney('goal-target'),readMoney('goal-deposit'));
+  result.classList.toggle('error',!value);
+  if(!value){result.textContent='Isi target dan setoran bulanan dengan angka lebih dari nol, maksimal Rp 1 triliun.';return;}
+  result.innerHTML=value.months?`<strong>${value.months} bulan</strong>Tambahan saldo yang dibutuhkan ${rupiah(value.additional)}.<br>Setoran terakhir disesuaikan dengan sisa target.`:'<strong>Target sudah tercapai</strong>Saldo sukarela contoh sudah mencukupi target Anda.';
+}
+function calculateLoan(principal,months){
+  if(!Number.isSafeInteger(principal)||principal<=0||principal>1e12||!Number.isInteger(months)||months<1||months>120)return null;
+  const interest=principal*0.1*months/12;return {monthly:(principal+interest)/months,interest,total:principal+interest};
+}
+function updateLoan(){
+  const result=document.getElementById('loan-result');const value=calculateLoan(readMoney('loan-amount'),Number(document.getElementById('loan-months').value));result.classList.toggle('error',!value);
+  if(!value){result.textContent='Isi jumlah pinjaman lebih dari nol, maksimal Rp 1 triliun, dan lama cicilan 1–120 bulan.';return;}
+  result.innerHTML=`<strong>${rupiah(value.monthly)} / bulan</strong>Total bunga ${rupiah(value.interest)}<br>Total pembayaran ${rupiah(value.total)}`;
+}
+for(const id of ['goal-target','goal-deposit','loan-amount'])document.getElementById(id).addEventListener('input',event=>{
+  const digits=event.target.value.replace(/[^\d]/g,'').slice(0,13);event.target.value=digits?Number(digits).toLocaleString('id-ID'):'';
+});
+function markAllRead(){
+  document.querySelectorAll('.notif').forEach(n=>{n.style.background='white';n.querySelector('.dot-n')?.remove();});
+  const button=document.querySelector('#notifikasi .text-button');button.textContent='Semua sudah dibaca';button.disabled=true;
+}
+let chatBusy=false;
+function ask(el){
+  if(chatBusy)return;
+  const input=document.getElementById('chatIn');const text=(el?el.textContent:input.value).trim();if(!text)return;
+  chatBusy=true;input.value='';document.querySelector('.send-btn').disabled=true;
+  const body=document.getElementById('chatBody'),typing=document.getElementById('typing');
+  const user=document.createElement('div');user.className='msg user';user.textContent=text;body.insertBefore(user,typing);typing.style.display='block';body.scrollTop=body.scrollHeight;
+  setTimeout(()=>{
+    typing.style.display='none';const answer=document.createElement('div');answer.className='msg ai';
+    answer.textContent=/anggota lain|siapa.*menunggak/i.test(text)?'Data anggota lain bersifat pribadi.':/angsuran/i.test(text)?'Contoh angsuran Rp 687.500, jatuh tempo 5 Desember 2026.':/simpanan|saldo/i.test(text)?'Contoh saldo Rp 12.450.000. Pokok + Wajib Rp 10.000.000 dan Sukarela Rp 2.450.000.':/SHU/i.test(text)?'SHU adalah Sisa Hasil Usaha. Pembagiannya mengikuti keputusan RAT koperasi.':/bazar/i.test(text)?'Buka Komunitas lalu Kegiatan untuk melihat contoh tiket bazar.':'Ini pratinjau jawaban. Ketentuan transaksi perlu dikonfirmasi kepada pengurus koperasi.';
+    body.insertBefore(answer,typing);body.scrollTop=body.scrollHeight;chatBusy=false;document.querySelector('.send-btn').disabled=false;
+  },400);
+}
+function filterCategory(button){
+  const block=button.closest('.screen-block');const category=button.textContent.trim();
+  button.parentElement.querySelectorAll('button').forEach(b=>{const on=b===button;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+  let visible=0;
+  block.querySelectorAll('[data-category]').forEach(card=>{const show=category==='Semua'||card.dataset.category===category;card.hidden=!show;if(show)visible++;});
+  let empty=block.querySelector('.empty-state');if(!empty){empty=document.createElement('p');empty.className='empty-state';empty.textContent='Belum ada contoh data di kategori ini.';button.parentElement.after(empty);}empty.hidden=visible>0;
+}
+// The event ticket and event card belong to the same UMKM category.
+document.querySelectorAll('#kegiatan .evt-card').forEach((e,i)=>e.dataset.category=i?'Workshop':'UMKM');
+document.querySelector('#kegiatan .qr-zone').closest('.card').dataset.category='UMKM';
+for(const button of document.querySelectorAll('.room-pill'))button.onclick=()=>filterCategory(button);
+filterCategory(document.querySelector('#komunitas .room-pill.on'));
+const communityLink=document.createElement('button');communityLink.className='btn btn-outline';communityLink.textContent='Kegiatan & tiket';communityLink.dataset.action='kegiatan';document.querySelector('#komunitas .suggests').before(communityLink);
+function saveCalendar(){
+  const content='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NexCoop//Demo//ID\r\nBEGIN:VEVENT\r\nUID:demo-bazar-20261206@nexcoop\r\nDTSTAMP:20261128T000000Z\r\nDTSTART:20261206T020000Z\r\nDTEND:20261206T070000Z\r\nSUMMARY:Contoh Bazar UMKM NexCoop\r\nLOCATION:Balai Warga Melati (contoh)\r\nDESCRIPTION:Acara ilustrasi untuk pratinjau aplikasi.\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+  const url=URL.createObjectURL(new Blob([content],{type:'text/calendar'}));const link=document.createElement('a');link.href=url;link.download='contoh-bazar-nexcoop.ics';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function handleAction(button){
+  const action=button.dataset.action;
+  if(Object.hasOwn(pageNames,action)){navigateApp(action);return;}
+  if(action==='goal'){navigateApp('simpanan');document.getElementById('goal-target').scrollIntoView({block:'center'});return;}
+  if(action==='calendar'){saveCalendar();return;}
+  if(action==='like'){
+    const liked=button.getAttribute('aria-pressed')==='true';const count=Number(button.textContent.match(/\d+/)[0]);button.setAttribute('aria-pressed',String(!liked));button.textContent='Suka '+(count+(liked?-1:1));return;
+  }
+  if(action==='cancel-event'){
+    appMessage('Batalkan contoh pendaftaran?','Hanya mengubah tiket di pratinjau ini. Tidak ada pendaftaran nyata yang dibatalkan.');
+    const confirm=document.createElement('button');confirm.className='btn btn-outline dialog-extra';confirm.textContent='Ya, batalkan contoh';confirm.onclick=()=>{const ticket=document.querySelector('#kegiatan .qr-zone');ticket.innerHTML='<h2 class="h2">Contoh pendaftaran dibatalkan</h2><p class="muted">Muat ulang halaman untuk mengembalikan tiket contoh.</p>';document.querySelector('#kegiatan .evt-card .chip').textContent='Dibatalkan';document.getElementById('app-dialog').close();};document.getElementById('app-dialog').append(confirm);return;
+  }
+  const messages={
+    deposit:['Setor simpanan','Contoh alur setor simpanan. Pilihan rekening dan konfirmasi pembayaran memerlukan koneksi ke koperasi.'],
+    withdraw:['Tarik simpanan','Contoh saldo sukarela Rp 2.450.000. Simpanan Pokok + Wajib dibatasi selama pinjaman aktif. Pengajuan penarikan belum tersedia di pratinjau.'],
+    payment:['Rincian angsuran contoh','Jatuh tempo 5 Desember 2026. Pokok Rp 625.000 + bunga Rp 62.500 = Rp 687.500. Pembayaran belum tersedia di pratinjau.'],
+    security:['Keamanan akun','Pengaturan PIN dan perangkat memerlukan akun terhubung. Pratinjau ini tidak menyimpan kredensial atau melakukan transaksi.'],
+    help:['Bantuan koperasi','Pembuatan tiket bantuan tersedia setelah aplikasi terhubung ke koperasi. Data pada halaman ini hanya contoh.'],
+    comments:['Komentar contoh','Komentar akan tersedia pada aplikasi terhubung. Belum ada komentar yang dapat dikirim dari pratinjau.'],
+    share:['Bagikan pratinjau',location.href.split('#')[0]+'#komunitas'],
+    'report-post':['Laporkan konten','Pelaporan akan diteruskan kepada pengurus pada aplikasi terhubung. Pratinjau ini tidak mengirim laporan.'],
+    reminder:['Draf pengingat contoh','Yth. anggota, mohon periksa angsuran yang telah jatuh tempo. Hubungi pengurus jika pembayaran Anda belum tercatat. Draf ini tidak dikirim.'],
+    report:['Ringkasan contoh','23 dari 320 peminjam memiliki tunggakan (7,19%). Total tunggakan Rp 38,5 juta. Ini data ilustrasi.']
+  };
+  if(messages[action])appMessage(...messages[action]);
+}
+for(const button of document.querySelectorAll('[data-action]'))button.onclick=()=>handleAction(button);
+renderRoute();updateGoal();updateLoan();
+
+</script>
+</body>
+</html>

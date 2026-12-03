@@ -12,7 +12,7 @@ import { applicationProblems, buildApplication, EMPTY_APPLICATION, type PartnerA
 
 const HOW = [
   ["Daftar", "Isi formulir singkat. Tim kami meninjau dalam 2×24 jam kerja."],
-  ["Bagikan kode", "Setelah disetujui, Anda menerima kode referral dan tautan pendaftaran lewat email."],
+  ["Bagikan kode", "Setelah disetujui, Anda menerima kode mitra dan tautan pilihan paket lewat email."],
   ["Koperasi mendaftar", "Koperasi yang mendaftar dengan kode Anda otomatis tercatat sebagai referensi Anda."],
   ["Terima komisi", "Komisi dihitung dari setiap tagihan yang dibayar koperasi tersebut, lalu ditransfer ke rekening Anda."]
 ] as const;
@@ -34,7 +34,7 @@ export function PartnerProgramPage() {
           terima komisi berulang.
         </h1>
         <p className='page-intro'>
-          Program mitra SISKOP untuk agen, konsultan, dan siapa pun yang dekat dengan koperasi. Satu kode referral, komisi 20% selama 12 bulan.
+          Program mitra SISKOP untuk agen, konsultan, dan siapa pun yang dekat dengan koperasi. Satu kode mitra, komisi 20% selama 12 bulan.
         </p>
         <Button asChild size='lg'>
           <Link to='/mitra/daftar'>
