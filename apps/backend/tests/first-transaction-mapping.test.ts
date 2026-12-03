@@ -4,6 +4,7 @@ import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { app, createMemberAs, createStaffSession, setupTenant } from "./helpers.js";
 import { generateStandardCoa } from "../src/modules/config/service.js";
+import { runDailySavingInterestAccrual } from "../src/modules/savings/daily-interest.js";
 
 beforeEach(async () => {
   vi.stubEnv("TENANT_LOGIN_SELECTION_ENABLED", "false");
@@ -36,6 +37,49 @@ it("posts the first deposit with a default mapping after savings setup was defer
   expect((await db.accountMapping.findUniqueOrThrow({where:{id:mapping.id,tenantId}})).debitAccountId).toBe(customCash.id);
 });
 
+it.each([false, true])("posts accrued savings interest to expense and liability (repost: %s)", async (repost) => {
+  const admin = await setupTenant();
+  const tenantId = admin.user.tenantId;
+  const server = app();
+  const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+  const config = await auth(request(server).post("/api/savings/configs"))
+    .send({ name: "Sukarela harian", type: "SUKARELA", rateType: "BUNGA", rate: 3.6, periodUnit: "DAILY" }).expect(201);
+  const member = await createMemberAs(admin.accessToken);
+  await auth(request(server).post("/api/savings"))
+    .send({ memberId: member.id, savingConfigId: config.body.data.id, initialDeposit: 100000 }).expect(201);
+
+  if (repost) {
+    await db.accountMapping.deleteMany({ where: { tenantId, sourceId: config.body.data.id, transactionKind: "SAVING_INTEREST" } });
+  }
+  const previousYear = new Date().getUTCFullYear() - 1;
+  const asOf = new Date(Date.UTC(previousYear, 11, 15));
+  expect(await runDailySavingInterestAccrual(asOf)).toMatchObject({ posted: 1, failed: 0 });
+  const interest = await db.savingTransaction.findFirstOrThrow({ where: { tenantId, type: "INTEREST" } });
+  expect(interest.amount.toFixed(2)).toBe("10.00");
+  if (repost) {
+    await auth(request(server).post(`/api/journal/year-close/${previousYear}`)).send({}).expect(409);
+    await generateStandardCoa(tenantId);
+    await db.fiscalYearClose.create({ data: { tenantId, year: previousYear, closedById: admin.user.id } });
+    const recover = () => auth(request(server).post("/api/config/journal/repost")).expect(200);
+    expect((await recover()).body.data).toEqual({ reposted: 0, stillUnmapped: 1 });
+    await db.fiscalYearClose.deleteMany({ where: { tenantId, year: previousYear } });
+    expect((await recover()).body.data).toEqual({ reposted: 1, stillUnmapped: 0 });
+    expect((await recover()).body.data).toEqual({ reposted: 0, stillUnmapped: 0 });
+    const closure = await auth(request(server).post(`/api/journal/year-close/${previousYear}`)).send({}).expect(201);
+    expect(closure.body.data.netIncome).toBe("-10");
+  }
+  const journal = await db.journalEntry.findFirstOrThrow({
+    where: { tenantId, sourceType: "SAVING_TRANSACTION", sourceId: interest.id },
+    include: { lines: { include: { account: true } } }
+  });
+  expect(journal.status).toBe("POSTED");
+  expect(journal.entryDate).toEqual(asOf);
+  expect(journal.lines).toHaveLength(2);
+  expect(journal.lines.map(line => [line.account.code, line.debit.toFixed(2), line.credit.toFixed(2)])).toEqual(
+    expect.arrayContaining([["5-1000", "10.00", "0.00"], ["2-1000", "0.00", "10.00"]])
+  );
+});
+
 it("creates savings and loan products concurrently without losing or duplicating their default mappings", async () => {
   const admin = await setupTenant();
   const server = app(),tenantId=admin.user.tenantId;
@@ -47,7 +91,7 @@ it("creates savings and loan products concurrently without losing or duplicating
   ]);
   expect(saving.status,JSON.stringify(saving.body)).toBe(201);
   expect(loan.status,JSON.stringify(loan.body)).toBe(201);
-  expect(await db.accountMapping.count({where:{tenantId,sourceId:saving.body.data.id}})).toBe(2);
+  expect(await db.accountMapping.count({where:{tenantId,sourceId:saving.body.data.id}})).toBe(3);
   expect(await db.accountMapping.count({where:{tenantId,sourceId:loan.body.data.id}})).toBe(4);
 });
 
