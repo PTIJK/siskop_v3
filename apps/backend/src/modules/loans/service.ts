@@ -175,7 +175,7 @@ export async function previewSchedule(tenantId: string, data: PreviewScheduleInp
           : count * 7
       : undefined;
 
-  const calc = calculateLoan(data.principalAmount.toNumber(), effectiveRate, termMonthsForLoan, loanConfig.type, loanConfig.rateType, {
+  const calc = calculateLoan(data.principalAmount, effectiveRate, termMonthsForLoan, loanConfig.type, loanConfig.rateType, {
     termDays
   });
 
@@ -192,7 +192,7 @@ export async function previewSchedule(tenantId: string, data: PreviewScheduleInp
 
   return {
     totalAmount: calc.totalAmount.toString(),
-    totalInterest: new Prisma.Decimal(calc.totalInterest).toString(),
+    totalInterest: calc.totalInterest.toString(),
     installments: schedule.map((s) => ({
       seq: s.seq,
       dueDate: s.dueDate.toISOString().slice(0, 10),
@@ -388,7 +388,7 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, _creat
       : undefined;
 
   const calc = calculateLoan(
-    data.principalAmount.toNumber(),
+    data.principalAmount,
     effectiveRate,
     termMonthsForLoan,
     loanConfig.type,

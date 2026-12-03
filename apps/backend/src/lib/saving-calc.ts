@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import type { SavingPeriodUnit } from "@siskop/types";
 
 /**
@@ -8,19 +9,16 @@ import type { SavingPeriodUnit } from "@siskop/types";
  * loan HARIAN rate type (see apps/backend/src/lib/loan-calc.ts).
  */
 export function calculateSavingInterest(
-  balance: number,
-  annualRatePct: number,
+  balance: Prisma.Decimal.Value,
+  annualRatePct: Prisma.Decimal.Value,
   periodUnit: SavingPeriodUnit
-): number {
+): Prisma.Decimal {
   const divisor = periodUnit === "DAILY" ? 360 : periodUnit === "MONTHLY" ? 12 : 1;
-  return round2((balance * (annualRatePct / 100)) / divisor);
+  return new Prisma.Decimal(balance).mul(annualRatePct).div(100 * divisor)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 /** Daily-equivalent interest for an annual rate, regardless of the config's own periodUnit — lets a Bulanan/Tahunan config's daily amount be checked too. */
-export function calculateDailySavingInterest(balance: number, annualRatePct: number): number {
+export function calculateDailySavingInterest(balance: Prisma.Decimal.Value, annualRatePct: Prisma.Decimal.Value): Prisma.Decimal {
   return calculateSavingInterest(balance, annualRatePct, "DAILY");
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
