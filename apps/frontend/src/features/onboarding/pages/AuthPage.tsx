@@ -256,15 +256,12 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
             )}
           </form>
 
-          <div className="mt-6 space-y-2 text-[13px] text-muted-foreground">
-            {!resume ? <p><a className="font-bold underline underline-offset-2" href="/anggota/login">Masuk sebagai anggota</a></p> : null}
-            <p>
-              Belum punya akun?{" "}
-              {workspace
-                ? <a className="font-bold underline underline-offset-2" href={`${central}/#paket`}>Pilih paket dan daftar</a>
-                : <Link className="font-bold underline underline-offset-2" to="/#paket">Pilih paket dan daftar</Link>}
-            </p>
-          </div>
+          <p className="mt-6 text-[13px] text-muted-foreground">
+            Belum punya akun?{" "}
+            {workspace
+              ? <a className="font-bold underline underline-offset-2" href={`${central}/#paket`}>Pilih paket dan daftar</a>
+              : <Link className="font-bold underline underline-offset-2" to="/#paket">Pilih paket dan daftar</Link>}
+          </p>
         </div>
       </main>
     </div>
