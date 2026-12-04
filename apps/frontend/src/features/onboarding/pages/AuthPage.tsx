@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/stores/auth";
-import { identityToken, clearFirebaseIdentity, firebaseError, resetPassword, type AuthMethod } from "../firebase";
+import { clearFirebaseIdentity, firebaseError, resetPassword, type AuthMethod } from "../firebase";
+import { AuthenticatorCancelled, useAuthenticator } from "../components/useAuthenticator";
 import { workspaceSlug } from "../workspace";
 import { useWorkspace } from "../../workspace-domain/WorkspaceBoundary";
 import { errorMessage, onboardingApi } from "../api";
@@ -23,6 +24,7 @@ import "../login.css";
 
 export default function AuthPage({ resume = false }: { resume?: boolean }) {
   const workspace = useWorkspace();
+  const authenticator = useAuthenticator();
   const accessConfig = useTenantAccessConfig();
   const [picker, setPicker] = useState(false);
   const [method, setMethod] = useState<AuthMethod>("password");
@@ -58,9 +60,19 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
     if (busy.current) return;
     busy.current = true;
     const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const enroll = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "enroll";
     setPending(true); setError(""); setNotice(""); setNoAccess(false);
     try {
-      const idToken = await identityToken(method, email.trim(), password);
+      const idToken = await authenticator.token(method, email.trim(), password);
+      if (enroll) {
+        const setup = await authenticator.enroll();
+        setNotice(setup === "verify-email"
+          ? "Buka tautan verifikasi di email Anda, lalu pilih Siapkan autentikator lagi."
+          : setup === "already-enrolled"
+            ? "Autentikator sudah aktif. Pilih Masuk untuk membuka akun."
+            : "Autentikator aktif. Pilih Masuk dan gunakan kode terbaru dari aplikasi.");
+        return;
+      }
       const result: OnboardingSignInResponse | StaffLoginResult = !resume && !workspace && accessConfig.data?.enabled
         ? await accessApi<StaffLoginResult>("/login", { idToken })
         : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", { idToken });
@@ -79,10 +91,10 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
         navigate("/checkout", { replace: true });
       }
     } catch (err) {
-      setError(firebaseError(err) ?? errorMessage(err));
+      if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? errorMessage(err));
     } finally {
-      await clearFirebaseIdentity();
-      busy.current = false; setPending(false);
+      try { await clearFirebaseIdentity(); }
+      finally { busy.current = false; setPending(false); }
     }
   }
   async function reset() {
@@ -100,6 +112,7 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
   const methods = [["password", "Email dan kata sandi"], ["google", "Google"]] as const;
   return (
     <div className="marketing login-page">
+      {authenticator.dialog}
       <main id="konten" className="login-card">
         {workspace
           ? <a className="login-back" href={central}><ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda</a>
@@ -205,6 +218,12 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
             <Button type="submit" size="lg" className="w-full" disabled={accessConfig.isPending || accessConfig.isError} loading={pending}>
               {pending ? "Memeriksa…" : <>{method === "google" ? "Lanjutkan dengan Google" : "Masuk"} <ArrowUpRight aria-hidden="true" /></>}
             </Button>
+            {!resume && (
+              <Button type="submit" value="enroll" variant="outline" className="w-full"
+                disabled={pending || accessConfig.isPending || accessConfig.isError}>
+                Siapkan autentikator
+              </Button>
+            )}
           </form>
         )}
       </div>
