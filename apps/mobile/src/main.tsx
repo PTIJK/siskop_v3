@@ -18,3 +18,10 @@ ReactDOM.createRoot(rootElement).render(
     </QueryClientProvider>
   </React.StrictMode>
 );
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: "/anggota/" })
+      .catch((error: unknown) => console.warn("PWA registration unavailable", error));
+  });
+}

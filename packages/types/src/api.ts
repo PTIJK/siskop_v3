@@ -7,6 +7,7 @@ export const ErrorCode = {
   WORKSPACE_MOVED: "WORKSPACE_MOVED",
   RATE_LIMIT: "RATE_LIMIT",
   INTERNAL_ERROR: "INTERNAL_ERROR",
+  NUMBERING_UNAVAILABLE: "NUMBERING_UNAVAILABLE",
   // Ported KSP business-rule codes (Members/Savings/Loans) — each maps to the
   // 4xx status closest to the old system's behavior; NOT_FOUND/CONFLICT above
   // are reused (with a specific message) for entity-not-found/duplicate cases

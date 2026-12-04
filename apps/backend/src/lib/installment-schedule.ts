@@ -12,7 +12,7 @@ export interface ScheduleInstallment {
 
 const ROUNDING_UNIT = new Prisma.Decimal(500);
 
-function dueDateFor(seq: number, frequency: InstallmentFrequency, disbursedAt: Date, cal: OperatingCalendar): Date {
+export function dueDateFor(seq: number, frequency: InstallmentFrequency, disbursedAt: Date, cal: OperatingCalendar): Date {
   if (frequency === "DAILY") return addOperatingDays(disbursedAt, seq, cal);
   const calendarDate = frequency === "WEEKLY" ? addDays(disbursedAt, seq * 7) : addMonths(disbursedAt, seq);
   return nextOperatingDay(parseDateKey(dateKey(calendarDate)), cal);
@@ -25,7 +25,7 @@ function dueDateFor(seq: number, frequency: InstallmentFrequency, disbursedAt: D
  * remainder the split leaves, so the sum is always exact to the cent.
  * Principal/interest within an installment follow the loan's overall
  * principal:total ratio, same "plug the last one" rounding so both columns
- * also sum exactly.
+ * also sum exactly. New annuity loans use interest on remaining principal.
  *
  * `roundToRp500` (D8) rounds every installment but the last UP to the
  * nearest Rp500 — for the koperasi pasar collector, who deals in physical
@@ -41,6 +41,7 @@ export function buildSchedule(input: {
   disbursedAt: Date;
   calendar: OperatingCalendar;
   roundToRp500?: boolean;
+  annuityMonthlyRate?: Prisma.Decimal;
 }): ScheduleInstallment[] {
   const principal = new Prisma.Decimal(input.principal);
   const total = new Prisma.Decimal(input.totalAmount);
@@ -56,9 +57,14 @@ export function buildSchedule(input: {
   for (let seq = 1; seq <= input.count; seq++) {
     const isLast = seq === input.count;
     const amount = isLast ? total.sub(amountSoFar) : installmentAmount;
+    const remainingPrincipal = principal.sub(principalSoFar);
+    const remainingInterest = total.sub(principal).sub(amountSoFar.sub(principalSoFar));
     const principalDue = isLast
-      ? principal.sub(principalSoFar)
-      : amount.mul(principal).div(total).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+      ? remainingPrincipal
+      : input.annuityMonthlyRate
+        ? amount.sub(Prisma.Decimal.min(remainingInterest, remainingPrincipal.mul(input.annuityMonthlyRate)
+            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)))
+        : amount.mul(principal).div(total).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const interestDue = amount.sub(principalDue);
 
     schedule.push({

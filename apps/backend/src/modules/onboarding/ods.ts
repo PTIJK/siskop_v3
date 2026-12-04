@@ -1,5 +1,6 @@
 import type { CooperativeRegistryMatch } from "@siskop/types";
 import { z } from "zod";
+import jatim from "./data/jatim-cooperatives.json" with { type: "json" };
 
 export const cooperativeNikSchema = z.string().trim().regex(/^\d{13}$/);
 
@@ -37,7 +38,7 @@ async function postOds(url: string, fields: Record<string, string>, signal: Abor
   return response.text();
 }
 
-export async function lookupCooperative(nik: string): Promise<CooperativeRegistryMatch | null> {
+async function lookupOds(nik: string): Promise<CooperativeRegistryMatch | null> {
   const signal = AbortSignal.timeout(5000);
   const html = await postOds(ODS_SEARCH, { dcat: nik }, signal);
   const search = html.match(/<input\b[^>]*\bname=["']dcat["'][^>]*>/i)?.[0];
@@ -53,4 +54,17 @@ export async function lookupCooperative(nik: string): Promise<CooperativeRegistr
   ));
   if (listedNiks.size !== 1 || !listedNiks.has(nik)) return null;
   return { name: candidate.name, registrationNo: candidate.registrationNo };
+}
+
+export async function lookupCooperative(nik: string): Promise<CooperativeRegistryMatch | null> {
+  nik = cooperativeNikSchema.parse(nik);
+  // shortcut: bundled snapshot from 2026-12-03; refresh when Diskop publishes updated data.
+  const record = (jatim.records as Record<string, CooperativeRegistryMatch>)[nik];
+  if (record) return { ...record, source: "JATIM" };
+  try {
+    const match = await lookupOds(nik);
+    return match ? { ...match, source: "ODS" } : null;
+  } catch {
+    return null;
+  }
 }

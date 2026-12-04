@@ -1,3 +1,5 @@
+import { enrollNumbering } from "../src/lib/account-numbering-operations.js";
+import { setupTenant } from "./helpers.js";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -83,6 +85,28 @@ describe("runMigration (SISTEM)", () => {
     expect(net("3-2000")).toBe("-4000000");
     const total = await db.journalLine.aggregate({ where: { tenantId }, _sum: { debit: true, credit: true } });
     expect(total._sum.debit!.toString()).toBe(total._sum.credit!.toString());
+  });
+
+  it("allocates canonical accounts for an enrolled target and rolls back duplicate imports", async () => {
+    const admin = await setupTenant({ slug: "standard-import-numbering" });
+    const tenantId = admin.user.tenantId;
+    const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
+    const data = await parsed("SISTEM", {
+      "1_Koperasi": [KOPERASI], "2_Unit": [UNIT],
+      "3_Anggota": [ANGGOTA(NIK1, "Siti"), ANGGOTA(NIK2, "Budi")],
+      "9_Saldo_Awal_Jurnal": [{ accountCode: "1-1000", debit: 1000 }, { accountCode: "3-2000", credit: 1000 }]
+    });
+    const apply = () => db.$transaction(tx => runMigration(tx, data, {
+      target: { tenantId, adminUserId: admin.user.id }, actorUserId: null, requestId: "canonical-import"
+    }));
+    await apply();
+    const snapshot = () => db.member.findMany({ where: { tenantId }, orderBy: { accountNumber: "asc" },
+      select: { id: true, accountNumber: true, canonicalAccountNumber: true } });
+    const before = await snapshot();
+    expect(before.map(m => m.accountNumber)).toEqual([code + "0000001", code + "0000002"]);
+    expect(before.every(m => m.accountNumber === m.canonicalAccountNumber)).toBe(true);
+    await expect(apply()).rejects.toMatchObject({ code: "P2002" });
+    expect(await snapshot()).toEqual(before);
   });
 
   it("makes the first sheet-2 unit the default unit", async () => {

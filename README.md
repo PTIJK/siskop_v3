@@ -26,6 +26,8 @@ For an existing local tenant, open `<slug>.localhost:3000` using its slug. See t
 
 ## Where to work
 
+For coding and QA while your laptop is off, use the [Codex Cloud setup](docs/cloud-development.md). It runs a disposable database and Firebase Auth emulator with synthetic accounts.
+
 | Path | What it contains |
 | --- | --- |
 | `apps/backend` | Express API and Prisma schema |

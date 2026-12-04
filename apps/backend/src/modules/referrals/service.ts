@@ -202,7 +202,7 @@ export async function approvePartner(actorId: string, id: string, input: unknown
   let vanity: string | undefined;
   if (overrides.code) {
     vanity = normalizeReferralCode(overrides.code);
-    if (!isValidReferralCode(vanity)) throw validationError("Kode referral tidak valid", { field: "code" });
+    if (!isValidReferralCode(vanity)) throw validationError("Kode mitra tidak valid", { field: "code" });
   }
 
   const approved = await withoutTenantScope(async () => {
@@ -213,7 +213,7 @@ export async function approvePartner(actorId: string, id: string, input: unknown
         if (partner.status !== "PENDING") throw conflict("Hanya pendaftaran berstatus menunggu yang dapat disetujui");
 
         const exists = async (code: string) => (await tx.referralPartner.findUnique({ where: { code }, select: { id: true } })) !== null;
-        if (vanity && (await exists(vanity))) throw conflict("Kode referral sudah dipakai");
+        if (vanity && (await exists(vanity))) throw conflict("Kode mitra sudah dipakai");
         const code = vanity ?? (await createUniqueReferralCode(exists));
 
         const claimed = await tx.referralPartner.updateMany({
@@ -240,7 +240,7 @@ export async function approvePartner(actorId: string, id: string, input: unknown
         return after;
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode referral sudah dipakai");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode mitra sudah dipakai");
       throw error;
     }
   });

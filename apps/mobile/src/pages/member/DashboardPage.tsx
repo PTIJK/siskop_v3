@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Eye, EyeOff, ArrowUpRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, Wallet } from "lucide-react";
@@ -14,10 +16,11 @@ interface MemberDashboard {
 }
 
 export function MemberDashboardPage() {
+  const [masked, setMasked] = useState(false);
   const navigate = useNavigate();
   const member = useMemberAuth((s) => s.member);
 
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["member", "dashboard"],
     queryFn: () => memberApiFetch<MemberDashboard>("/member/dashboard")
   });
@@ -31,6 +34,12 @@ export function MemberDashboardPage() {
         <p className="money mt-0.5 text-sm text-muted-foreground">{member?.memberId}</p>
       </div>
 
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{dataUpdatedAt ? `Diperbarui ${new Date(dataUpdatedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : "Memuat saldo koperasi…"}</span>
+        <button type="button" onClick={() => setMasked(!masked)} className="flex min-h-11 items-center gap-2 rounded-lg px-2" aria-label={masked ? "Tampilkan saldo" : "Sembunyikan saldo"}>
+          {masked ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
       {isError ? (
         <div
           role="alert"
@@ -56,7 +65,7 @@ export function MemberDashboardPage() {
               <span className="mt-2 block h-9 w-44 animate-pulse rounded bg-muted" />
             ) : (
               <span className="money mt-1 block truncate text-[32px] font-extrabold leading-tight tracking-[-0.02em]">
-                {data ? formatRupiah(data.totalSavingsBalance) : "-"}
+                {masked ? "••••••" : data ? formatRupiah(data.totalSavingsBalance) : "-"}
               </span>
             )}
             <span className="mt-1 block text-xs text-hero-muted">
@@ -64,6 +73,9 @@ export function MemberDashboardPage() {
             </span>
           </button>
 
+          <button onClick={() => navigate("/anggota/simpanan")} className="flex min-h-14 w-full items-center justify-between rounded-2xl border bg-card px-4 text-sm font-bold">
+            Lihat simpanan dan mutasi <ArrowUpRight size={18} aria-hidden="true" />
+          </button>
           <div className="grid grid-cols-2 gap-3">
             <StatCard
               title="Pinjaman Aktif"
@@ -74,7 +86,7 @@ export function MemberDashboardPage() {
             />
             <StatCard
               title="Sisa Pinjaman"
-              value={data ? formatRupiahSingkat(data.totalLoanRemaining) : "-"}
+              value={masked ? "••••••" : data ? formatRupiahSingkat(data.totalLoanRemaining) : "-"}
               icon={Wallet}
               isLoading={isPending}
               onClick={() => navigate("/anggota/pinjaman")}

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getStorage } from "firebase-admin/storage";
 import { firebaseAuth } from "../modules/onboarding/firebase.js";
@@ -14,6 +14,18 @@ export function uploadBucket(): ReturnType<ReturnType<typeof getStorage>["bucket
     throw new Error("Unexpected SISKOP upload bucket");
   }
   return getStorage(firebaseAuth().app).bucket(process.env.STORAGE_BUCKET);
+}
+
+export async function deleteTenantUploads(tenantId: string): Promise<void> {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(tenantId)) throw new Error("Invalid tenant upload directory");
+  const driver = process.env.STORAGE_DRIVER ?? "local";
+  if (driver === "gcs") {
+    await uploadBucket().deleteFiles({ prefix: `ktp/${tenantId}/` });
+  } else if (driver === "local") {
+    await rm(path.resolve(process.env.STORAGE_PATH ?? "./uploads", "ktp", tenantId), { recursive: true, force: true });
+  } else {
+    throw new Error("Unsupported upload storage driver");
+  }
 }
 
 /** Retain existing object keys and URLs; acknowledge only durable writes. */

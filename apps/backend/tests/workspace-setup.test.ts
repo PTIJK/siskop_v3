@@ -4,10 +4,10 @@ import { getWorkspaceSetup, skipWorkspaceSetupStep } from "../src/modules/config
 import { skipWorkspaceSetupSchema } from "../src/modules/config/schema.js";
 
 const mocks = vi.hoisted(() => ({
-  findUniqueOrThrow: vi.fn(), updateMany: vi.fn(), entitlements: vi.fn(), mode: vi.fn()
+  findUniqueOrThrow: vi.fn(), updateMany: vi.fn(), entitlements: vi.fn(), mode: vi.fn(), userCount: vi.fn()
 }));
 vi.mock("../src/lib/db.js", () => {
-  const tx = { tenant: { findUniqueOrThrow: mocks.findUniqueOrThrow, updateMany: mocks.updateMany } };
+  const tx = { tenant: { findUniqueOrThrow: mocks.findUniqueOrThrow, updateMany: mocks.updateMany }, user: { count: mocks.userCount } };
   return { db: { $transaction: (work: (client: typeof tx) => unknown) => work(tx) } };
 });
 vi.mock("../src/lib/pricing/entitlements.js", () => ({ getTenantEntitlements: mocks.entitlements }));
@@ -15,12 +15,14 @@ vi.mock("../src/lib/pricing/flags.js", () => ({ enforcementMode: mocks.mode }));
 
 type State = {
   setupStep: TenantSetupStep | null; modalDisetor: string | null;
+  trialRequestedAt?: Date | null;
   savingConfigs: { id: string }[]; loanConfigs: { id: string }[];
 };
 let tenants: Map<string, State>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.userCount.mockResolvedValue(0);
   mocks.mode.mockReturnValue("on");
   mocks.entitlements.mockResolvedValue({ hasFeature: () => true, limits: { savingTypes: 2, loanTypes: 2 } });
   tenants = new Map([
@@ -43,6 +45,28 @@ beforeEach(() => {
 });
 
 describe("workspace setup", () => {
+  it.each([
+    { limit: 10, used: 10, next: "DATA" },
+    { limit: 10, used: 9, next: "TEAM" },
+    { limit: null, used: 20, next: "TEAM" }
+  ])("handles team quota $used/$limit without creating users", async ({ limit, used, next }) => {
+    tenants.get("tenant-a")!.setupStep = "TEAM";
+    mocks.entitlements.mockResolvedValue({ hasFeature: () => true, limits: { users: limit } });
+    mocks.userCount.mockResolvedValue(used);
+    expect((await getWorkspaceSetup("tenant-a")).setupStep).toBe(next);
+    expect((await getWorkspaceSetup("tenant-a")).setupStep).toBe(next);
+    if (limit !== null) expect(mocks.userCount).toHaveBeenCalledWith({ where: { tenantId: "tenant-a", isActive: true } });
+    else expect(mocks.userCount).not.toHaveBeenCalled();
+  });
+
+  it.each(["on", "off"])("skips a full trial team in %s mode even with a larger package quota", async (mode) => {
+    Object.assign(tenants.get("tenant-a")!, { setupStep: "TEAM", trialRequestedAt: new Date() });
+    mocks.mode.mockReturnValue(mode);
+    mocks.entitlements.mockResolvedValue({ hasFeature: () => true, limits: { users: 20 } });
+    mocks.userCount.mockResolvedValue(1);
+    expect((await getWorkspaceSetup("tenant-a")).setupStep).toBe("DATA");
+  });
+
   it("keeps the capital step until information is entered", async () => {
     expect(await getWorkspaceSetup("tenant-a")).toMatchObject({ setupStep: "CAPITAL", completedSteps: [], unavailableSteps: [] });
   });

@@ -17,11 +17,11 @@ export function MemberAuthLayout({
   footer?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main className="member-mobile flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2.5">
           <BrandMark />
-          <span className="text-xl font-extrabold tracking-tight">SISKOP</span>
+          <span className="text-xl font-extrabold tracking-tight">NexCoop</span>
         </div>
         <div className="rounded-[16px] border bg-card p-6">
           <h1 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em]">{title}</h1>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReferralPartnerDetail, ReferralPartnerSummary, TenantReferralRow } from "@siskop/types";
+import { displayReferralCode } from "@siskop/types";
 import { apiFetch, apiPatch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { useToast } from "@/hooks/use-toast";
 import { FormError } from "@/components/shared/FormError";
@@ -50,7 +51,7 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
           bankAccountNo: partner.bankAccountNo,
           bankAccountName: partner.bankAccountName,
           notes: partner.notes ?? "",
-          code: partner.code ?? "",
+          code: displayReferralCode(partner.code),
           ratePercent: String(Number((Number(partner.commissionRate) * 100).toFixed(2))),
           months: String(partner.commissionMonths),
           status: partner.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
@@ -63,7 +64,7 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
   const set = <K extends keyof PartnerEditForm>(key: K, value: PartnerEditForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const input = (key: Exclude<keyof PartnerEditForm, "status">, label: string, opts: { wide?: boolean; disabled?: boolean; placeholder?: string } = {}) => (
     <Row id={`pf-${key}`} label={label} wide={opts.wide}>
-      <Input id={`pf-${key}`} value={form[key]} disabled={opts.disabled} placeholder={opts.placeholder} onChange={(e) => set(key, e.target.value)} />
+      <Input id={`pf-${key}`} value={form[key]} disabled={opts.disabled} placeholder={opts.placeholder} onChange={(e) => set(key, key === "code" ? displayReferralCode(e.target.value) : e.target.value)} />
     </Row>
   );
 
@@ -105,7 +106,7 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
           {input("bankName", "Bank *")}
           {input("bankAccountNo", "No. rekening *")}
           {input("bankAccountName", "Atas nama *")}
-          {!editing && input("code", "Kode (opsional)", { placeholder: "NEX-BUDI" })}
+          {!editing && input("code", "Kode mitra (opsional)", { placeholder: "BUDI" })}
           {input("ratePercent", "Komisi % (kosong = standar)")}
           {input("months", "Masa komisi, bulan (kosong = standar)")}
           {editing && (
@@ -293,7 +294,7 @@ export function AssignPartnerDialog({ tenantId, tenantName, onClose }: { tenantI
               <option value="">{partners.isPending ? "Memuat…" : "Pilih mitra"}</option>
               {(partners.data ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} · {p.code}
+                  {p.name} · {displayReferralCode(p.code)}
                 </option>
               ))}
             </select>

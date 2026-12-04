@@ -20,7 +20,10 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   cooperativeNik?: string;
 };
 
+export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;
+
 export interface CooperativeRegistryMatch {
+  source?: keyof typeof COOPERATIVE_REGISTRY_SOURCES;
   name: string;
   registrationNo: string;
 }
@@ -54,6 +57,7 @@ export interface RegistrationStatus {
     endsAt: string | null;
   };
   odsVerifiedAt?: string | null;
+  jatimVerifiedAt?: string | null;
   tenantName: string;
   slug: string;
   status: "PENDING_PAYMENT" | "ACTIVE" | "PAST_DUE" | "CANCELLED";

@@ -705,7 +705,19 @@ enum TenantSetupStep {
   LOANS
 }
 
+// No tenant FK: file cleanup must survive the workspace deletion and retry on storage failure.
+model TrialUploadCleanup {
+  tenantId  String   @id
+  createdAt DateTime @default(now())
+}
+
 model Tenant {
+  cooperativeNumberRegistry CooperativeNumberRegistry?
+  memberIdCounters TenantMemberIdCounter[]
+  memberCreationRequests MemberCreationRequest[]
+  numberingAllocatorEnabled Boolean @default(false)
+  canonicalAccountDisplay Boolean @default(false)
+  tellerCashSessions TellerCashSession[]
   trialRequestedAt           DateTime?
   trialApprovedAt            DateTime?
   trialEndsAt                DateTime?
@@ -722,6 +734,8 @@ model Tenant {
   registrationNo             String               @unique
   odsVerifiedAt              DateTime?
   odsCooperativeNik          String?
+  jatimVerifiedAt            DateTime?
+  jatimCooperativeNik        String?
   type                       TenantType
   cooperativeType            String               @default("KSP")
   // Kemendagri 2-digit province code (see PROVINCES in @siskop/types) and a free-text city.
@@ -877,6 +891,7 @@ model TenantSlugChange {
 // registerTenant(). Phase 1 always auto-provisions exactly one unit per tenant
 // and no UI exposes creating a second one yet — see merge plan "unit scoping".
 model CooperativeUnit {
+  tellerCashSessions TellerCashSession[]
   id        String   @id @default(cuid())
   tenantId  String
   type      String // KSP | KONSUMEN | PRODUSEN | JASA | PEMASARAN
@@ -937,6 +952,7 @@ model Role {
 }
 
 model User {
+  tellerCashSessions TellerCashSession[]
   id              String           @id @default(cuid())
   tenantId        String
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1061,11 +1077,14 @@ model UserUnit {
 // `passwordHash` below for the read-only mobile self-service portal, which
 // staff activate per member rather than the member self-registering.
 model Member {
+  canonicalNumberRegistry MemberNumberRegistry?
+  accountAliases MemberAccountAlias[]
   id                 String    @id @default(cuid())
   tenantId           String
   tenant             Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberId           String    @unique
-  accountNumber      String    @unique
+  accountNumber      String    @unique @default("")
+  canonicalAccountNumber String? @unique
   fullName           String
   nik                String?
   address            String
@@ -1164,7 +1183,7 @@ enum MemberRegistrationStatus {
 // endpoint — never writes to Member directly. A teller/admin reviews the
 // queue (GET /api/members/registration-requests) and approves or rejects;
 // approval is what actually creates the Member row, via the same
-// generateMemberId()/generateAccountNumber() path a manually-entered member
+// numbering allocator a manually-entered member
 // uses (see modules/members/registration.service.ts#approveRegistrationRequest).
 model MemberRegistrationRequest {
   id               String                   @id @default(cuid())
@@ -1320,6 +1339,9 @@ model Saving {
 }
 
 model SavingTransaction {
+  tellerCashSessionId String?
+  tellerCashSession   TellerCashSession? @relation(fields: [tellerCashSessionId], references: [id], onDelete: SetNull)
+
   id                String           @id @default(cuid())
   savingId          String
   saving            Saving           @relation(fields: [savingId], references: [id])
@@ -1337,6 +1359,7 @@ model SavingTransaction {
   collectionBatchId String?
   collectionBatch   CollectionBatch? @relation(fields: [collectionBatchId], references: [id])
 
+  @@index([tellerCashSessionId])
   @@index([savingId])
   @@index([tenantId])
   @@index([createdAt])
@@ -1411,6 +1434,9 @@ model Loan {
 }
 
 model LoanPayment {
+  tellerCashSessionId String?
+  tellerCashSession   TellerCashSession? @relation(fields: [tellerCashSessionId], references: [id], onDelete: SetNull)
+
   id                String           @id @default(cuid())
   loanId            String
   loan              Loan             @relation(fields: [loanId], references: [id])
@@ -1434,6 +1460,7 @@ model LoanPayment {
 
   allocations LoanPaymentAllocation[]
 
+  @@index([tellerCashSessionId])
   @@index([loanId])
   @@index([tenantId])
   @@index([dueDate])
@@ -1900,6 +1927,28 @@ enum CollectionBatchStatus {
   VERIFIED
 }
 
+model TellerCashSession {
+  id             String          @id @default(cuid())
+  tenantId       String
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unitId         String
+  unit           CooperativeUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tellerId       String
+  teller         User            @relation(fields: [tellerId], references: [id], onDelete: Cascade)
+  openedAt       DateTime        @default(now())
+  closedAt       DateTime?
+  openingAmount  Decimal         @db.Decimal(15, 2)
+  expectedAmount Decimal         @db.Decimal(15, 2)
+  countedAmount  Decimal?        @db.Decimal(15, 2)
+  variance       Decimal?        @db.Decimal(15, 2)
+
+  savings SavingTransaction[]
+  payments LoanPayment[]
+
+  @@index([tenantId, tellerId, unitId, openedAt])
+  // One open session per teller and unit is enforced by a partial unique index.
+}
+
 // One Kolektor's cash-in-hand for one operating day. expectedTotal accrues as
 // the collector records transactions (lib/units.ts has no equivalent — this
 // is summed directly by modules/collections/service.ts); receivedTotal is
@@ -2123,4 +2172,100 @@ model KopkarRatFinancialCorrection {
   updatedAt DateTime @updatedAt
 
   @@id([tenantId, kind, sourceRow])
+}
+
+// Additional validation, immutable reservations and partial indexes live in
+// migration 20261204020000_member_numbering.
+model CooperativeCodeCounter {
+  id       Int @id
+  lastCode Int
+}
+
+model CooperativeNumberRegistry {
+  code             String                 @id
+  tenantId         String?                @unique
+  tenant           Tenant?                @relation(fields: [tenantId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  originalTenantId String                 @unique
+  lastMemberSeq    Int                    @default(0)
+  createdAt        DateTime               @default(now())
+  numbers          MemberNumberRegistry[]
+}
+
+model AccountIdentifierReservation {
+  value            String                @id
+  tenantIdSnapshot String
+  memberIdSnapshot String
+  kind             String
+  number           MemberNumberRegistry?
+  alias            MemberAccountAlias?
+}
+
+model MemberNumberRegistry {
+  number           String                       @id
+  reservation      AccountIdentifierReservation @relation(fields: [number], references: [value], onDelete: NoAction, onUpdate: NoAction)
+  cooperativeCode  String
+  cooperative      CooperativeNumberRegistry    @relation(fields: [cooperativeCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  sequence         Int
+  tenantIdSnapshot String
+  memberIdSnapshot String                       @unique
+  memberPk         String?                      @unique
+  member           Member?                      @relation(fields: [memberPk], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  createdAt        DateTime                     @default(now())
+
+  @@unique([cooperativeCode, sequence])
+}
+
+model MemberAccountAlias {
+  value            String                       @id
+  reservation      AccountIdentifierReservation @relation(fields: [value], references: [value], onDelete: NoAction, onUpdate: NoAction)
+  tenantIdSnapshot String
+  memberIdSnapshot String
+  memberPk         String?
+  member           Member?                      @relation(fields: [memberPk], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  createdAt        DateTime                     @default(now())
+  source           String
+
+  @@index([memberPk])
+}
+
+model TenantMemberIdCounter {
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  prefix   String
+  lastSeq  Int
+
+  @@id([tenantId, prefix])
+}
+
+model MemberCreationRequest {
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  key         String
+  payloadHash String
+  memberPk    String
+
+  @@id([tenantId, key])
+}
+
+model NumberingRun {
+  id               String             @id
+  tenantIdSnapshot String
+  mode             String
+  planHash         String
+  actor            String
+  state            String
+  processed        Int                @default(0)
+  startedAt        DateTime           @default(now())
+  finishedAt       DateTime?
+  items            NumberingRunItem[]
+}
+
+model NumberingRunItem {
+  runId           String
+  run             NumberingRun @relation(fields: [runId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  memberPk        String
+  previousNumber  String
+  canonicalNumber String
+
+  @@id([runId, memberPk])
 }

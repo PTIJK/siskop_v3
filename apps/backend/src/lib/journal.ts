@@ -3,6 +3,7 @@ import { Prisma, type JournalEntryType, type JournalSourceType } from "@prisma/c
 import { AppError, conflict, validationError } from "./errors.js";
 import { templateCode } from "./coaTemplate.js";
 import type { TxClient } from "./db.js";
+import { businessDate } from "./operating-calendar.js";
 
 interface JournalLineInput {
   accountId: string;
@@ -96,9 +97,7 @@ function assertBalanced(lines: JournalLineInput[], label: string): void {
  * is a guard rail, not a correction mechanism. An entry with zero lines
  * (nothing could be mapped) is stored as UNPOSTED_MISSING_MAPPING. It stays out
  * of every report until repostUnpostedEntries() (below) rebuilds it — adding a
- * mapping later only affects transactions made *afterwards*, and reposting
- * currently covers POS sales, member-credit repayments and restocks, not savings
- * or loan entries.
+ * mapping later only affects transactions made *afterwards*.
  */
 /** Next per-tenant entry number. The increment is atomic, so concurrent postings never share a number. */
 async function nextEntryNo(tx: TxClient, tenantId: string): Promise<number> {
@@ -284,12 +283,17 @@ export async function postLoanPayment(
     buildComponentLines(tx, params.tenantId, "LOAN_CONFIG", params.loanConfigId, "PAYMENT_PENALTY", params.penaltyAmount)
   ]);
 
-  const lines = params.viaCollector
-    ? substituteCollectorCash(
-        [...principalLines, ...interestLines, ...penaltyLines],
-        await loadCollectorCashMapping(tx, params.tenantId)
-      )
-    : [...principalLines, ...interestLines, ...penaltyLines];
+  const components = [
+    { amount: params.principalAmount, lines: principalLines },
+    { amount: params.interestAmount, lines: interestLines },
+    { amount: params.penaltyAmount, lines: penaltyLines }
+  ];
+  let lines = components.some(component => new Prisma.Decimal(component.amount).gt(0) && component.lines.length === 0)
+    ? []
+    : components.flatMap(component => component.lines);
+  if (params.viaCollector) {
+    lines = substituteCollectorCash(lines, await loadCollectorCashMapping(tx, params.tenantId));
+  }
 
   await createJournalEntry(tx, {
     tenantId: params.tenantId,
@@ -665,17 +669,13 @@ export async function postManualExpense(
 // lines. Adding the mapping later only affects *new* transactions, so without
 // this the old ones stay invisible to Neraca/Laba Rugi forever.
 
-/**
- * Source types repostUnpostedEntries() can rebuild, each from its own source
- * row plus the tenant's current SYSTEM mappings (POS sales, member-credit
- * repayments, restocks). Savings/loan entries are not
- * here yet (their split/config-scoped mappings need their own rebuild logic);
- * the registry shape is what lets them be added without touching the driver.
- */
 const REPOSTABLE_SOURCE_TYPES = [
   "POS_SALE",
   "MEMBER_CREDIT_REPAYMENT",
-  "STOCK_MOVEMENT"
+  "STOCK_MOVEMENT",
+  "SAVING_TRANSACTION",
+  "LOAN_DISBURSEMENT",
+  "LOAN_PAYMENT"
 ] as const satisfies readonly JournalSourceType[];
 
 export function isRepostableSourceType(sourceType: string): boolean {
@@ -684,7 +684,7 @@ export function isRepostableSourceType(sourceType: string): boolean {
 
 export interface RepostResult {
   reposted: number;
-  /** Repostable entries whose required mapping still doesn't exist — left untouched. */
+  /** Repostable entries that could not be safely rebuilt — left untouched. */
   stillUnmapped: number;
 }
 
@@ -709,14 +709,14 @@ export interface RepostResult {
 export async function repostUnpostedEntries(tx: TxClient, tenantId: string): Promise<RepostResult> {
   const entries = await tx.journalEntry.findMany({
     where: { tenantId, status: "UNPOSTED_MISSING_MAPPING", sourceType: { in: [...REPOSTABLE_SOURCE_TYPES] } },
-    select: { id: true, sourceType: true, sourceId: true }
+    select: { id: true, sourceType: true, sourceId: true, entryDate: true }
   });
   if (entries.length === 0) return { reposted: 0, stillUnmapped: 0 };
 
   const idsOf = (sourceType: JournalSourceType) =>
     entries.filter((e) => e.sourceType === sourceType && e.sourceId).map((e) => e.sourceId as string);
 
-  const [mappings, sales, repayments, restocks] = await Promise.all([
+  const [mappings, sales, repayments, restocks, savings, loans, payments, closedYears, productMappings, collectorCash] = await Promise.all([
     loadSystemMappings(tx, tenantId),
     tx.pOSSale.findMany({
       where: { tenantId, id: { in: idsOf("POS_SALE") } },
@@ -729,17 +729,52 @@ export async function repostUnpostedEntries(tx: TxClient, tenantId: string): Pro
     tx.stockMovement.findMany({
       where: { tenantId, id: { in: idsOf("STOCK_MOVEMENT") }, type: "IN" },
       select: { id: true, quantity: true, product: { select: { cost: true } } }
-    })
+    }),
+    tx.savingTransaction.findMany({
+      where: { tenantId, id: { in: idsOf("SAVING_TRANSACTION") }, saving: { tenantId } },
+      select: { id: true, type: true, amount: true, collectionBatchId: true, saving: { select: { savingConfigId: true } } }
+    }),
+    tx.loan.findMany({
+      where: { tenantId, id: { in: idsOf("LOAN_DISBURSEMENT") } },
+      select: { id: true, loanConfigId: true, principalAmount: true }
+    }),
+    tx.loanPayment.findMany({
+      where: { tenantId, id: { in: idsOf("LOAN_PAYMENT") }, loan: { tenantId } },
+      select: {
+        id: true, amount: true, penalty: true, collectionBatchId: true,
+        allocations: { select: { principal: true, interest: true } },
+        loan: { select: { loanConfigId: true, principalAmount: true, totalAmount: true, _count: { select: { installments: true } } } }
+      }
+    }),
+    tx.fiscalYearClose.findMany({ where: { tenantId, reopenedAt: null }, select: { year: true } }),
+    tx.accountMapping.findMany({ where: { tenantId, sourceType: { in: ["SAVING_CONFIG", "LOAN_CONFIG"] } } }),
+    loadCollectorCashMapping(tx, tenantId)
   ]);
   const saleById = new Map(sales.map((s) => [s.id, s]));
   const repaymentById = new Map(repayments.map((r) => [r.id, r]));
   const restockById = new Map(restocks.map((m) => [m.id, m]));
+
+  const savingById = new Map(savings.map(row => [row.id, row]));
+  const loanById = new Map(loans.map(row => [row.id, row]));
+  const paymentById = new Map(payments.map(row => [row.id, row]));
+  const closed = new Set(closedYears.map(row => row.year));
+  const byProduct = new Map<string, SystemMappings>();
+  for (const mapping of productMappings) {
+    const key = `${mapping.sourceType}:${mapping.sourceId}`;
+    const kinds = byProduct.get(key) ?? new Map();
+    kinds.set(mapping.transactionKind, mapping);
+    byProduct.set(key, kinds);
+  }
 
   const postedEntryIds: string[] = [];
   const lineRows: Prisma.JournalLineCreateManyInput[] = [];
   let stillUnmapped = 0;
 
   for (const entry of entries) {
+    if (closed.has(businessDate(entry.entryDate).getUTCFullYear())) {
+      stillUnmapped += 1;
+      continue;
+    }
     let lines: JournalLineInput[] = [];
     if (entry.sourceType === "POS_SALE") {
       const sale = entry.sourceId ? saleById.get(entry.sourceId) : undefined;
@@ -750,6 +785,38 @@ export async function repostUnpostedEntries(tx: TxClient, tenantId: string): Pro
     } else if (entry.sourceType === "STOCK_MOVEMENT") {
       const restock = entry.sourceId ? restockById.get(entry.sourceId) : undefined;
       if (restock) lines = stockPurchaseLinesFrom(mappings, restock.product.cost.mul(restock.quantity));
+    } else if (entry.sourceType === "SAVING_TRANSACTION") {
+      const saving = savingById.get(entry.sourceId ?? "");
+      if (saving) {
+        const kinds = byProduct.get(`SAVING_CONFIG:${saving.saving.savingConfigId}`);
+        const kind = saving.type === "INTEREST" ? "SAVING_INTEREST" : saving.type;
+        if (kinds) lines = componentLinesFrom(kinds, kind, saving.amount) ?? [];
+        if (saving.collectionBatchId) lines = substituteCollectorCash(lines, collectorCash);
+      }
+    } else if (entry.sourceType === "LOAN_DISBURSEMENT") {
+      const loan = loanById.get(entry.sourceId ?? "");
+      const kinds = loan && byProduct.get(`LOAN_CONFIG:${loan.loanConfigId}`);
+      if (kinds) lines = componentLinesFrom(kinds, "DISBURSEMENT", loan.principalAmount) ?? [];
+    } else if (entry.sourceType === "LOAN_PAYMENT") {
+      const payment = paymentById.get(entry.sourceId ?? "");
+      const kinds = payment && byProduct.get(`LOAN_CONFIG:${payment.loan.loanConfigId}`);
+      if (payment && kinds) {
+        const { principal, interest } = payment.loan._count.installments === 0
+          ? splitLoanPayment(payment.amount, payment.loan.principalAmount, payment.loan.totalAmount)
+          : {
+              principal: payment.allocations.reduce((total, row) => total.plus(row.principal), new Prisma.Decimal(0)),
+              interest: payment.allocations.reduce((total, row) => total.plus(row.interest), new Prisma.Decimal(0))
+            };
+        if (principal.plus(interest).eq(payment.amount)) {
+          const principalLines = componentLinesFrom(kinds, "PAYMENT_PRINCIPAL", principal);
+          const interestLines = componentLinesFrom(kinds, "PAYMENT_INTEREST", interest);
+          const penaltyLines = componentLinesFrom(kinds, "PAYMENT_PENALTY", payment.penalty);
+          if (principalLines && interestLines && penaltyLines) {
+            lines = [...principalLines, ...interestLines, ...penaltyLines];
+            if (payment.collectionBatchId) lines = substituteCollectorCash(lines, collectorCash);
+          }
+        }
+      }
     }
 
     if (lines.length === 0) {

@@ -150,8 +150,6 @@ export async function planYearClose(tenantId: string, year: number, targetAccoun
 }
 
 export async function closeYear(tenantId: string, userId: string, year: number, targetAccountId?: string): Promise<YearCloseResult> {
-  const plan = await planYearClose(tenantId, year, targetAccountId);
-
   const start = startOfBusinessDay(new Date(`${year}-01-01`));
   const end = endOfBusinessDay(new Date(`${year}-12-31`));
   const unposted = await db.journalEntry.count({
@@ -161,6 +159,7 @@ export async function closeYear(tenantId: string, userId: string, year: number, 
     throw conflict(`Masih ada ${unposted} transaksi belum terposting di tahun ${year}; posting ulang dahulu agar hasil usaha lengkap`);
   }
 
+  const plan = await planYearClose(tenantId, year, targetAccountId);
   const record = await db.$transaction(async (tx) => {
     const existing = await tx.fiscalYearClose.findUnique({ where: { tenantId_year: { tenantId, year } } });
     if (existing && !existing.reopenedAt) throw conflict(`Tahun buku ${year} sudah ditutup`);

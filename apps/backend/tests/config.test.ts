@@ -491,17 +491,17 @@ describe("POST /api/config/accounts/generate-standard", () => {
       .set("Authorization", `Bearer ${admin.accessToken}`);
 
     expect(res.status).toBe(201);
-    // 2 mappings per saving config (deposit/withdrawal) + 4 per loan config
+    // 3 mappings per saving config (deposit/withdrawal/interest) + 4 per loan config
     // (disbursement/principal/interest/penalty) — not +1 for SYSTEM/
     // COLLECTOR_CASH (koperasi pasar F4): that one is already created at
     // provisioning, so this call just skips it.
-    expect(res.body.data.mappingsCreated).toBe(2 + 4);
+    expect(res.body.data.mappingsCreated).toBe(3 + 4);
 
     const mappings = await request(app())
       .get("/api/config/account-mappings")
       .set("Authorization", `Bearer ${admin.accessToken}`);
-    // 7 total: the 6 just created, +1 COLLECTOR_CASH from provisioning.
-    expect(mappings.body.data).toHaveLength(7);
+    // 8 total: the 7 just created, +1 COLLECTOR_CASH from provisioning.
+    expect(mappings.body.data).toHaveLength(8);
     const kinds = mappings.body.data.map((m: { transactionKind: string }) => m.transactionKind).sort();
     expect(kinds).toEqual(
       [
@@ -510,6 +510,7 @@ describe("POST /api/config/accounts/generate-standard", () => {
         "PAYMENT_INTEREST",
         "PAYMENT_PENALTY",
         "PAYMENT_PRINCIPAL",
+        "SAVING_INTEREST",
         "WITHDRAWAL",
         "COLLECTOR_CASH"
       ].sort()

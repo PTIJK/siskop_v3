@@ -359,3 +359,11 @@ describe("source links on ledger lines", () => {
     expect(loanLines.every((l) => l.sourceRef?.id === loanId)).toBe(true);
   });
 });
+
+it("provisions a postable fixed-asset detail account under the standard header", async () => {
+  const admin = await setupTenant();
+  const tenantId = admin.user.tenantId;
+  const header = await db.account.findFirstOrThrow({ where: { tenantId, code: "1-2000" } });
+  const detail = await db.account.findFirst({ where: { tenantId, parentId: header.id, isHeader: false } });
+  expect(detail).toMatchObject({ code: "1-2900", category: "ASET", normalBalance: "DEBIT", isActive: true });
+});

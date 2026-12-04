@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RepostUnpostedResult, UnpostedJournalSummary } from "@siskop/types";
 import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ const QUERY_KEY = ["config", "journal-unposted"];
 // themselves, and a missing banner must never block the tab underneath it.
 export function UnpostedJournalBanner() {
   const { can } = usePermissions();
+  const ent = useEntitlements();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -29,6 +31,7 @@ export function UnpostedJournalBanner() {
   const { data } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => apiFetch<UnpostedJournalSummary>("/config/journal/unposted"),
+    enabled: can("accounting", "read") && !ent.isLoading && !ent.isLocked("accounting_book"),
     retry: false
   });
 
@@ -43,7 +46,7 @@ export function UnpostedJournalBanner() {
         title: `${result.reposted} transaksi berhasil diposting`,
         description:
           result.stillUnmapped > 0
-            ? `${result.stillUnmapped} transaksi belum bisa diposting karena pemetaan akunnya belum lengkap`
+            ? `${result.stillUnmapped} transaksi masih belum bisa diposting ulang`
             : undefined
       });
       setConfirmOpen(false);
@@ -65,7 +68,7 @@ export function UnpostedJournalBanner() {
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div className="text-sm">
               <p className="font-medium text-foreground">
-                {data.repostableCount} transaksi toko belum terposting ke jurnal
+                {data.repostableCount} transaksi belum terposting ke jurnal
               </p>
               <p className="text-muted-foreground">
                 Transaksi ini terjadi sebelum pemetaan akun lengkap, jadi belum masuk Neraca dan Laba Rugi. Lengkapi
@@ -73,7 +76,7 @@ export function UnpostedJournalBanner() {
               </p>
               {otherCount > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Ada juga {otherCount} transaksi simpanan/pinjaman yang belum terposting; yang ini belum bisa diposting
+                  Ada juga {otherCount} transaksi yang belum terposting; yang ini belum bisa diposting
                   ulang otomatis.
                 </p>
               )}

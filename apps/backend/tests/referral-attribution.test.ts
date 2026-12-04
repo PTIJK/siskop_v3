@@ -99,6 +99,15 @@ describe("GET /api/onboarding/referral/:code", () => {
 });
 
 describe("registration with a referral code", () => {
+  it.each(["7K2Q", "NEX-7K2Q"])("stores the same canonical attribution for a trial using %s", async (referralCode) => {
+    const partner = await makePartner({ code: "NEX-7K2Q" });
+    const res = await register({ referralCode });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.data.trial.state).toBe("PENDING_APPROVAL");
+    expect(await referralOf(res.body.data.tenantId)).toMatchObject({ partnerId: partner.id, codeUsed: "NEX-7K2Q" });
+    expect(await withoutTenantScope(() => db.referralCommission.count())).toBe(0);
+  });
+
   it("attributes the new koperasi, snapshotting the partner's rate and months", async () => {
     const partner = await makePartner({ code: "NEX-REG001", rate: "0.15", months: 6 });
     const res = await register({ referralCode: "nex-reg001" });

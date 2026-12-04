@@ -2,6 +2,14 @@
 // shapes, except the public code check and the partner application.
 // Money and rates are decimal strings; a rate is a fraction ("0.2000" = 20%).
 
+export function displayReferralCode(code: string | null): string {
+  return code?.replace(/^NEX-/i, "") ?? "";
+}
+
+export function referralSharePath(code: string): string {
+  return `/?ref=${encodeURIComponent(displayReferralCode(code))}#paket`;
+}
+
 export type ReferralPartnerStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
 export type ReferralPartnerSource = "APPLICATION" | "ADMIN";
 export type TenantReferralSource = "REGISTRATION" | "ADMIN";

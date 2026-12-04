@@ -98,7 +98,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const unitId = useUnitScope((s) => s.unitId);
   const { can } = usePermissions();
-  const { isLocked } = useEntitlements();
+  const { isLocked, isLoading: entitlementsLoading } = useEntitlements();
   const subscription = useSubscription();
   const unitQuery = unitId === ALL_UNITS ? "" : `?unitId=${encodeURIComponent(unitId)}`;
 
@@ -124,6 +124,7 @@ export function DashboardPage() {
   const pasarQuery = useQuery({
     queryKey: ["dashboard", "pasar"],
     queryFn: () => apiFetch<PasarDashboard>("/dashboard/pasar"),
+    enabled: !entitlementsLoading && !isLocked("unit_pasar"),
     retry: (count, err) => (err instanceof ApiRequestError && err.code === "FEATURE_NOT_ENTITLED" ? false : count < 3)
   });
 
@@ -131,7 +132,7 @@ export function DashboardPage() {
   const registrationsQuery = useQuery({
     queryKey: ["members", "registration-requests", "pending-count"],
     queryFn: () => apiFetchPage<MemberRegistrationRequest[]>("/members/registration-requests?status=PENDING&page=1&limit=1"),
-    enabled: can("members", "read"),
+    enabled: can("members", "read") && !entitlementsLoading && !isLocked("self_registration"),
     retry: false
   });
 
@@ -172,7 +173,8 @@ export function DashboardPage() {
       <PageHeader
         title="Beranda"
         description="Yang perlu diputuskan hari ini, lalu ringkasan keadaan koperasi."
-        actions={summaryQuery.data?.odsVerifiedAt ? <Badge variant="ok">Terverifikasi di ODS</Badge> : undefined}
+        actions={summaryQuery.data?.odsVerifiedAt || summaryQuery.data?.jatimVerifiedAt
+          ? <Badge variant="ok">Identitas cocok dengan {summaryQuery.data.odsVerifiedAt ? "ODS" : "data Diskop Jatim"}</Badge> : undefined}
       />
 
       <div className="grid grid-cols-1 gap-4 min-[1181px]:grid-cols-[5fr_7fr]">

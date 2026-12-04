@@ -1,3 +1,4 @@
+import { enrollNumbering } from "../src/lib/account-numbering-operations.js";
 import ExcelJS from "exceljs";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -5,6 +6,54 @@ import { expect, it } from "vitest";
 import { db } from "../src/lib/db.js";
 import { testDatabaseUrl } from "./database-isolation.js";
 import { app, createMemberAs, DEFAULT_MEMBER, setupTenant } from "./helpers.js";
+
+it("blocks the entire onboarding member batch until invalid identity is corrected", async () => {
+  testDatabaseUrl(process.env.DATABASE_URL ?? "");
+  const admin = await setupTenant({ slug: "excel-onboarding-strict", registrationNo: "EXCEL-ONBOARDING-STRICT" });
+  const tenantId = admin.user.tenantId;
+  try {
+    await db.tenant.update({ where: { id: tenantId }, data: { setupStep: "DATA" } });
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const server = app();
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const settings = { group: "anggota", unitId: unit.id };
+    const review = async (secondNik: string) => {
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet("Anggota").addRows([
+        ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+        [DEFAULT_MEMBER.fullName, DEFAULT_MEMBER.nik, DEFAULT_MEMBER.address, DEFAULT_MEMBER.birthPlace, DEFAULT_MEMBER.birthDate, DEFAULT_MEMBER.occupation],
+        ["Anggota Kedua", secondNik, "Jalan Pengujian Nomor 2", "Jakarta", "1990-01-01", "Guru"]
+      ]);
+      const upload = await auth(request(server).post("/api/excel-imports"))
+        .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "onboarding.xlsx");
+      expect(upload.status, JSON.stringify(upload.body)).toBe(200);
+      const endpoint = `/api/excel-imports/${upload.body.data.id}/apply`;
+      const response = await auth(request(server).post(endpoint + "/preview")).send(settings);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      return { endpoint, plan: response.body.data };
+    };
+    const invalid = await review("123");
+    expect(invalid.plan.ready).toBe(1);
+    expect(invalid.plan.items.some((item: { status: string }) => item.status === "review")).toBe(true);
+    expect(invalid.plan.postingIssue).toContain("Perbaiki seluruh baris");
+    expect(invalid.plan.token).toBeUndefined();
+    expect((await auth(request(server).post(invalid.endpoint + "/commit")).send({ settings, token: "invalid" })).status).toBe(409);
+    expect(await db.member.count({ where: { tenantId } })).toBe(0);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBe("DATA");
+
+    const valid = await review("3171234567890099");
+    expect(valid.plan.ready).toBe(2);
+    expect(valid.plan.postingIssue).toBeUndefined();
+    expect(valid.plan.token).toEqual(expect.any(String));
+    const committed = await auth(request(server).post(valid.endpoint + "/commit")).send({ settings, token: valid.plan.token });
+    expect(committed.status, JSON.stringify(committed.body)).toBe(200);
+    expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBeNull();
+    expect(await db.journalEntry.count({ where: { tenantId } })).toBe(0);
+  } finally {
+    await db.tenant.delete({ where: { id: tenantId } });
+  }
+});
 
 it("reviews and applies verified members, savings and loan openings once, with balanced journals", async () => {
   testDatabaseUrl(process.env.DATABASE_URL ?? "");
@@ -148,6 +197,7 @@ it("rejects expired, stale and cross-tenant confirmations, then handles simultan
   const admin = await setupTenant({ slug: "excel-confirm-edge", registrationNo: "EXCEL-CONFIRM-EDGE" });
   const other = await setupTenant({ slug: "excel-confirm-other", registrationNo: "EXCEL-CONFIRM-OTHER", adminEmail: "other-confirm@example.test" });
   const tenantId = admin.user.tenantId;
+  const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
   try {
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
     const workbook = new ExcelJS.Workbook();
@@ -185,10 +235,26 @@ it("rejects expired, stale and cross-tenant confirmations, then handles simultan
     expect(await db.member.count({ where: { tenantId } })).toBe(1);
     const refreshed = await preview();
     expect(refreshed.ready).toBe(1);
+    // Abort after inserting the receipt to prove the receipt and allocated member roll back together.
+    await db.$executeRaw`CREATE FUNCTION qa_abort_excel_receipt() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'QA_ABORT_AFTER_RECEIPT'; END $$`;
+    try {
+      await db.$executeRaw`CREATE TRIGGER qa_abort_excel_receipt AFTER INSERT ON "ExcelImportReceipt"
+        FOR EACH ROW EXECUTE FUNCTION qa_abort_excel_receipt()`;
+      expect((await commit(refreshed.token)).status).toBe(500);
+      expect(await db.member.count({ where: { tenantId } })).toBe(1);
+      expect(await db.memberNumberRegistry.count({ where: { tenantIdSnapshot: tenantId } })).toBe(1);
+      expect(await db.excelImportReceipt.count({ where: { tenantId, draftId: uploaded.body.data.id } })).toBe(0);
+    } finally {
+      await db.$executeRaw`DROP TRIGGER IF EXISTS qa_abort_excel_receipt ON "ExcelImportReceipt"`;
+      await db.$executeRaw`DROP FUNCTION qa_abort_excel_receipt()`;
+    }
     const results = await Promise.all([commit(refreshed.token), commit(refreshed.token)]);
     for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(200);
     expect(results[0]!.body.data.id).toBe(results[1]!.body.data.id);
     expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    const numbered = await db.member.findMany({ where: { tenantId }, select: { canonicalAccountNumber: true } });
+    expect(numbered.every(row => row.canonicalAccountNumber?.startsWith(code))).toBe(true);
     expect(await db.excelImportReceipt.count({ where: { tenantId, draftId: uploaded.body.data.id } })).toBe(1);
   } finally {
     await db.tenant.deleteMany({ where: { id: { in: [tenantId, other.user.tenantId] } } });
@@ -219,12 +285,13 @@ it("auto-fills missing member identity fields, matches existing members by name,
     // Pre-existing verified member with TMP-style ID and different legacy number in Excel
     const existingMember = await db.member.create({
       data: {
-        tenantId, memberId: "TMP-0001", accountNumber: "9000000001", fullName: "Drs. Asror",
+        tenantId, memberId: "TMP-9876", accountNumber: "9000000001", fullName: "Drs. Asror",
         nik: "3578990000000001", address: "Surabaya", birthPlace: "Surabaya", birthDate: new Date("1985-01-01"),
         occupation: "Dosen", isActive: true, identityUnverified: false
       }
     });
     await db.unitMembership.create({ data: { memberId: existingMember.id, unitId: unit.id } });
+    const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
 
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("nama untuk undian").addRows([
@@ -263,6 +330,10 @@ it("auto-fills missing member identity fields, matches existing members by name,
     const khusaini = await db.member.findFirstOrThrow({ where: { tenantId, fullName: "Khusaini, S.E" } });
     expect(khusaini.nik).toMatch(/^\d{16}$/);
     expect(khusaini.identityUnverified).toBe(false);
+    expect(khusaini.canonicalAccountNumber).toBe(code + "0000001");
+    expect(await db.member.findUnique({ where: { id: existingMember.id } })).toMatchObject({
+      accountNumber: existingMember.accountNumber, canonicalAccountNumber: null
+    });
     expect(khusaini.address.length).toBeGreaterThan(0);
 
     const loanSettings = { group: "pinjaman", unitId: unit.id, cutoffDate: "2025-12-31" };

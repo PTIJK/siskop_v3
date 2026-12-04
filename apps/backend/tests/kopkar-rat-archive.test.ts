@@ -1,3 +1,4 @@
+import { enrollNumbering } from "../src/lib/account-numbering-operations.js";
 import ExcelJS from "exceljs";
 import { KOPKAR_RAT_TENANT_ID, type ProvisionalMemberIdentity } from "@siskop/types";
 import request from "supertest";
@@ -165,6 +166,7 @@ it("publishes verified Kopkar batches atomically, with no cash movement or dupli
   const email = "kopkar-publish@test.example";
   const original = await setupTenant({ slug, registrationNo: "kopkar-publish-test", adminEmail: email });
   await db.tenant.update({ where: { id: original.user.tenantId }, data: { id: tenantId } });
+  const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
   const session = await login(slug, email, "rahasia123");
   const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId, type: "KSP" } });
   const base = "/api/reports/arsip-rat/publish";
@@ -213,6 +215,8 @@ it("publishes verified Kopkar batches atomically, with no cash movement or dupli
   expect(postedMember.body.data.alreadyPublished).toBe(false);
   expect((await post({ batch: member, token, confirmed: true })).body.data.alreadyPublished).toBe(true);
   const active = await db.member.findFirstOrThrow({ where: { tenantId, isActive: true } });
+  expect(active.canonicalAccountNumber).toBe(code + "0000001");
+  expect(active.accountNumber).toBe(active.canonicalAccountNumber);
   expect(await db.member.count({ where: { tenantId } })).toBe(1);
   expect((await post(member, true)).status).toBe(409);
   const stillProvisional = await request(app()).get("/api/members/provisional-rat").set("Authorization", "Bearer " + session.accessToken);
@@ -298,6 +302,15 @@ it("publishes verified Kopkar batches atomically, with no cash movement or dupli
   expect(await db.journalLine.count({ where: { tenantId } })).toBe(4);
   expect(await db.kopkarRatPublication.count({ where: { tenantId } })).toBe(3);
   expect(await db.kopkarRatPublication.count({ where: { tenantId, verificationRef: opening.verificationRef } })).toBe(2);
+  const activate = () => request(app()).post("/api/reports/arsip-rat/activate-tmp-members")
+    .auth(session.accessToken, { type: "bearer" }).send({ count: 1, confirmed: true }).expect(200);
+  expect((await activate()).body.data).toEqual({ activated: 1, needsMatch: 0 });
+  const provisionalMember = await db.member.findFirstOrThrow({ where: { tenantId, identityUnverified: true } });
+  expect(provisionalMember.canonicalAccountNumber).toBe(code + "0000002");
+  expect((await activate()).body.data).toEqual({ activated: 0, needsMatch: 0 });
+  expect(await db.member.findUnique({ where: { id: active.id } })).toMatchObject({
+    accountNumber: active.accountNumber, canonicalAccountNumber: active.canonicalAccountNumber
+  });
 });
 
 it("activates only unmatched Kopkar TMP members with blank identities and no financial writes", async () => {
@@ -325,6 +338,9 @@ it("activates only unmatched Kopkar TMP members with blank identities and no fin
   expect(await db.kopkarRatPublication.findFirst({ where: { tenantId, kind: "member", sourceRow: 4 } })).toMatchObject({ recordId: active.id });
   expect(await db.kopkarRatPublication.count({ where: { tenantId, recordId: existing.id } })).toBe(0);
   expect((await activate(1)).body.data).toEqual({ activated: 0, needsMatch: 1 });
+  expect(await db.member.findUnique({ where: { id: existing.id } })).toMatchObject({
+    accountNumber: existing.accountNumber, canonicalAccountNumber: null
+  });
   const auth = "Bearer " + session.accessToken;
   const provisional = await request(app()).get("/api/members/provisional-rat").set("Authorization", auth);
   expect(provisional.body.data.map((row: { sourceRow: number }) => row.sourceRow)).toEqual([5]);

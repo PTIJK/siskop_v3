@@ -146,10 +146,16 @@ function EfficiencySection() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard title="Efisiensi" value={formatPercent(data.efficiency)} subtitle="dibayar / jatuh tempo" icon={Percent} />
               <StatCard title="Jatuh tempo" value={formatRupiahOrDash(data.amountDue)} subtitle={`${data.installmentsDue} angsuran`} icon={Landmark} />
-              <StatCard title="Terbayar atas jatuh tempo" value={formatRupiahOrDash(data.paidOnDue)} icon={Wallet} />
+              <StatCard title="Terbayar hingga akhir periode" value={formatRupiahOrDash(data.paidOnDue)} icon={Wallet} />
               <StatCard title="Kas diterima di periode" value={formatRupiahOrDash(data.cashCollected)} subtitle="termasuk tunggakan lama" icon={Wallet} />
             </div>
-            {data.efficiency === null && <p className="text-sm text-muted-foreground">Tidak ada angsuran yang jatuh tempo pada periode ini.</p>}
+            {data.installmentsDue === 0 && <p className="text-sm text-muted-foreground">Tidak ada angsuran yang jatuh tempo pada periode ini.</p>}
+            {Number(data.unverifiedPayments) > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Pembayaran senilai {formatRupiahOrDash(data.unverifiedPayments)} belum memiliki alokasi bertanggal.
+                Nilai tersebut dikecualikan dan persentase efisiensi belum dapat dihitung.
+              </p>
+            )}
             {data.loansWithoutSchedule > 0 && (
               <p className="flex items-start gap-2 text-xs text-muted-foreground">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

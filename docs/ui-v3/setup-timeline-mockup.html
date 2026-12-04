@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mockup Panduan Pengaturan Awal — NexCoop</title>
+  <style>
+    :root {
+      --bg: #F5F7FB;
+      --card: #FFFFFF;
+      --ink: #0B1B4F;
+      --muted: #475569;
+      --brand: #0057D9;
+      --cyan: #12B8F5;
+      --accent: #E2F3FD;
+      --border: #D5DFEC;
+      --ok: #15803D;
+      --ok-bg: #DCFCE7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 17px/1.55 "Manrope", system-ui, -apple-system, sans-serif;
+    }
+    .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+    .sidebar {
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .brand { font-size: 20px; font-weight: 800; padding: 6px 10px 16px; color: var(--ink); }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 12px; border-radius: 10px; font-size: 15px; font-weight: 600;
+      color: var(--ink); text-decoration: none;
+    }
+    .nav-item.active { background: var(--accent); color: var(--brand); }
+    .nav-item.locked { color: #94A3B8; cursor: not-allowed; opacity: 0.7; }
+    .lock-pill { font-size: 12px; background: #F1F5F9; color: #64748B; padding: 2px 8px; border-radius: 999px; }
+
+    main { padding: 32px; max-width: 960px; width: 100%; margin: 0 auto; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 16px; }
+
+    .banner {
+      background: linear-gradient(135deg, #0B1B4F 0%, #0057D9 65%, #12B8F5 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .banner h2 { margin: 0 0 6px; font-size: 22px; font-weight: 800; }
+    .banner p { margin: 0; color: #E2F3FD; font-size: 15.5px; max-width: 560px; }
+    .progress-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+
+    /* Timeline */
+    .timeline {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+    }
+    .step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 48px 1fr auto;
+      gap: 18px;
+      align-items: start;
+      padding-bottom: 28px;
+    }
+    .step:last-child { padding-bottom: 0; }
+    .step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 23px;
+      top: 48px;
+      bottom: 0;
+      width: 2px;
+      background: var(--border);
+    }
+    .step.done:not(:last-child)::before { background: var(--ok); }
+
+    .node {
+      width: 48px; height: 48px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; z-index: 1;
+      border: 2px solid var(--border); background: var(--bg); color: var(--muted);
+    }
+    .step.current .node {
+      background: var(--brand); border-color: var(--brand); color: #fff;
+      box-shadow: 0 0 0 6px var(--accent);
+    }
+    .step.done .node { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+    .step-title { margin: 2px 0 4px; font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .step-desc { margin: 0; color: var(--muted); font-size: 15.5px; max-width: 540px; }
+    .badge {
+      font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 8px;
+    }
+    .badge.current { background: var(--accent); color: var(--brand); }
+    .badge.done { background: var(--ok-bg); color: var(--ok); }
+    .badge.waiting { background: #F1F5F9; color: #64748B; }
+
+    .btn {
+      min-height: 44px; padding: 0 20px; border-radius: 10px; font: inherit;
+      font-size: 15px; font-weight: 700; cursor: pointer; border: 1px solid var(--border);
+      background: var(--card); color: var(--ink);
+    }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: #0046B0; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .controls {
+      margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+      font-size: 14px; color: var(--muted);
+    }
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .step { grid-template-columns: 44px 1fr; }
+      .step-action { grid-column: 2; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">NexCoop</div>
+      <a class="nav-item active" href="#">Beranda</a>
+      <a class="nav-item locked" href="#">Anggota <span class="lock-pill">Terkunci</span></a>
+      <a class="nav-item locked" href="#">Simpanan <span class="lock-pill">Terkunci</span></a>
+      <a class="nav-item locked" href="#">Pinjaman <span class="lock-pill">Terkunci</span></a>
+      <a class="nav-item locked" href="#">Laporan <span class="lock-pill">Terkunci</span></a>
+      <a class="nav-item" href="#">Pengaturan</a>
+    </aside>
+
+    <main>
+      <div class="top">
+        <div>
+          <h1>Beranda Koperasi</h1>
+          <p class="sub">Selesaikan 3 langkah pengaturan awal agar seluruh menu koperasi aktif.</p>
+        </div>
+      </div>
+
+      <section class="banner">
+        <div>
+          <h2>Pengaturan Awal Koperasi</h2>
+          <p>Lengkapi Saldo Awal, produk Simpanan, dan produk Pinjaman. Setelah 3 langkah selesai, menu lain langsung terbuka otomatis.</p>
+        </div>
+        <div class="progress-pill" id="progress-label">Langkah 1 dari 3</div>
+      </section>
+
+      <section class="timeline" aria-label="Urutan pengaturan awal">
+        <div class="step current" data-step="1">
+          <div class="node">1</div>
+          <div>
+            <h3 class="step-title">Saldo Awal <span class="badge current">Sedang dikerjakan</span></h3>
+            <p class="step-desc">Masukkan modal disetor atau saldo awal koperasi sebagai dasar pembukuan.</p>
+          </div>
+          <div class="step-action">
+            <button class="btn primary" onclick="completeStep(1)">Isi Saldo Awal</button>
+          </div>
+        </div>
+
+        <div class="step" data-step="2">
+          <div class="node">2</div>
+          <div>
+            <h3 class="step-title">Simpanan <span class="badge waiting">Menunggu langkah 1</span></h3>
+            <p class="step-desc">Atur jenis simpanan koperasi (Pokok, Wajib, Sukarela) beserta pemetaan akunnya.</p>
+          </div>
+          <div class="step-action">
+            <button class="btn" disabled onclick="completeStep(2)">Atur Simpanan</button>
+          </div>
+        </div>
+
+        <div class="step" data-step="3">
+          <div class="node">3</div>
+          <div>
+            <h3 class="step-title">Pinjaman <span class="badge waiting">Menunggu langkah 2</span></h3>
+            <p class="step-desc">Atur produk pinjaman atau pembiayaan beserta tenor dan tarif margin/bunga.</p>
+          </div>
+          <div class="step-action">
+            <button class="btn" disabled onclick="completeStep(3)">Atur Pinjaman</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="controls">
+        <span>Preview interaktif: klik tombol langkah untuk melihat transisi, atau</span>
+        <button class="btn" style="min-height:36px;padding:0 12px;font-size:13.5px" onclick="resetSteps()">Ulangi dari Langkah 1</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let current = 1;
+    function render() {
+      const doneCount = current - 1;
+      document.getElementById("progress-label").textContent =
+        current > 3 ? "Selesai · 3 dari 3" : `Langkah ${current} dari 3`;
+      document.querySelectorAll(".nav-item.locked").forEach((el) => {
+        el.style.opacity = current > 3 ? "1" : "0.7";
+        el.querySelector(".lock-pill").textContent = current > 3 ? "Terbuka" : "Terkunci";
+      });
+      document.querySelectorAll(".step").forEach((el) => {
+        const n = Number(el.dataset.step);
+        const node = el.querySelector(".node");
+        const badge = el.querySelector(".badge");
+        const btn = el.querySelector("button");
+        el.classList.remove("current", "done");
+        if (n < current) {
+          el.classList.add("done");
+          node.textContent = "✓";
+          badge.className = "badge done";
+          badge.textContent = "Selesai";
+          btn.className = "btn";
+          btn.disabled = false;
+          btn.textContent = "Ubah";
+        } else if (n === current) {
+          el.classList.add("current");
+          node.textContent = String(n);
+          badge.className = "badge current";
+          badge.textContent = "Sedang dikerjakan";
+          btn.className = "btn primary";
+          btn.disabled = false;
+        } else {
+          node.textContent = String(n);
+          badge.className = "badge waiting";
+          badge.textContent = `Menunggu langkah ${n - 1}`;
+          btn.className = "btn";
+          btn.disabled = true;
+        }
+      });
+    }
+    function completeStep(n) { if (n === current) { current = Math.min(4, current + 1); render(); } }
+    function resetSteps() { current = 1; render(); }
+    render();
+  </script>
+</body>
+</html>

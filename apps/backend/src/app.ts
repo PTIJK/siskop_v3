@@ -9,6 +9,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { ErrorCode } from "@siskop/types";
 import { AppError } from "./lib/errors.js";
@@ -35,6 +36,7 @@ import { notificationsRoutes } from "./modules/notifications/routes.js";
 import { auditLogRoutes } from "./modules/audit-log/routes.js";
 import { expensesRoutes } from "./modules/expenses/routes.js";
 import { marketRoutes } from "./modules/market/routes.js";
+import { tellerCashRoutes } from "./modules/teller-cash/routes.js";
 import { collectionsRoutes } from "./modules/collections/routes.js";
 import { journalRoutes } from "./modules/journal/routes.js";
 import { workspaceRequest } from "./modules/tenant-domains/middleware.js";
@@ -126,6 +128,7 @@ export function createApp(): Express {
   app.use("/api/expenses", expensesRoutes());
   app.use("/api/market", marketRoutes());
   app.use("/api/collections", collectionsRoutes());
+  app.use("/api/teller-cash", tellerCashRoutes());
   app.use("/api/journal", journalRoutes());
 
   app.use((_req: Request, res: Response) => {
@@ -154,6 +157,17 @@ export function createApp(): Express {
         meta: envelopeMeta
       });
       return;
+    }
+
+    if (err instanceof Prisma.PrismaClientKnownRequestError || err instanceof Prisma.PrismaClientUnknownRequestError) {
+      const dbMessage = err instanceof Prisma.PrismaClientKnownRequestError
+        ? String(err.meta?.message ?? err.meta?.database_error ?? err.message)
+        : err.message.match(/PostgresError \{ code: "P0001", message: "([A-Z_]+)"/)?.[1] ?? "";
+      if (/NUMBERING_(CODE|SEQUENCE)_EXHAUSTED/.test(dbMessage)) {
+        err = new AppError(ErrorCode.CONFLICT, "Kapasitas penomoran rekening anggota habis");
+      } else if (/NUMBERING_(NOT_PROVISIONED|COLLISION_LIMIT|ALLOCATOR_REQUIRED)/.test(dbMessage)) {
+        err = new AppError(ErrorCode.NUMBERING_UNAVAILABLE, "Penomoran rekening anggota belum tersedia");
+      }
     }
 
     if (err instanceof AppError) {

@@ -34,6 +34,9 @@ const MemberFormPage = lazy(() =>
 const MemberDetailPage = lazy(() =>
   import("@/pages/members/MemberDetailPage").then((module) => ({ default: module.MemberDetailPage }))
 );
+const TellerCashPage = lazy(() =>
+  import("@/pages/teller-cash/TellerCashPage").then(module => ({ default: module.TellerCashPage }))
+);
 const SavingsPage = lazy(() =>
   import("@/pages/savings/SavingsPage").then((module) => ({ default: module.SavingsPage }))
 );
@@ -196,6 +199,7 @@ export default function App() {
               <Route path='/members/:id' element={<MemberDetailPage />} />
               <Route path='/members/:id/edit' element={<MemberFormPage />} />
 
+              <Route path='/kas-teller' element={<TellerCashPage />} />
               <Route path='/savings' element={<SavingsPage />} />
               <Route path='/savings/new' element={<NewSavingPage />} />
               <Route path='/savings/:id' element={<SavingDetailPage />} />

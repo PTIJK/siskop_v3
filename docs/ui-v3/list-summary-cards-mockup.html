@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI — Ringkasan Pinjaman &amp; Simpanan</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --ink: #0b1b4f;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #0057d9;
+      --accent-bg: #e2f3fd;
+      --emerald-bg: #ecfdf5;
+      --emerald-ink: #047857;
+      --amber-bg: #fffbeb;
+      --amber-ink: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 32px 20px;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Summary Grid */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: grid;
+      gap: 8px;
+      box-shadow: 0 1px 4px rgba(11, 27, 79, 0.04);
+    }
+    .stat-card.highlight {
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+    }
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stat-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .stat-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-bg);
+      color: var(--primary);
+    }
+    .stat-pill.emerald { background: var(--emerald-bg); color: var(--emerald-ink); }
+    .stat-pill.amber { background: var(--amber-bg); color: var(--amber-ink); }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .stat-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Placeholder table preview */
+    .table-preview {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      color: var(--muted);
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h2 style="margin:0 0 4px;">Mockup Kartu Ringkasan Daftar</h2>
+        <p style="margin:0;color:var(--muted);font-size:14px;">Pilih tab untuk melihat kartu ringkasan di atas tabel Pinjaman &amp; Simpanan.</p>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('pinjaman', this)">Pinjaman</button>
+        <button class="tab" onclick="showTab('simpanan', this)">Simpanan</button>
+      </div>
+    </div>
+
+    <!-- PINJAMAN -->
+    <div id="tab-pinjaman" style="display:grid;gap:14px;">
+      <div class="grid-4">
+        <div class="stat-card highlight">
+          <div class="stat-top">
+            <span class="stat-label">Total Pokok Pinjaman</span>
+            <span class="stat-pill">161 aktif</span>
+          </div>
+          <div class="stat-value">Rp 5.832.252.900</div>
+          <div class="stat-sub">Akumulasi pokok seluruh pinjaman aktif</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Total Bunga / Margin / Infaq</span>
+            <span class="stat-pill emerald">Imbal hasil</span>
+          </div>
+          <div class="stat-value">Rp 2.613.426.350</div>
+          <div class="stat-sub">Total imbal hasil dari kontrak aktif</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Total Kewajiban</span>
+          </div>
+          <div class="stat-value">Rp 8.445.679.250</div>
+          <div class="stat-sub">Pokok + bunga / margin / infaq</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Sisa Belum Terbayar</span>
+            <span class="stat-pill amber">Piutang</span>
+          </div>
+          <div class="stat-value">Rp 8.445.679.250</div>
+          <div class="stat-sub">Sisa tagihan berjalan saat ini</div>
+        </div>
+      </div>
+
+      <div class="table-preview">
+        <span>Tabel Daftar Pinjaman (20 baris per halaman · pagination)</span>
+        <strong>161 pinjaman</strong>
+      </div>
+    </div>
+
+    <!-- SIMPANAN -->
+    <div id="tab-simpanan" class="hidden" style="display:grid;gap:14px;">
+      <div class="grid-3">
+        <div class="stat-card highlight">
+          <div class="stat-top">
+            <span class="stat-label">Total Simpanan</span>
+            <span class="stat-pill">691 rekening</span>
+          </div>
+          <div class="stat-value">Rp 4.128.500.000</div>
+          <div class="stat-sub">Total saldo seluruh simpanan aktif</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Simpanan Pokok &amp; Wajib</span>
+            <span class="stat-pill emerald">Modal anggota</span>
+          </div>
+          <div class="stat-value">Rp 2.915.200.000</div>
+          <div class="stat-sub">Pokok Rp 415,2 jt · Wajib Rp 2,50 M</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Simpanan Sukarela</span>
+          </div>
+          <div class="stat-value">Rp 1.213.300.000</div>
+          <div class="stat-sub">Dapat ditarik sesuai ketentuan koperasi</div>
+        </div>
+      </div>
+
+      <div class="table-preview">
+        <span>Tabel Daftar Simpanan per Anggota (20 baris per halaman · pagination)</span>
+        <strong>691 anggota</strong>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-pinjaman').classList.toggle('hidden', name !== 'pinjaman');
+      document.getElementById('tab-simpanan').classList.toggle('hidden', name !== 'simpanan');
+    }
+    // Ensure hidden class actually hides inline-styled grid
+    const style = document.createElement('style');
+    style.textContent = '.hidden { display: none !important; }';
+    document.head.appendChild(style);
+  </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { Prisma, type CalkSection, type EquityClass } from "@prisma/client";
 import { db } from "../../lib/db.js";
 import { validationError } from "../../lib/errors.js";
-import { splitPrincipalAndInterest } from "../../lib/journal.js";
+import { splitLoanPayment, splitPrincipalAndInterest } from "../../lib/journal.js";
 import { businessDate, dateKey } from "../../lib/operating-calendar.js";
 import { MODAL_DISETOR_AUDIT_THRESHOLD_RP, MODAL_SENDIRI_CLASSES } from "../../lib/regulatory-config.js";
 import {
@@ -443,7 +443,7 @@ export async function getLaporanHasilUsaha(tenantId: string, from: Date, to: Dat
  * Daftar Pembagian SHU per Anggota — Design Spec §6.4. Allocates the period's
  * SHU (from getLaporanHasilUsaha) across ShuDistributionConfig's four buckets,
  * then divides jasaSimpanan/jasaPinjaman proportionally per active member.
- * Interest-paid is re-derived via splitPrincipalAndInterest over each
+ * Interest-paid is re-derived via splitLoanPayment over each
  * LoanPayment in the period (same split used at posting time in lib/journal.ts)
  * rather than read off JournalLine, since PAYMENT_INTEREST/PAYMENT_PENALTY both
  * post to PENDAPATAN-category accounts and JournalLine doesn't retain which
@@ -463,12 +463,14 @@ export async function getShuDistribution(tenantId: string, from: Date, to: Date)
   }
 
   const { shuBerjalan } = await getLaporanHasilUsaha(tenantId, from, to);
-  const shuBerjalanNum = Number(shuBerjalan);
+  const shu = D(shuBerjalan);
+  const zero = D(0);
+  const round = (amount: Prisma.Decimal) => amount.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_CEIL);
 
-  const jasaSimpananTotal = round2((shuBerjalanNum * Number(config.jasaSimpananPercent)) / 100);
-  const jasaPinjamanTotal = round2((shuBerjalanNum * Number(config.jasaPinjamanPercent)) / 100);
-  const cadanganTotal = round2((shuBerjalanNum * Number(config.cadanganPercent)) / 100);
-  const lainnyaTotal = round2((shuBerjalanNum * Number(config.lainnyaPercent)) / 100);
+  const jasaSimpananTotal = round(shu.mul(config.jasaSimpananPercent).div(100));
+  const jasaPinjamanTotal = round(shu.mul(config.jasaPinjamanPercent).div(100));
+  const cadanganTotal = round(shu.mul(config.cadanganPercent).div(100));
+  const lainnyaTotal = round(shu.mul(config.lainnyaPercent).div(100));
 
   const alokasi = {
     jasaSimpanan: { percent: Number(config.jasaSimpananPercent), total: jasaSimpananTotal.toString() },
@@ -477,7 +479,7 @@ export async function getShuDistribution(tenantId: string, from: Date, to: Date)
     lainnya: { percent: Number(config.lainnyaPercent), total: lainnyaTotal.toString() }
   };
 
-  if (shuBerjalanNum <= 0) {
+  if (shu.lte(0)) {
     return {
       periode,
       shuBerjalan,
@@ -498,10 +500,10 @@ export async function getShuDistribution(tenantId: string, from: Date, to: Date)
     select: { amount: true, loan: { select: { memberId: true, principalAmount: true, totalAmount: true } } }
   });
 
-  const interestByMember = new Map<string, number>();
+  const interestByMember = new Map<string, Prisma.Decimal>();
   for (const p of payments) {
-    const { interest } = splitPrincipalAndInterest(Number(p.amount), Number(p.loan.principalAmount), Number(p.loan.totalAmount));
-    interestByMember.set(p.loan.memberId, round2((interestByMember.get(p.loan.memberId) ?? 0) + interest));
+    const { interest } = splitLoanPayment(p.amount, p.loan.principalAmount, p.loan.totalAmount);
+    interestByMember.set(p.loan.memberId, (interestByMember.get(p.loan.memberId) ?? zero).plus(interest));
   }
 
   const [savings, futureTxns] = await Promise.all([
@@ -514,60 +516,55 @@ export async function getShuDistribution(tenantId: string, from: Date, to: Date)
       select: { savingId: true, type: true, amount: true, createdAt: true }
     })
   ]);
-  const adjustments = new Map<string, { from: number; to: number }>();
+  const adjustments = new Map<string, { from: Prisma.Decimal; to: Prisma.Decimal }>();
   for (const transaction of futureTxns) {
-    const delta = (transaction.type === "WITHDRAWAL" ? 1 : -1) * Number(transaction.amount);
-    const totals = adjustments.get(transaction.savingId) ?? { from: 0, to: 0 };
-    totals.from += delta;
-    if (transaction.createdAt > to) totals.to += delta;
+    const delta = transaction.type === "WITHDRAWAL" ? transaction.amount : transaction.amount.neg();
+    const totals = adjustments.get(transaction.savingId) ?? { from: zero, to: zero };
+    totals.from = totals.from.plus(delta);
+    if (transaction.createdAt > to) totals.to = totals.to.plus(delta);
     adjustments.set(transaction.savingId, totals);
   }
-  const balances = new Map<string, { fromTotal: number; toTotal: number; fromPokok: number; toPokok: number; fromSukarela: number; toSukarela: number }>();
+  const emptyBalances = { fromTotal: zero, toTotal: zero, fromSukarela: zero, toSukarela: zero };
+  const balances = new Map<string, typeof emptyBalances>();
   for (const saving of savings) {
-    const totals = balances.get(saving.memberId) ?? { fromTotal: 0, toTotal: 0, fromPokok: 0, toPokok: 0, fromSukarela: 0, toSukarela: 0 };
+    const totals = balances.get(saving.memberId) ?? { ...emptyBalances };
     const adjustment = adjustments.get(saving.id);
-    const fromBalance = Number(saving.balance) + (adjustment?.from ?? 0);
-    const toBalance = Number(saving.balance) + (adjustment?.to ?? 0);
-    totals.fromTotal += fromBalance;
-    totals.toTotal += toBalance;
+    const fromBalance = saving.balance.plus(adjustment?.from ?? zero);
+    const toBalance = saving.balance.plus(adjustment?.to ?? zero);
+    totals.fromTotal = totals.fromTotal.plus(fromBalance);
+    totals.toTotal = totals.toTotal.plus(toBalance);
     if (saving.savingConfig.type === "SUKARELA") {
-      totals.fromSukarela += fromBalance;
-      totals.toSukarela += toBalance;
-    } else {
-      totals.fromPokok += fromBalance;
-      totals.toPokok += toBalance;
+      totals.fromSukarela = totals.fromSukarela.plus(fromBalance);
+      totals.toSukarela = totals.toSukarela.plus(toBalance);
     }
     balances.set(saving.memberId, totals);
   }
   const memberStats = members.map((m) => {
-    const b = balances.get(m.id) ?? { fromTotal: 0, toTotal: 0, fromPokok: 0, toPokok: 0, fromSukarela: 0, toSukarela: 0 };
-    const fromTotal = round2(b.fromTotal);
-    const toTotal = round2(b.toTotal);
+    const b = balances.get(m.id) ?? emptyBalances;
     return {
       memberId: m.id,
       memberCode: m.memberId,
       fullName: m.fullName,
-      avgSavingsBalance: round2((fromTotal + toTotal) / 2),
-      avgPokokWajibBalance: round2((round2(b.fromPokok) + round2(b.toPokok)) / 2),
-      avgSukarelaBalance: round2((round2(b.fromSukarela) + round2(b.toSukarela)) / 2),
-      interestPaid: interestByMember.get(m.id) ?? 0
+      avgSavingsBalance: round(b.fromTotal.plus(b.toTotal).div(2)),
+      avgSukarelaBalance: round(b.fromSukarela.plus(b.toSukarela).div(2)),
+      interestPaid: interestByMember.get(m.id) ?? zero
     };
   });
 
-  const totalAvgSavings = round2(memberStats.reduce((sum, m) => sum + m.avgSavingsBalance, 0));
-  const totalInterestPaid = round2(memberStats.reduce((sum, m) => sum + m.interestPaid, 0));
+  const totalAvgSavings = memberStats.reduce((sum, m) => sum.plus(m.avgSavingsBalance), zero);
+  const totalInterestPaid = memberStats.reduce((sum, m) => sum.plus(m.interestPaid), zero);
 
   const anggota = memberStats.map((m, index) => {
-    const jasaSimpanan = totalAvgSavings > 0 ? round2((m.avgSavingsBalance / totalAvgSavings) * jasaSimpananTotal) : 0;
-    const jasaPinjaman = totalInterestPaid > 0 ? round2((m.interestPaid / totalInterestPaid) * jasaPinjamanTotal) : 0;
+    const jasaSimpanan = totalAvgSavings.gt(0) ? round(m.avgSavingsBalance.mul(jasaSimpananTotal).div(totalAvgSavings)) : zero;
+    const jasaPinjaman = totalInterestPaid.gt(0) ? round(m.interestPaid.mul(jasaPinjamanTotal).div(totalInterestPaid)) : zero;
 
     // Presentational breakdown of jasaSimpanan by the member's own Pokok/SW vs
     // Sukarela balance mix — same pool/calculation as jasaSimpanan above, not a
     // separate allocation policy. Any rounding remainder goes to Pokok/SW so
     // shuPokokWajib + shuSukarela always equals jasaSimpanan exactly.
     const shuSukarela =
-      m.avgSavingsBalance > 0 ? round2((m.avgSukarelaBalance / m.avgSavingsBalance) * jasaSimpanan) : 0;
-    const shuPokokWajib = round2(jasaSimpanan - shuSukarela);
+      m.avgSavingsBalance.gt(0) ? round(m.avgSukarelaBalance.mul(jasaSimpanan).div(m.avgSavingsBalance)) : zero;
+    const shuPokokWajib = jasaSimpanan.minus(shuSukarela);
 
     return {
       no: index + 1,
@@ -580,11 +577,11 @@ export async function getShuDistribution(tenantId: string, from: Date, to: Date)
       shuPokokWajib: shuPokokWajib.toString(),
       shuSukarela: shuSukarela.toString(),
       jasaPinjaman: jasaPinjaman.toString(),
-      totalShu: round2(jasaSimpanan + jasaPinjaman).toString()
+      totalShu: jasaSimpanan.plus(jasaPinjaman).toString()
     };
   });
 
-  const totalDibagikanKeAnggota = round2(anggota.reduce((sum, a) => sum + Number(a.totalShu), 0));
+  const totalDibagikanKeAnggota = anggota.reduce((sum, a) => sum.plus(a.totalShu), zero);
 
   return { periode, shuBerjalan, alokasi, anggota, totalDibagikanKeAnggota: totalDibagikanKeAnggota.toString() };
 }

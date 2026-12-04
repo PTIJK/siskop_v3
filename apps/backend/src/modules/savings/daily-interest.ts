@@ -1,21 +1,18 @@
-import { Prisma } from "@prisma/client";
 import type { SavingInterestAccrualResult, SavingPeriodUnit } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { postSavingTransaction } from "../../lib/journal.js";
+import { calculateSavingInterest } from "../../lib/saving-calc.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 
 const utcDay = (date: Date) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86_400_000;
 const utcMonth = (date: Date) => date.getUTCFullYear() * 12 + date.getUTCMonth();
 const utcYear = (date: Date) => date.getUTCFullYear();
 
-/** Each period's calendar-boundary elapsed count and its share of the
- * SavingConfig's annual rate — same /360, /12, /1 convention as
- * calculateSavingInterest in lib/saving-calc.ts, kept in Decimal here for
- * precision. divisor = 100 * periodsPerYear, since rate is a whole percent. */
-const PERIODS: Record<SavingPeriodUnit, { elapsed: (asOf: Date, since: Date) => number; divisor: number; adjective: string; noun: string }> = {
-  DAILY: { elapsed: (asOf, since) => utcDay(asOf) - utcDay(since), divisor: 36_000, adjective: "harian", noun: "hari" },
-  MONTHLY: { elapsed: (asOf, since) => utcMonth(asOf) - utcMonth(since), divisor: 1_200, adjective: "bulanan", noun: "bulan" },
-  YEARLY: { elapsed: (asOf, since) => utcYear(asOf) - utcYear(since), divisor: 100, adjective: "tahunan", noun: "tahun" }
+/** Elapsed calendar periods and wording for each interest transaction. */
+const PERIODS: Record<SavingPeriodUnit, { elapsed: (asOf: Date, since: Date) => number; adjective: string; noun: string }> = {
+  DAILY: { elapsed: (asOf, since) => utcDay(asOf) - utcDay(since), adjective: "harian", noun: "hari" },
+  MONTHLY: { elapsed: (asOf, since) => utcMonth(asOf) - utcMonth(since), adjective: "bulanan", noun: "bulan" },
+  YEARLY: { elapsed: (asOf, since) => utcYear(asOf) - utcYear(since), adjective: "tahunan", noun: "tahun" }
 };
 
 /** Authorized system sweep across tenants, run once daily for every period
@@ -47,8 +44,7 @@ export async function runDailySavingInterestAccrual(asOf = new Date()): Promise<
           : periodUnit === "DAILY" ? 1 : period.elapsed(asOf, saving.createdAt);
         if (elapsed <= 0) return "skipped";
         // Round one period's amount before multiplying by missed periods, using Decimal throughout.
-        const amount = saving.balance.mul(saving.savingConfig.rate).div(period.divisor)
-          .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).mul(elapsed);
+        const amount = calculateSavingInterest(saving.balance, saving.savingConfig.rate, periodUnit).mul(elapsed);
         await tx.saving.update({ where: { id: saving.id, tenantId: saving.tenantId }, data: {
           lastInterestAt: asOf, ...(amount.gt(0) ? { balance: { increment: amount } } : {})
         } });

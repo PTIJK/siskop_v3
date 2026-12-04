@@ -480,9 +480,11 @@ export interface CollectionEfficiency {
   /** Installments falling due in the period (loans with a schedule). */
   installmentsDue: number;
   amountDue: string;
-  /** Of what fell due in the period, how much has been paid to date. */
+  /** Of what fell due in the period, how much was allocated by period end. */
   paidOnDue: string;
-  /** paidOnDue / amountDue in percent; null when nothing fell due. */
+  /** Recorded installment payments with no dated allocation, excluded from paidOnDue. */
+  unverifiedPayments: string;
+  /** paidOnDue / amountDue in percent; null when no amount fell due or paid totals are incomplete. */
   efficiency: string | null;
   /** Cash received in the period on any loan, arrears and early payments included. */
   cashCollected: string;

@@ -53,7 +53,7 @@ export function SavingsPage() {
         </div>
       )
     },
-    { header: "No. Rekening", cell: ({ row }) => <span className="font-mono text-xs">{row.original.accountNumber}</span> },
+    { header: "No. Rekening Anggota", cell: ({ row }) => <span className="font-mono text-xs">{row.original.accountNumber}</span> },
     {
       header: "Rekening Simpanan",
       cell: ({ row: { original } }) => (

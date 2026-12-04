@@ -157,6 +157,8 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
   const today = dateKey(businessDate());
 
   if (group === "anggota") {
+    // Preserve legacy report migrations outside the onboarding guide.
+    const strictIdentity = (await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { setupStep: true } })).setupStep !== null;
     const memberDrafts = [...records.anggota, ...[...records.simpanan, ...records.pinjaman].filter(
       (record) => correction(record)?.member?.mode === "identity" && !relatedMember(record)
     )];
@@ -173,7 +175,7 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
       const raw = draftMemberFields(record);
       const filled = edited?.mode === "identity"
         ? edited.identity
-        : {
+        : strictIdentity ? raw : {
             ...raw,
             nik: /^\d{16}$/.test(raw.nik) ? raw.nik : generatedNik(`${tenantId}:${draftId}:${ref.basis}`, usedNiks),
             address: raw.address.trim() || "Alamat belum dilengkapi",
