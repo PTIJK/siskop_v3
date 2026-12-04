@@ -306,6 +306,7 @@ describe('tenant selection and browser-bound handoff', () => {
     const { a } = await fixtures()
     vi.stubEnv('TENANT_LOGIN_SELECTION_ENABLED', String(selection))
     vi.stubEnv('SISKOP_HOSTING', 'contabo')
+    vi.stubEnv('STAFF_MFA_ROLLOUT_ENABLED', 'true')
     await db.tenant.update({ where: { id: a.user.tenantId }, data: { isActive: false } })
     await db.cooperativeUnit.updateMany({ where: { tenantId: a.user.tenantId }, data: { isActive: false } })
     const signIn = (idToken: string) => request(app).post(path).set('Origin', central).send({ idToken })

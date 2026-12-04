@@ -275,6 +275,7 @@ it("defaults the Contabo release to ordinary-staff Off and clears existing TOTP 
   const read = () => call().get("/api/platform/security/staff-mfa").set("Authorization", auth(verified));
   const status = (cleanupPending: boolean) => ({ required: false, ordinaryOnlyOff: true, cleanupPending });
   vi.stubEnv("SISKOP_HOSTING", "contabo");
+  vi.stubEnv("STAFF_MFA_ROLLOUT_ENABLED", "true");
   try {
     expect((await read()).body.data).toEqual(status(true));
     await expect(sessionFor(platformUser)).rejects.toMatchObject({ code: "MFA_REQUIRED" });
@@ -304,6 +305,42 @@ it("defaults the Contabo release to ordinary-staff Off and clears existing TOTP 
     expect(await reconcileOrdinaryStaffTotp()).toBe(false);
     expect((await read()).body.data).toMatchObject({ required: true, ordinaryOnlyOff: false });
     expect(updateUser).toHaveBeenCalledTimes(1);
+  } finally {
+    await db.platformSecuritySetting.deleteMany({});
+  }
+});
+
+it("defers the Contabo MFA rollout even if a stored policy already has cleanup queued", async () => {
+  const platform = await setupTenant();
+  const tenantId = platform.user.tenantId;
+  const ordinary = await createStaffSession(tenantId, "demo", "Viewer", "deferred-ordinary@test.example");
+  await attach(platform, "deferred-platform", true);
+  await attach(ordinary, "deferred-ordinary");
+  vi.stubEnv("SISKOP_HOSTING", "contabo");
+  vi.stubEnv("STAFF_MFA_ROLLOUT_ENABLED", "");
+  vi.stubEnv("STAFF_MFA_REQUIRED", "true");
+
+  try {
+    await db.platformSecuritySetting.create({ data: { staffMfaRequired: true } });
+    const session = await login("demo", platform.user.email, "rahasia123");
+    expect(session.user.isPlatformAdmin).toBe(true);
+
+    await db.platformSecuritySetting.update({
+      where: { id: "singleton" }, data: { staffMfaRequired: false, ordinaryTotpCleanupPending: true }
+    });
+    const path = "/api/platform/security/staff-mfa";
+    const result = await call().get(path).set("Authorization", auth(session));
+    expect(result.body.data).toEqual({ required: false, ordinaryOnlyOff: false, cleanupPending: false });
+    expect((await call().put(path).set("Authorization", auth(session))
+      .send({ required: false, idToken: "deferred-platform:totp" })).status).toBe(409);
+    expect(await reconcileOrdinaryStaffTotp()).toBe(false);
+    expect((await call().post("/api/onboarding/authenticator-enrollment")
+      .send({ idToken: "deferred-ordinary:password" })).status).toBe(200);
+    expect(requireFirebaseUserUpdatePermission).not.toHaveBeenCalled();
+    expect(getUsers).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(await db.platformSecuritySetting.findUnique({ where: { id: "singleton" } }))
+      .toMatchObject({ staffMfaRequired: false, ordinaryTotpCleanupPending: true });
   } finally {
     await db.platformSecuritySetting.deleteMany({});
   }

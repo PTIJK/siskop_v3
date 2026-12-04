@@ -126,10 +126,12 @@ NexCoop uses Firebase Authentication with Identity Platform for authenticator
 app codes (TOTP). In **Admin platform → Autentikator staf**, a platform admin
 can require TOTP for platform and koperasi administrators and for staff who
 can change users, roles, or configuration. Each change needs a fresh code and
-is recorded in the audit log. The Contabo release defaults to Off for ordinary
-staff until a platform admin saves a different setting. The identity recovery
-scheduler removes eligible existing enrollments after verifying Firebase write
-access. Other runtimes continue to use `STAFF_MFA_REQUIRED` as their fallback.
+is recorded in the audit log. On Contabo, application-level staff MFA
+enforcement, changes to the MFA setting, and enrollment cleanup are deferred
+until `STAFF_MFA_ROLLOUT_ENABLED=true` is set on the API. Firebase still prompts
+staff who already enrolled. When the rollout is enabled, Contabo defaults to
+Off for ordinary staff until a platform admin saves a different setting. Other
+runtimes continue to use `STAFF_MFA_REQUIRED` as their fallback.
 
 **Nonaktifkan untuk staf biasa** removes TOTP from ordinary staff accounts
 that have an email/password credential. It keeps TOTP for platform admins,

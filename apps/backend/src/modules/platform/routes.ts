@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
 import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
-import { staffMfaDefault, staffMfaPolicy } from "../auth/staff-mfa.js";
+import { staffMfaDefault, staffMfaPolicy, staffMfaRolloutDeferred } from "../auth/staff-mfa.js";
 import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
@@ -65,6 +65,7 @@ export function platformRoutes(): Router {
   }));
 
   router.put("/security/staff-mfa", handle(async (req, res) => {
+    if (staffMfaRolloutDeferred()) throw conflict("Perubahan kebijakan dan penghapusan autentikator staf masih ditunda.");
     const { required, idToken } = approvalProof.extend({ required: z.boolean() }).strict().parse(req.body);
     const { userId, tenantId } = authClaims(req);
     const admin = await db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } });

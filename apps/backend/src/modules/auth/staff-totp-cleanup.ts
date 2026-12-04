@@ -5,7 +5,7 @@ import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { forbidden } from "../../lib/errors.js";
 import { firebaseAuth, requireFirebaseUserUpdatePermission, verifyFirebaseIdentity } from "../onboarding/firebase.js";
 import { recordAudit } from "../audit-log/service.js";
-import { preservesStaffTotp, staffMfaDefault, staffMfaPolicy } from "./staff-mfa.js";
+import { preservesStaffTotp, staffMfaDefault, staffMfaPolicy, staffMfaRolloutDeferred } from "./staff-mfa.js";
 
 const SELECT_STAFF = {
   id: true, tenantId: true, isActive: true, isPlatformAdmin: true, firebaseUid: true,
@@ -80,6 +80,7 @@ async function clearOrdinaryTotp(tx: TxClient, uid: string, version: number): Pr
 }
 
 export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
+  if (staffMfaRolloutDeferred()) return false;
   let policy = await staffMfaPolicy();
   if (!policy && staffMfaDefault() === "ordinary-off") {
     await requireFirebaseUserUpdatePermission();

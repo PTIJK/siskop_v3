@@ -9,7 +9,12 @@ export function preservesStaffTotp(isPlatformAdmin: boolean, permissions: AuthCl
     );
 }
 
+export function staffMfaRolloutDeferred(): boolean {
+  return process.env.SISKOP_HOSTING === "contabo" && process.env.STAFF_MFA_ROLLOUT_ENABLED !== "true";
+}
+
 export async function queueOrdinaryStaffTotpCleanup(tx: TxClient) {
+  if (staffMfaRolloutDeferred()) return;
   await tx.platformSecuritySetting.updateMany({
     where: { id: "singleton", staffMfaRequired: false },
     data: {
@@ -19,11 +24,13 @@ export async function queueOrdinaryStaffTotpCleanup(tx: TxClient) {
   });
 }
 
-export function staffMfaPolicy() {
+export async function staffMfaPolicy() {
+  if (staffMfaRolloutDeferred()) return null;
   return db.platformSecuritySetting.findUnique({ where: { id: "singleton" } });
 }
 
 export function staffMfaDefault() {
+  if (staffMfaRolloutDeferred()) return "optional";
   if (process.env.SISKOP_HOSTING === "contabo") return "ordinary-off";
   return process.env.STAFF_MFA_REQUIRED === "true" ? "required" : "optional";
 }
