@@ -77,31 +77,48 @@ async function clearOrdinaryTotp(tx: TxClient, candidate: UserRecord): Promise<v
 }
 
 export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
-  if ((await staffMfaPolicy())?.staffMfaRequired !== false) return false;
+  const policy = await staffMfaPolicy();
+  if (policy?.staffMfaRequired !== false) return false;
   const staff = await withoutTenantScope(() => db.user.findMany({ select: SELECT_STAFF }));
   const protectedUids = new Set(staff.filter(protectedStaff)
     .flatMap((user) => [user.firebaseUid, user.identity?.firebaseUid]));
   const uids = [...new Set(staff.filter((user) => user.isActive).map(staffUid))]
-    .filter((uid): uid is string => Boolean(uid) && !protectedUids.has(uid));
-  let pending = false;
+    .filter((uid): uid is string => uid !== null && uid > (policy.ordinaryTotpCleanupCursor ?? "") && !protectedUids.has(uid))
+    .sort();
+  let cursor = policy.ordinaryTotpCleanupCursor;
+  let retryNeeded = policy.ordinaryTotpCleanupRetryNeeded;
   const deadline = Date.now() + 20_000;
-  for (let from = 0; from < uids.length; from += 100) {
-    const { users } = await firebaseAuth().getUsers(uids.slice(from, from + 100).map((uid) => ({ uid })));
-    for (const account of users) {
-      if (account.disabled || !account.providerData.some((provider) => provider.providerId === "password") ||
-          !account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")) continue;
-      if (Date.now() >= deadline) { pending = true; break; }
-      try {
-        await db.$transaction((tx) => clearOrdinaryTotp(tx, account), { timeout: 8000 });
-      } catch {
-        pending = true;
-        console.error("Ordinary staff authenticator cleanup failed");
+  for (let from = 0; from < uids.length && Date.now() < deadline; from += 100) {
+    const batch = uids.slice(from, from + 100);
+    const { users } = await firebaseAuth().getUsers(batch.map((uid) => ({ uid })));
+    const accounts = new Map(users.map((account) => [account.uid, account]));
+    for (const uid of batch) {
+      if (Date.now() >= deadline) break;
+      const account = accounts.get(uid);
+      if (account && !account.disabled && account.providerData.some((provider) => provider.providerId === "password") &&
+          account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")) {
+        try {
+          await db.$transaction((tx) => clearOrdinaryTotp(tx, account), { timeout: 8000 });
+        } catch {
+          retryNeeded = true;
+          console.error("Ordinary staff authenticator cleanup failed");
+        }
       }
+      cursor = uid;
     }
-    if (Date.now() >= deadline && from + 100 < uids.length) { pending = true; break; }
   }
-  await db.platformSecuritySetting.updateMany({
-    where: { id: "singleton", staffMfaRequired: false }, data: { ordinaryTotpCleanupPending: pending }
+  const done = !uids.length || cursor === uids.at(-1);
+  const pending = !done || retryNeeded;
+  const { count } = await db.platformSecuritySetting.updateMany({
+    where: {
+      id: "singleton", staffMfaRequired: false, ordinaryTotpCleanupCursor: policy.ordinaryTotpCleanupCursor,
+      ordinaryTotpCleanupRetryNeeded: policy.ordinaryTotpCleanupRetryNeeded
+    },
+    data: {
+      ordinaryTotpCleanupPending: pending,
+      ordinaryTotpCleanupCursor: done ? null : cursor,
+      ordinaryTotpCleanupRetryNeeded: !done && retryNeeded
+    }
   });
-  return pending;
+  return count === 1 ? pending : (await staffMfaPolicy())?.ordinaryTotpCleanupPending ?? false;
 }

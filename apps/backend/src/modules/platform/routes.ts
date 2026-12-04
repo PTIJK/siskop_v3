@@ -72,7 +72,10 @@ export function platformRoutes(): Router {
       await tx.platformSecuritySetting.upsert({
         where: { id: "singleton" },
         create: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required },
-        update: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required }
+        update: {
+          staffMfaRequired: required, ordinaryTotpCleanupPending: !required,
+          ordinaryTotpCleanupCursor: null, ordinaryTotpCleanupRetryNeeded: false
+        }
       });
       await recordAudit(tx, {
         action: "platform.staff_mfa.updated", entityType: "PlatformSecuritySetting", entityId: "singleton", after: { required }

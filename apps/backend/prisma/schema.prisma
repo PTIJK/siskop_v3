@@ -2296,7 +2296,9 @@ model FinancialVerification {
 }
 
 model PlatformSecuritySetting {
-  id                         String  @id @default("singleton")
-  staffMfaRequired           Boolean
-  ordinaryTotpCleanupPending Boolean @default(false)
+  id                             String  @id @default("singleton")
+  staffMfaRequired               Boolean
+  ordinaryTotpCleanupPending     Boolean @default(false)
+  ordinaryTotpCleanupCursor      String?
+  ordinaryTotpCleanupRetryNeeded Boolean @default(false)
 }
