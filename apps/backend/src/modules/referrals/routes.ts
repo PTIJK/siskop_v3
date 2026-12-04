@@ -1,10 +1,11 @@
+import { approvalProof } from "../auth/fresh-verification.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../lib/db.js";
 import { conflict, notFound } from "../../lib/errors.js";
 import { payoutAccountSchema } from "./schema.js";
 import {
-  approveFinancialRequest, approvalProof, financialApprovalEnabled, loadFinancialApproval, pendingFinancialApprovals,
+  approveFinancialRequest, financialApprovalEnabled, loadFinancialApproval, pendingFinancialApprovals,
   platformApprovalScope, requestFinancialApproval, verifyFinancialActor
 } from "../financial-approval/service.js";
 import { requireParam } from "../../lib/http.js";

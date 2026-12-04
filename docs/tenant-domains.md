@@ -123,19 +123,18 @@ The runtime's custom IAM role grants Firebase user create/get/delete only.
 ### Privileged staff MFA
 
 NexCoop uses Firebase Authentication with Identity Platform for authenticator
-app codes (TOTP). NexCoop enforces the verified second factor when
-`STAFF_MFA_REQUIRED=true`. This applies to platform and koperasi administrators
-and to staff who can change users, roles, or configuration. The API rejects
-privileged sessions without TOTP, including existing sessions and legacy
-password-only logins. Member sign-in is separate.
+app codes (TOTP). In **Admin platform → Autentikator staf**, a platform admin
+can require TOTP for platform and koperasi administrators and for staff who
+can change users, roles, or configuration. Each change needs a fresh code and
+is recorded in the audit log. The explicit setting overrides the
+`STAFF_MFA_REQUIRED` environment default. Accounts already enrolled in Firebase
+continue to receive an authenticator prompt when the policy is optional.
 
-Enable TOTP in the Identity Platform project first. Confirm privileged staff
-can verify their email, set up an authenticator and sign back in on a staging
-workspace. Confirm the operator can recover an account after verifying the
-user's identity and that any legacy privileged accounts have a Firebase sign-in
-path before setting `STAFF_MFA_REQUIRED=true` on the API. Verify a platform
-administrator and a koperasi administrator can sign in and refresh after
-activation. The policy reads only Firebase-verified TOTP claims.
+Before requiring TOTP, verify enrollment and recovery for privileged staff.
+While TOTP is required, the API rejects privileged sessions without a verified
+second factor, including existing sessions and legacy password-only logins.
+Member sign-in is separate. Financial approval requirements are configured
+independently.
 
 ### Financial approvals
 

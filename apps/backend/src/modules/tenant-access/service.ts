@@ -140,7 +140,7 @@ export async function login(idToken: string) {
   if (user?.isPlatformAdmin)
     return { result: { next: 'dashboard' as const, session: await sessionFor(user, proof.authTime, proof.firebaseMfa) } }
   if (user && user.tenant.isActive)
-    assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa)
+    await assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa)
   await db.identitySession.deleteMany({
     where: { OR: [{ expiresAt: { lt: new Date() } }, { lastSeenAt: { lt: new Date(Date.now() - 30 * 60_000) } }] }
   })

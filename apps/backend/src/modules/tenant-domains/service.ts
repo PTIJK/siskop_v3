@@ -41,12 +41,12 @@ export class TenantDomainService {
     const slug = parseSlug(input.slug);
     // Network verification happens before acquiring the database lock.
     const identity = await this.verifyIdentity(input.idToken);
+    await assertAuthenticatorVerified(identity.firebaseMfa);
     await this.repository.locked(caller.tenantId, async (transaction) => {
       const { tenant } = transaction;
       const actor = await transaction.actor(caller.userId);
       if (!tenant || !actor?.isActive || !actor.firebaseUid || actor.firebaseUid !== identity.uid) throw unauthorized();
       if (!actor.canUpdate) throw forbidden("Hanya admin koperasi yang dapat mengubah alamat.");
-      assertAuthenticatorVerified(identity.firebaseMfa);
       const now = this.clock();
       const blocked = renameEligibility({ enabled: tenantDomainsEnabled() && process.env.TENANT_DOMAIN_RENAME_ENABLED === "true",
         entitled: entitled(tenant, now), active: tenant.isActive, lastChangedAt: tenant.slugLastChangedAt }, now);

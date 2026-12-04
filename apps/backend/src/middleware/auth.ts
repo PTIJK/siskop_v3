@@ -110,7 +110,7 @@ function unauthorized(res: Response, message: string): void {
   });
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
 
@@ -128,7 +128,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 
   try {
-    assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
+    await assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
     req.auth = auth;
   } catch (error) {
     next(error);

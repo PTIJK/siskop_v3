@@ -75,7 +75,7 @@ function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: st
 export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean): Promise<Session> {
   const role = deriveUserRole(user);
   const permissions = user.role.permissions as unknown as Permissions;
-  assertStaffMfa(role, permissions, firebaseMfa);
+  await assertStaffMfa(role, permissions, firebaseMfa);
   const unitIds = await getEffectiveUnitIds(user.id, user.tenantId);
   if (unitIds.length === 0) {
     // Deliberately not a silent empty-scope login: a user who can reach no unit
@@ -100,7 +100,7 @@ export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, 
 }
 
 export async function registerTenant(input: RegisterTenantInput): Promise<Session> {
-  if (staffMfaEnabled()) throw validationError("Daftar melalui halaman paket NexCoop.");
+  if (await staffMfaEnabled()) throw validationError("Daftar melalui halaman paket NexCoop.");
   const data = registerSchema.parse(input);
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
 

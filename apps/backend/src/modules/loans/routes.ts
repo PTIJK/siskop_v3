@@ -1,3 +1,4 @@
+import { approvalProof } from "../auth/fresh-verification.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
@@ -5,7 +6,7 @@ import { z } from "zod";
 import { conflict } from "../../lib/errors.js";
 import { assertUnitAccess, getEffectiveUnitIds } from "../../lib/unit-access.js";
 import {
-  approveFinancialRequest, approvalProof, loadFinancialApproval, loanApprovalScope,
+  approveFinancialRequest, loadFinancialApproval, loanApprovalScope,
   pendingFinancialApprovals, requestFinancialApproval, verifyFinancialActor
 } from "../financial-approval/service.js";
 import { resolveUnitId } from "../../lib/units.js";

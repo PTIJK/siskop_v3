@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
-import { login } from "../src/modules/auth/service.js";
+import { login, sessionFor } from "../src/modules/auth/service.js";
 import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
 import { cleanReferrals, makePartner } from "./referral-fixture.js";
 
@@ -154,4 +154,44 @@ it("keeps a partner's payout account unchanged until another platform admin appr
   expect(await db.auditLog.findUnique({ where: { id: requestAudit.id } })).toEqual(requestAudit);
   expect(await current()).toMatchObject(account);
   expect((await runDaily()).body.data.payoutApprovalRedaction).toEqual({ redacted: 0, failed: 0 });
+});
+
+it("lets an active platform admin change the staff MFA policy only with a fresh, single-use authenticator proof", async () => {
+  const staff = await setupTenant();
+  const admin = await createStaffSession(staff.user.tenantId, "demo", "Super Admin", "security-admin@test.example");
+  await attach(admin, "security-admin", true);
+  const passwordSession = await login("demo", admin.user.email, "rahasia123");
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: admin.user.id }, include: { role: true, unitAssignments: true }
+  });
+  const verifiedSession = await sessionFor(user, proofClock, true);
+  const path = "/api/platform/security/staff-mfa";
+  const read = () => call().get(path).set("Authorization", auth(verifiedSession));
+  const update = (session: Session, required: boolean, idToken: string) =>
+    call().put(path).set("Authorization", auth(session)).send({ required, idToken });
+  const staffSetup = () => call().get("/api/config/setup").set("Authorization", auth(staff));
+
+  try {
+    expect((await read()).body.data).toEqual({ required: false });
+    expect((await update(staff, true, "security-admin:totp")).status).toBe(403);
+    for (const proof of ["security-admin:password", "security-admin:totp:180", "other:totp"]) {
+      expect((await update(passwordSession, true, proof)).body.error.code).toBe("MFA_REQUIRED");
+    }
+    expect((await staffSetup()).status).toBe(200);
+    expect((await update(passwordSession, true, "security-admin:totp")).body.data).toEqual({ required: true });
+    expect((await staffSetup()).body.error.code).toBe("MFA_REQUIRED");
+    await expect(login("demo", staff.user.email, "rahasia123")).rejects.toMatchObject({ code: "MFA_REQUIRED" });
+    expect((await update(verifiedSession, false, "security-admin:totp")).status).toBe(409);
+    expect((await read()).body.data).toEqual({ required: true });
+    expect((await update(verifiedSession, false, "security-admin:totp:1")).body.data).toEqual({ required: false });
+    expect((await staffSetup()).status).toBe(200);
+
+    const audit = await db.auditLog.findMany({
+      where: { tenantId: staff.user.tenantId, actorUserId: admin.user.id, action: "platform.staff_mfa.updated" },
+      select: { after: true }, orderBy: { createdAt: "asc" }
+    });
+    expect(audit).toEqual([{ after: { required: true } }, { after: { required: false } }]);
+  } finally {
+    await db.platformSecuritySetting.deleteMany({});
+  }
 });

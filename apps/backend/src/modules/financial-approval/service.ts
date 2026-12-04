@@ -1,27 +1,20 @@
-import { Prisma } from "@prisma/client";
-import { ErrorCode, type AuthClaims } from "@siskop/types";
-import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import type { AuthClaims } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
-import { AppError, conflict, forbidden, notFound } from "../../lib/errors.js";
+import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
-import { verifyFirebaseIdentity } from "../onboarding/firebase.js";
-import { firebaseUidFor } from "../tenant-access/identity.js";
+import { consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 
 type Kind = "LOAN_DISBURSEMENT" | "PARTNER_PAYOUT_ACCOUNT";
 type Actor = { id: string; name: string; uid: string; authTime: number };
-const proofSchema = z.string().min(1).max(10000);
-const VERIFY_SECONDS = 120;
 
 export const financialApprovalEnabled = () => process.env.FINANCIAL_APPROVAL_REQUIRED === "true";
 export const loanApprovalScope = (tenantId: string) => `tenant:${tenantId}`;
 export const platformApprovalScope = "platform";
-export const approvalProof = z.object({ idToken: proofSchema });
 
 export async function verifyFinancialActor(auth: AuthClaims, input: unknown, kind: Kind, approving = false): Promise<Actor> {
-  const idToken = proofSchema.safeParse(input);
-  if (!idToken.success) throw new AppError(ErrorCode.MFA_REQUIRED, "Masuk kembali dengan kode autentikator untuk melanjutkan.");
-  const proof = await verifyFirebaseIdentity(idToken.data);
+  const proof = await readAuthenticatorProof(input);
   const user = await withoutTenantScope(() => db.user.findFirst({
     where: { id: auth.userId, tenantId: auth.tenantId, isActive: true }, include: { role: true }
   }));
@@ -31,25 +24,7 @@ export async function verifyFinancialActor(auth: AuthClaims, input: unknown, kin
     const permissions = user.role.permissions as unknown as AuthClaims["permissions"];
     if (!permissions.loans?.create || (approving && !permissions.loans.update)) throw forbidden("Anda tidak memiliki izin pencairan pinjaman.");
   }
-  if (!proof.firebaseMfa || proof.uid !== await firebaseUidFor(user) ||
-      !Number.isInteger(proof.authTime) || proof.authTime * 1000 < Date.now() - VERIFY_SECONDS * 1000 ||
-      proof.authTime > Math.ceil(Date.now() / 1000)) {
-    throw new AppError(ErrorCode.MFA_REQUIRED, "Verifikasi dengan akun yang sedang masuk dan kode autentikator baru.");
-  }
-  return { id: user.id, name: user.name, uid: proof.uid, authTime: proof.authTime };
-}
-
-async function consumeVerification(tx: TxClient, actor: Actor) {
-  if (actor.authTime * 1000 < Date.now() - VERIFY_SECONDS * 1000)
-    throw new AppError(ErrorCode.MFA_REQUIRED, "Verifikasi kedaluwarsa. Masuk kembali dengan kode autentikator.");
-  try {
-    await tx.financialVerification.create({ data: { firebaseUid: actor.uid, authTime: actor.authTime } });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
-      throw conflict("Verifikasi sudah digunakan. Masuk kembali dengan kode autentikator.");
-    throw error;
-  }
-  await tx.financialVerification.deleteMany({ where: { authTime: { lt: Math.floor(Date.now() / 1000) - 600 } } });
+  return { id: user.id, name: user.name, ...await verifyAuthenticatorFor(proof, user) };
 }
 
 export async function requestFinancialApproval(tx: TxClient, scope: string, kind: Kind, targetId: string, actor: Actor,

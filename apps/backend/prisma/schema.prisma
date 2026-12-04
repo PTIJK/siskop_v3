@@ -2294,3 +2294,8 @@ model FinancialVerification {
   @@id([firebaseUid, authTime])
   @@index([authTime])
 }
+
+model PlatformSecuritySetting {
+  id               String  @id @default("singleton")
+  staffMfaRequired Boolean
+}
