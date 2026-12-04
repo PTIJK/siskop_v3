@@ -88,3 +88,26 @@ Saldo dan transaksi simpanan sama-sama `100025.35`, sisa pinjaman `105000.27`, p
 ### Pemeriksaan browser admin
 
 Di Chromium headless pada runtime Cloud, akun platform sintetis masuk melalui Firebase Auth emulator dan membuka **Koperasi → Kelola** untuk tenant disposable yang sudah enrolled. Dialog menampilkan kode `001`, penggunaan kode `1 / 999`, dan `VA bank: Nonaktif`. Bagian status tidak memiliki tombol. Tes API memeriksa bahwa admin tenant menerima 403 untuk endpoint status yang sama.
+
+## Expansion hanya dalam jendela pemeliharaan
+
+**Jangan jalankan expansion ini sebagai rollout online.** Migration `20261204020000_member_numbering` membutuhkan PostgreSQL 17. Checkout sebelumnya hanya menerapkan migration ini pada database Cloud disposable. Revision main yang diperiksa belum berisi migration tersebut. Sebelum rilis pertama, operator wajib memeriksa riwayat dan checksum di target yang sudah disetujui. Bila target sudah mencatat checksum versi lama, hentikan rilis dan rekonsiliasi dengan DBA.
+
+1. Tahan pengambil rilis otomatis Contabo dengan mekanisme `deployment-hold.json` yang sudah ada. Ambil backup sesuai runbook, hentikan dan drain API serta job yang memakai `siskop_runtime`, lalu periksa bahwa tidak ada sesi login role tersebut pada database target.
+2. Setelah persetujuan maintenance, DBA dapat mengaktifkan opt-in yang dibatasi role dan database. Contoh untuk target yang dipakai deployer Contabo:
+
+   ```sql
+   ALTER ROLE siskop_migration IN DATABASE siskop_staging
+     SET siskop.numbering_maintenance TO 'on';
+   ```
+
+   Gunakan koneksi migration baru agar opt-in terbaca. Migration sendiri menolak login rilis `siskop_migration` bila opt-in belum aktif atau sesi `siskop_runtime` masih terhubung. Ini berlaku juga pada jalur otomatis sebelum DDL. Lepaskan hold mailbox hanya untuk menjalankan rilis yang sudah disetujui saat trafik masih ditutup.
+3. Expansion mencoba `ACCESS EXCLUSIVE NOWAIT` pada `Member` terlebih dahulu dan baru pada `Tenant`. Jika salah satu sibuk, PostgreSQL membatalkan transaksi. Lock berikutnya dibatasi 2 detik dan keseluruhan transaksi dibatasi 15 detik. Uji waktu pada backup berukuran representatif dalam staging. Bila anggaran waktu tidak cukup, pisahkan fase ekspansi sebelum rilis.
+4. Bila percobaan gagal, pastikan schema, alias, dan riwayat migration konsisten sebelum mengulang. Jika Prisma mencatat percobaan gagal, gunakan prosedur `migrate resolve --rolled-back 20261204020000_member_numbering` hanya setelah memverifikasi rollback DDL dan data. Setelah maintenance, reset opt-in role sebelum membuka trafik lagi:
+
+   ```sql
+   ALTER ROLE siskop_migration IN DATABASE siskop_staging
+     RESET siskop.numbering_maintenance;
+   ```
+
+   Cocokkan nomor dan alias dan periksa readiness sebelum membuka trafik kembali. Guard ini tidak mengaktifkan penerbitan VA.

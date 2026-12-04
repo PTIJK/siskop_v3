@@ -4,7 +4,8 @@ import { ErrorCode } from "@siskop/types";
 import { AppError, conflict } from "./errors.js";
 
 export async function lockMemberNumbering(tx: TxClient, tenantId: string): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
+  // Serialize numbering writers without blocking foreign keys such as AuditLog.
+  await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR NO KEY UPDATE`;
 }
 
 /** Reserve a contiguous range in the tenant transaction. Old member IDs never change. */

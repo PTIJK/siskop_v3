@@ -1,9 +1,10 @@
 import { memberSelect } from "./service.js";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { ErrorCode } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { generateMemberId, lockMemberNumbering, withNumberingRetry } from "../../lib/id-generator.js";
+import { recordAudit } from "../audit-log/service.js";
 import { getDefaultUnitId } from "../../lib/units.js";
 import { assertQuota } from "../../lib/pricing/entitlements.js";
 import type { ListRegistrationRequestsQueryInput, RejectRegistrationRequestInput } from "./registration.schema.js";
@@ -119,6 +120,12 @@ export async function approveRegistrationRequest(tenantId: string, id: string, r
       }
     });
 
+    await recordAudit(tx, {
+      action: "member_registration.approve",
+      entityType: "MemberRegistrationRequest",
+      entityId: id,
+      after: { status: "APPROVED", memberId: member.id }
+    });
     return member;
   });
 }
@@ -140,5 +147,10 @@ export async function rejectRegistrationRequest(
       reviewedByUserId: reviewerUserId
     },
     select: registrationRequestSelect
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      throw conflict("Pendaftaran ini sudah ditinjau");
+    }
+    throw error;
   });
 }

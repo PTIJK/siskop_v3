@@ -15,7 +15,7 @@ export async function activateKopkarTmpMembers(tenantId: string, userId: string,
   const allowedUnits = await getEffectiveUnitIds(userId, tenantId);
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
+    await lockMemberNumbering(tx, tenantId);
     const drafts = await listProvisionalKopkarMembers(tenantId, tx);
     if (!drafts.length) return { activated: 0, needsMatch: 0 };
     if (drafts.length !== expectedCount) throw conflict("Jumlah baris berubah. Muat ulang daftar dan periksa kembali.");
@@ -32,7 +32,6 @@ export async function activateKopkarTmpMembers(tenantId: string, userId: string,
     const needsMatch = drafts.length - members.length;
     if (!members.length) return { activated: 0, needsMatch };
     await assertQuota(tx, tenantId, "MEMBERS", { adding: members.length });
-    await lockMemberNumbering(tx, tenantId);
     const created = await tx.member.createManyAndReturn({
       data: members.map((member) => ({
         tenantId, memberId: member.temporaryId, fullName: member.fullName,

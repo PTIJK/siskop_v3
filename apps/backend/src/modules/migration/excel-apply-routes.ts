@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { requireParam } from "../../lib/http.js";
-import { generateMemberId, withNumberingRetry } from "../../lib/id-generator.js";
+import { generateMemberId, lockMemberNumbering, withNumberingRetry } from "../../lib/id-generator.js";
 import { createJournalEntry } from "../../lib/journal.js";
 import { getKOLCategory } from "../../lib/kol.js";
 import { businessDate, dateKey, parseDateKey } from "../../lib/operating-calendar.js";
@@ -94,7 +94,7 @@ export function excelApplyRoutes() {
     const where = { tenantId, draftId, reviewKey };
     const data = await withNumberingRetry(async (tx) => {
       if (settings.group === "anggota") await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
-      await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
+      await lockMemberNumbering(tx, tenantId);
       const previous = await tx.excelImportReceipt.findFirst({ where });
       if (previous) return receipt(previous);
       const plan = await planExcelApply(tx, tenantId, draftId, settings);

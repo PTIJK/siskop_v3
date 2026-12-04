@@ -77,8 +77,51 @@ SQL
 }
 before=$(snapshot)
 echo "Before expansion: $before"
+expansion=apps/backend/prisma/migrations/20261204020000_member_numbering/migration.sql
+sql -c 'CREATE ROLE siskop_migration NOLOGIN'
+sql -c 'CREATE ROLE siskop_runtime LOGIN; GRANT SELECT ON "Member" TO siskop_runtime'
+if sql -c 'SET SESSION AUTHORIZATION siskop_migration' -f "$expansion" > "$dir/guard.log" 2>&1; then
+  echo "Expansion bypassed the maintenance guard"; exit 1
+fi
+grep -q NUMBERING_MAINTENANCE_REQUIRED "$dir/guard.log"
+
+# Assert the real expansion fails while an existing reader still holds Member.
+export QA_READER_READY="$dir/reader-ready" QA_READER_RELEASE="$dir/reader-release"
+mkfifo "$QA_READER_RELEASE"
+"$bin/psql" -Xq -d nexcoop_upgrade_test -U siskop_runtime -v ON_ERROR_STOP=1 > "$dir/reader.log" <<'SQL' &
+BEGIN;
+SELECT count(*) FROM "Member";
+\! touch "$QA_READER_READY"; timeout 15 cat "$QA_READER_RELEASE"
+ROLLBACK;
+SQL
+reader=$!
+for ((attempt=0; attempt<100; attempt++)); do
+  [[ -e "$QA_READER_READY" ]] && break
+  sleep 0.1
+done
+test -e "$QA_READER_READY"
+if sql -c 'SET SESSION AUTHORIZATION siskop_migration' -c "SET siskop.numbering_maintenance = 'on'" \
+    -f "$expansion" > "$dir/guard.log" 2>&1; then
+  echo "Expansion allowed a connected runtime despite maintenance"; exit 1
+fi
+grep -q NUMBERING_MAINTENANCE_REQUIRED "$dir/guard.log"
+if timeout 4 "$bin/psql" -Xq -d nexcoop_upgrade_test -v ON_ERROR_STOP=1 -v VERBOSITY=verbose \
+    -f "$expansion" > "$dir/contention.log" 2>&1; then
+  echo "Expansion unexpectedly acquired the Member lock"; exit 1
+fi
+grep -q 55P03 "$dir/contention.log"
+test "$(PGOPTIONS='-c statement_timeout=300' sql -c 'SELECT count(*) FROM "Tenant"')" = 1
+test "$(sql -c "SELECT to_regclass('public.\"MemberAccountAlias\"') IS NULL AND NOT EXISTS
+  (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND
+    ((table_name='Tenant' AND column_name='numberingAllocatorEnabled') OR
+     (table_name='Member' AND column_name='canonicalAccountNumber')))")" = t
+echo release > "$QA_READER_RELEASE"
+wait "$reader"
+echo "Maintenance guard denied missing opt-in and a connected runtime. Busy Member failed with 55P03; Tenant reads and base schema remained intact."
 pnpm --filter @siskop/backend exec prisma migrate deploy > "$dir/migrations.log" 2>&1 || { cat "$dir/migrations.log"; exit 1; }
 test "$before" = "$(snapshot)"
+pnpm --filter @siskop/backend exec prisma migrate diff --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma --exit-code
 cli() { pnpm --filter @siskop/backend exec tsx scripts/account-numbering.ts "$@" cmvpy390900018h9b1zq0c87x; }
 # Most operations take a positional code after the tenant.
 report=$(cli report)

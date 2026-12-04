@@ -1,5 +1,8 @@
+import { PrismaClient } from "@prisma/client";
+import { lockMemberNumbering } from "../src/lib/id-generator.js";
+import { recordAudit } from "../src/modules/audit-log/service.js";
 import { bankVAProvisioningEnabled, validateBankVAProfileDraft } from "../src/lib/bank-va-profile.js";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { backfillNumberingBatch, enrollNumbering, numberingReport, setNumberingDisplay, startNumberingRun } from "../src/lib/account-numbering-operations.js";
@@ -47,6 +50,56 @@ it("allocates 100 mixed concurrent manual, approval and bulk creates and keyed r
   await create(3, "concurrent-2").expect(409);
   expect((await db.$transaction(tx => numberingReport(tx, tenantId))).numbered).toBe(100);
 });
+
+it("runs backfill and serializes numbering without blocking the member edit audit", async () => {
+  const admin = await setupTenant();
+  const tenantId = admin.user.tenantId;
+  const other = await setupTenant({ slug: "independent-numbering", registrationNo: "INDEPENDENT-NUMBERING" });
+  const member = await db.member.create({ data: {
+    ...DEFAULT_MEMBER, tenantId, memberId: "LOCK-REGRESSION", birthDate: new Date(DEFAULT_MEMBER.birthDate)
+  } });
+  await db.$transaction(tx => enrollNumbering(tx, tenantId));
+  const plan = await db.$transaction(tx => numberingReport(tx, tenantId));
+  const run = await startNumberingRun(tenantId, plan.planHash, "lock-regression");
+  const observer = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
+  let backfill: Promise<number> | undefined;
+  let allocator: Promise<void> | undefined;
+  try {
+    await db.$transaction(async tx => {
+      await tx.member.update({ where: { id: member.id, tenantId }, data: { occupation: "Disunting" } });
+      const [edit] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      backfill = backfillNumberingBatch(tenantId, run, 1);
+      let migrationPid = 0;
+      await vi.waitFor(async () => {
+        const waiting = await observer.$queryRaw<{ pid: number }[]>`
+          SELECT pid FROM pg_stat_activity WHERE datname = current_database()
+          AND ${edit!.pid}::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%FROM "Member"%FOR UPDATE%'
+        `;
+        expect(waiting).toHaveLength(1);
+        migrationPid = waiting[0]!.pid;
+      }, { timeout: 3000, interval: 20 });
+      allocator = db.$transaction(otherTx => lockMemberNumbering(otherTx, tenantId));
+      await vi.waitFor(async () => {
+        const waiting = await observer.$queryRaw<{ pid: number }[]>`
+          SELECT pid FROM pg_stat_activity WHERE datname = current_database()
+          AND ${migrationPid}::int = ANY(pg_blocking_pids(pid)) AND query LIKE '%FROM "Tenant"%'
+        `;
+        expect(waiting).toHaveLength(1);
+      }, { timeout: 3000, interval: 20 });
+      await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id=${other.user.tenantId} FOR NO KEY UPDATE NOWAIT`;
+      await recordAudit(tx, { action: "member.update", entityType: "Member", entityId: member.id },
+        { tenantId, actorUserId: admin.user.id, requestId: "numbering-lock-regression" });
+    }, { timeout: 8000 });
+  } finally {
+    await Promise.allSettled([backfill, allocator]);
+    await observer.$disconnect();
+  }
+  expect(await backfill).toBe(1);
+  await allocator;
+  expect(await db.member.findUniqueOrThrow({ where: { id: member.id } }))
+    .toMatchObject({ occupation: "Disunting", canonicalAccountNumber: expect.stringMatching(/^\d{10}$/) });
+  expect(await db.auditLog.count({ where: { tenantId, requestId: "numbering-lock-regression" } })).toBe(1);
+}, 12000);
 
 it("preserves legacy ownership, skips reserved numeric candidates and reconciles cutover and rollback", async () => {
   const admin = await setupTenant({ slug: "numbering-qa" });

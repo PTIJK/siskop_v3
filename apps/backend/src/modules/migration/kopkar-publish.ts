@@ -5,7 +5,7 @@ import { KOPKAR_RAT_TENANT_ID, type RatPublishKind, type RatPublishOptions, type
 import { z } from "zod";
 import { db, type TxClient } from "../../lib/db.js";
 import { conflict, forbidden, validationError } from "../../lib/errors.js";
-import { generateMemberId, withNumberingRetry } from "../../lib/id-generator.js";
+import { generateMemberId, lockMemberNumbering, withNumberingRetry } from "../../lib/id-generator.js";
 import { createJournalEntry } from "../../lib/journal.js";
 import { getKOLCategory } from "../../lib/kol.js";
 import { businessDate, dateKey, endOfBusinessDay, parseDateKey, startOfBusinessDay } from "../../lib/operating-calendar.js";
@@ -269,7 +269,7 @@ export async function executeRatPublish(actor: Actor, input: Batch, token: strin
   const [source, units] = await Promise.all([loadRatPublishSource(), getEffectiveUnitIds(userId, tenantId)]);
   return withNumberingRetry(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
+    await lockMemberNumbering(tx, tenantId);
     const previous = await tx.kopkarRatPublication.findMany({
       where: { tenantId, kind: input.kind, batchHash, publishedBy: userId, sourceRow: { in: input.rows.map((r) => r.sourceRow) } },
       orderBy: { sourceRow: "asc" }, select: { sourceRow: true, journalEntryNo: true }

@@ -1,4 +1,22 @@
 BEGIN;
+SET LOCAL lock_timeout = '2s';
+SET LOCAL transaction_timeout = '15s';
+
+-- Deploy runs before API handoff. Only an operator can authorize this expansion
+-- for the Contabo migration login, after draining and disconnecting the API.
+DO $maintenance$
+BEGIN
+  IF session_user = 'siskop_migration' AND (
+    current_setting('siskop.numbering_maintenance', true) IS DISTINCT FROM 'on'
+    OR EXISTS (SELECT 1 FROM pg_stat_activity
+               WHERE datname = current_database() AND usename = 'siskop_runtime')
+  ) THEN
+    RAISE EXCEPTION 'NUMBERING_MAINTENANCE_REQUIRED';
+  END IF;
+END $maintenance$;
+
+-- Acquire Member first. A long Member reader must never hold up all Tenant reads.
+LOCK TABLE "Member", "Tenant" IN ACCESS EXCLUSIVE MODE NOWAIT;
 ALTER TABLE "Tenant" ADD COLUMN "numberingAllocatorEnabled" boolean NOT NULL DEFAULT false,
   ADD COLUMN "canonicalAccountDisplay" boolean NOT NULL DEFAULT false;
 ALTER TABLE "Member" ADD COLUMN "canonicalAccountNumber" text UNIQUE,
@@ -67,7 +85,7 @@ CREATE FUNCTION enroll_cooperative_numbering(target text) RETURNS text
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE code_value text; next_code integer;
 BEGIN
-  PERFORM 1 FROM "Tenant" WHERE id = target FOR UPDATE;
+  PERFORM 1 FROM "Tenant" WHERE id = target FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'NUMBERING_TENANT_UNKNOWN'; END IF;
   SELECT code INTO code_value FROM "CooperativeNumberRegistry" WHERE "tenantId" = target;
   IF FOUND THEN RETURN code_value; END IF;
