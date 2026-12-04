@@ -1,7 +1,8 @@
+import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
 import { db } from "../../lib/db.js";
 import { TRIAL_MS } from "../onboarding/trial.js";
-import { conflict } from "../../lib/errors.js";
+import { conflict, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
@@ -45,6 +46,33 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 export function platformRoutes(): Router {
   const router = Router();
   router.use(requireAuth, requirePlatformAdmin);
+
+  router.get("/tenants/:id/numbering", handle(async (req, res) => {
+    const id = requireParam(req, "id");
+    const data = await db.$transaction(async tx => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id },
+        select: { numberingAllocatorEnabled: true, canonicalAccountDisplay: true }
+      });
+      if (!tenant) throw notFound("Koperasi tidak ditemukan");
+      const allocation = await tx.cooperativeNumberRegistry.findUnique({
+        where: { tenantId: id }, select: { code: true, lastMemberSeq: true }
+      });
+      const codes = await tx.cooperativeCodeCounter.findUniqueOrThrow({ where: { id: 1 }, select: { lastCode: true } });
+      const run = await tx.numberingRun.findFirst({
+        where: { tenantIdSnapshot: id }, orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        select: { state: true, processed: true }
+      });
+      const total = await tx.member.count({ where: { tenantId: id } });
+      const numbered = await tx.member.count({ where: { tenantId: id, canonicalAccountNumber: { not: null } } });
+      return {
+        ...tenant, allocation, codesUsed: codes.lastCode, codeCapacity: 999, memberCapacity: 9999999,
+        run, total, numbered, bankEnabled: bankVAProvisioningEnabled
+      };
+    }, { isolationLevel: "RepeatableRead" });
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
 
   // Pricing V2 owner console (catalog draft, publish, history).
   router.use("/pricing", pricingAdminRoutes());

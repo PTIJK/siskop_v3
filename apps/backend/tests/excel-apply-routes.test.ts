@@ -235,6 +235,20 @@ it("rejects expired, stale and cross-tenant confirmations, then handles simultan
     expect(await db.member.count({ where: { tenantId } })).toBe(1);
     const refreshed = await preview();
     expect(refreshed.ready).toBe(1);
+    // Abort after inserting the receipt to prove the receipt and allocated member roll back together.
+    await db.$executeRaw`CREATE FUNCTION qa_abort_excel_receipt() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'QA_ABORT_AFTER_RECEIPT'; END $$`;
+    try {
+      await db.$executeRaw`CREATE TRIGGER qa_abort_excel_receipt AFTER INSERT ON "ExcelImportReceipt"
+        FOR EACH ROW EXECUTE FUNCTION qa_abort_excel_receipt()`;
+      expect((await commit(refreshed.token)).status).toBe(500);
+      expect(await db.member.count({ where: { tenantId } })).toBe(1);
+      expect(await db.memberNumberRegistry.count({ where: { tenantIdSnapshot: tenantId } })).toBe(1);
+      expect(await db.excelImportReceipt.count({ where: { tenantId, draftId: uploaded.body.data.id } })).toBe(0);
+    } finally {
+      await db.$executeRaw`DROP TRIGGER IF EXISTS qa_abort_excel_receipt ON "ExcelImportReceipt"`;
+      await db.$executeRaw`DROP FUNCTION qa_abort_excel_receipt()`;
+    }
     const results = await Promise.all([commit(refreshed.token), commit(refreshed.token)]);
     for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(200);
     expect(results[0]!.body.data.id).toBe(results[1]!.body.data.id);
@@ -277,6 +291,7 @@ it("auto-fills missing member identity fields, matches existing members by name,
       }
     });
     await db.unitMembership.create({ data: { memberId: existingMember.id, unitId: unit.id } });
+    const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
 
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("nama untuk undian").addRows([
@@ -315,6 +330,10 @@ it("auto-fills missing member identity fields, matches existing members by name,
     const khusaini = await db.member.findFirstOrThrow({ where: { tenantId, fullName: "Khusaini, S.E" } });
     expect(khusaini.nik).toMatch(/^\d{16}$/);
     expect(khusaini.identityUnverified).toBe(false);
+    expect(khusaini.canonicalAccountNumber).toBe(code + "0000001");
+    expect(await db.member.findUnique({ where: { id: existingMember.id } })).toMatchObject({
+      accountNumber: existingMember.accountNumber, canonicalAccountNumber: null
+    });
     expect(khusaini.address.length).toBeGreaterThan(0);
 
     const loanSettings = { group: "pinjaman", unitId: unit.id, cutoffDate: "2025-12-31" };

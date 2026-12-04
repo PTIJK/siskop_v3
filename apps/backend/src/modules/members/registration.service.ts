@@ -1,3 +1,4 @@
+import { memberSelect } from "./service.js";
 import type { Prisma } from "@prisma/client";
 import { ErrorCode } from "@siskop/types";
 import { db } from "../../lib/db.js";
@@ -80,7 +81,7 @@ export async function approveRegistrationRequest(tenantId: string, id: string, r
     const request = await tx.memberRegistrationRequest.findFirst({ where: { id, tenantId } });
     if (!request) throw notFound("Permintaan pendaftaran tidak ditemukan");
     if (request.status === "APPROVED" && request.createdMemberId) {
-      return tx.member.findFirstOrThrow({ where: { tenantId, id: request.createdMemberId } });
+      return tx.member.findFirstOrThrow({ where: { tenantId, id: request.createdMemberId }, select: memberSelect });
     }
     if (request.status !== "PENDING") throw conflict("Permintaan pendaftaran sudah ditinjau");
     await assertQuota(tx, tenantId, "MEMBERS", { lock: false });
@@ -102,7 +103,8 @@ export async function approveRegistrationRequest(tenantId: string, id: string, r
         isActive: true,
         isPengurus: false,
         isPengawas: false
-      }
+      },
+      select: memberSelect
     });
 
     await tx.unitMembership.create({ data: { memberId: member.id, unitId } });

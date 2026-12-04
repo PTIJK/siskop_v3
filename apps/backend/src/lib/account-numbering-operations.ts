@@ -13,7 +13,10 @@ async function financialFingerprint(tx: TxClient, tenantId: string) {
       (SELECT string_agg(md5(row_to_json(u)::text), '' ORDER BY u.id)
         FROM "UnitMembership" u JOIN "Member" m ON m.id = u."memberId" WHERE m."tenantId" = ${tenantId}),
       (SELECT string_agg(md5(row_to_json(s)::text), '' ORDER BY id) FROM "Saving" s WHERE "tenantId" = ${tenantId}),
+      (SELECT string_agg(md5(row_to_json(r)::text), '' ORDER BY id) FROM "SavingTransaction" r WHERE "tenantId" = ${tenantId}),
       (SELECT string_agg(md5(row_to_json(l)::text), '' ORDER BY id) FROM "Loan" l WHERE "tenantId" = ${tenantId}),
+      (SELECT string_agg(md5(row_to_json(r)::text), '' ORDER BY id) FROM "LoanPayment" r WHERE "tenantId" = ${tenantId}),
+      (SELECT string_agg(md5(row_to_json(r)::text), '' ORDER BY id) FROM "LoanInstallment" r WHERE "tenantId" = ${tenantId}),
       (SELECT string_agg(md5(row_to_json(j)::text), '' ORDER BY id) FROM "JournalLine" j WHERE "tenantId" = ${tenantId}),
       (SELECT string_agg(md5(row_to_json(j)::text), '' ORDER BY id) FROM "JournalEntry" j WHERE "tenantId" = ${tenantId})
     )) AS digest

@@ -15,7 +15,7 @@ import { memberFieldsSchema, type CreateMemberInput, type ListMembersQueryInput,
 // (added for the mobile self-service portal, see modules/member-auth) is
 // kept off the wire with an explicit select instead — same technique
 // savings/loans already use for the nested `member` relation.
-const memberSelect = {
+export const memberSelect = {
   id: true,
   tenantId: true,
   memberId: true,
@@ -44,13 +44,16 @@ export function withAccountNumberVersion<T extends { accountNumber: string; cano
 }
 
 export async function resolveMemberAccount(tenantId: string, number: string) {
-  const [member] = await db.$queryRaw<{ id: string; canonicalAccountNumber: string | null }[]>`
-    SELECT m.id,m."canonicalAccountNumber"
-    FROM "AccountIdentifierReservation" r JOIN "Member" m ON m.id = r."memberIdSnapshot" AND m."tenantId" = r."tenantIdSnapshot"
-    WHERE r.value = ${number} AND r."tenantIdSnapshot" = ${tenantId}
-  `;
-  if (!member) throw notFound("Anggota tidak ditemukan");
-  return member;
+  return db.$transaction(async tx => {
+    const [member] = await tx.$queryRaw<{ id: string; canonicalAccountNumber: string | null }[]>`
+      SELECT m.id,m."canonicalAccountNumber"
+      FROM "AccountIdentifierReservation" r JOIN "Member" m ON m.id = r."memberIdSnapshot" AND m."tenantId" = r."tenantIdSnapshot"
+      WHERE r.value = ${number} AND r."tenantIdSnapshot" = ${tenantId}
+    `;
+    if (!member) throw notFound("Anggota tidak ditemukan");
+    await recordAudit(tx, { action: "member.account_resolved", entityType: "Member", entityId: member.id });
+    return member;
+  });
 }
 
 export async function listMembers(tenantId: string, query: ListMembersQueryInput) {

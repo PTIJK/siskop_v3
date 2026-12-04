@@ -159,8 +159,10 @@ export function createApp(): Express {
       return;
     }
 
-    if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      const dbMessage = String(err.meta?.message ?? err.meta?.database_error ?? err.message);
+    if (err instanceof Prisma.PrismaClientKnownRequestError || err instanceof Prisma.PrismaClientUnknownRequestError) {
+      const dbMessage = err instanceof Prisma.PrismaClientKnownRequestError
+        ? String(err.meta?.message ?? err.meta?.database_error ?? err.message)
+        : err.message.match(/PostgresError \{ code: "P0001", message: "([A-Z_]+)"/)?.[1] ?? "";
       if (/NUMBERING_(CODE|SEQUENCE)_EXHAUSTED/.test(dbMessage)) {
         err = new AppError(ErrorCode.CONFLICT, "Kapasitas penomoran rekening anggota habis");
       } else if (/NUMBERING_(NOT_PROVISIONED|COLLISION_LIMIT|ALLOCATOR_REQUIRED)/.test(dbMessage)) {

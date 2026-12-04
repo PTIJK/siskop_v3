@@ -89,6 +89,22 @@ export function PlatformTenantsPage() {
     queryFn: () => apiFetch<SubscriptionPackage[]>("/platform/packages")
   });
 
+  const { data: numbering, isError: numberingFailed } = useQuery({
+    queryKey: ["platform", "tenants", managing?.id, "numbering"],
+    enabled: managing !== null,
+    queryFn: () => apiFetch<{
+      allocation: { code: string; lastMemberSeq: number } | null;
+      codesUsed: number;
+      codeCapacity: number;
+      memberCapacity: number;
+      run: { state: string; processed: number } | null;
+      numbered: number;
+      total: number;
+      canonicalAccountDisplay: boolean;
+      bankEnabled: boolean;
+    }>(`/platform/tenants/${managing?.id}/numbering`)
+  });
+
   const {
     register,
     handleSubmit,
@@ -368,10 +384,24 @@ export function PlatformTenantsPage() {
       {subscribing && <TenantSubscriptionDialog tenantId={subscribing.id} tenantName={subscribing.name} onClose={() => setSubscribing(null)} />}
 
       <Dialog open={managing !== null} onOpenChange={(open) => !open && setManaging(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Kelola {managing?.name}</DialogTitle>
           </DialogHeader>
+          <section aria-label="Status penomoran rekening anggota" className="space-y-1 rounded-md border p-3 text-sm">
+            <h3 className="font-semibold">Penomoran rekening anggota</h3>
+            {numberingFailed ? <p>Gagal memuat status penomoran.</p> : numbering ? (
+              <dl>
+                <div><dt className="inline">Kode koperasi: </dt><dd className="inline">{numbering.allocation?.code ?? "Belum dialokasikan"}</dd></div>
+                <div><dt className="inline">Kode platform terpakai: </dt><dd className="inline">{numbering.codesUsed} / {numbering.codeCapacity}</dd></div>
+                <div><dt className="inline">Urutan terpakai: </dt><dd className="inline">{numbering.allocation?.lastMemberSeq ?? 0} / {numbering.memberCapacity}</dd></div>
+                <div><dt className="inline">Anggota bernomor kanonis: </dt><dd className="inline">{numbering.numbered} / {numbering.total}</dd></div>
+                <div><dt className="inline">Backfill: </dt><dd className="inline">{numbering.run ? `${numbering.run.state} (${numbering.run.processed})` : "Belum dimulai"}</dd></div>
+                <div><dt className="inline">Tampilan kanonis: </dt><dd className="inline">{numbering.canonicalAccountDisplay ? "Aktif" : "Nonaktif"}</dd></div>
+                <div><dt className="inline">VA bank: </dt><dd className="inline">{numbering.bankEnabled ? "Aktif" : "Nonaktif"}</dd></div>
+              </dl>
+            ) : <p>Memuat status penomoran…</p>}
+          </section>
           <form onSubmit={onManageSubmit} className="space-y-4">
             {manageError && <FormError error={manageError} />}
 
