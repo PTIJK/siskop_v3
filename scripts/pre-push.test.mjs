@@ -9,7 +9,7 @@ import { planChecks } from './pre-push.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('application changes select the affected workspace', () => {
+test('frontend changes select frontend lint, typechecks and tests only', () => {
   assert.deepEqual(planChecks(['apps/frontend/src/App.tsx']).workspaces, ['@siskop/frontend']);
   assert.deepEqual(planChecks(['apps/mobile/src/App.tsx']).workspaces, ['@siskop/mobile']);
   assert.deepEqual(planChecks(['apps/backend/prisma/schema.prisma']).workspaces, ['@siskop/backend']);
@@ -86,7 +86,7 @@ if(args[0]==='port') console.log('127.0.0.1:43219');
   return { repository, remote, env, git, install, change, push, log };
 }
 
-test('frontend push runs lint and typechecks without a removed test command', t => {
+test('real git push runs lint/typechecks/tests before remote ref appears', t => {
   const f = fixture(t);
   assert.equal(f.install().status, 0);
   f.change('apps/frontend/src/example.ts');
@@ -94,7 +94,7 @@ test('frontend push runs lint and typechecks without a removed test command', t 
   assert.equal(result.status, 0, result.stderr + result.stdout);
   const calls = fs.readFileSync(f.log, 'utf8');
   assert.match(calls, /"lint","typecheck"/);
-  assert.doesNotMatch(calls, /"test"/);
+  assert.match(calls, /"@siskop\/frontend","test"/);
   assert.match(result.stdout + result.stderr, /SISKOP pre-push.*PASS/);
   assert.equal(execFileSync('git', ['--git-dir', f.remote, 'rev-parse', 'refs/heads/feature'], { encoding: 'utf8' }).trim(), f.git('rev-parse', 'HEAD'));
 });
@@ -102,7 +102,7 @@ test('frontend push runs lint and typechecks without a removed test command', t 
 test('failed local test blocks actual remote update', t => {
   const f = fixture(t);
   assert.equal(f.install().status, 0);
-  f.change('apps/backend/src/example.ts');
+  f.change('apps/frontend/src/example.ts');
   f.env.HOOK_FAIL_TEST = '1';
   const result = f.push();
   assert.notEqual(result.status, 0);
