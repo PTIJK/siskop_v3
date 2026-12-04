@@ -103,7 +103,11 @@ Di Chromium headless pada runtime Cloud, akun platform sintetis masuk melalui Fi
 
    Gunakan koneksi migration baru agar opt-in terbaca. Migration sendiri menolak login rilis `siskop_migration` bila opt-in belum aktif atau sesi `siskop_runtime` masih terhubung. Ini berlaku juga pada jalur otomatis sebelum DDL. Lepaskan hold mailbox hanya untuk menjalankan rilis yang sudah disetujui saat trafik masih ditutup.
 3. Expansion mencoba `ACCESS EXCLUSIVE NOWAIT` pada `Member` terlebih dahulu dan baru pada `Tenant`. Jika salah satu sibuk, PostgreSQL membatalkan transaksi. Lock berikutnya dibatasi 2 detik dan keseluruhan transaksi dibatasi 15 detik. Uji waktu pada backup berukuran representatif dalam staging. Bila anggaran waktu tidak cukup, pisahkan fase ekspansi sebelum rilis.
-4. Bila percobaan gagal, pastikan schema, alias, dan riwayat migration konsisten sebelum mengulang. Jika Prisma mencatat percobaan gagal, gunakan prosedur `migrate resolve --rolled-back 20261204020000_member_numbering` hanya setelah memverifikasi rollback DDL dan data. Setelah maintenance, reset opt-in role sebelum membuka trafik lagi:
+4. Bila percobaan gagal, verifikasi rollback DDL dan data serta pastikan schema, alias, dan riwayat migration konsisten. Jika Prisma mencatat percobaan gagal, selesaikan pemulihan dengan `migrate resolve --rolled-back 20261204020000_member_numbering` setelah verifikasi tersebut.
+
+   Setelah pemulihan Prisma selesai, pastikan database target sudah ditetapkan sebagai sumber otoritatif (`database-authoritative.json`), opt-in maintenance masih aktif, dan semua sesi `siskop_runtime` sudah terputus. Lepaskan hold mailbox deployer (`deployment-hold.json`) sambil tetap menutup trafik publik. Baru kemudian jalankan trigger `siskop-main-deploy` yang sudah disetujui pada `main` untuk menghasilkan rilis teratestasi dengan build ID baru. Deployer melewati build ID yang sudah memiliki hasil tercatat di `release-state/<buildId>.json`, termasuk hasil gagal. Cloud Build menunggu receipt Contabo paling lama 15 menit setelah permintaan dikirim ke mailbox.
+
+   Setelah maintenance, reset opt-in role sebelum membuka trafik lagi:
 
    ```sql
    ALTER ROLE siskop_migration IN DATABASE siskop_staging
