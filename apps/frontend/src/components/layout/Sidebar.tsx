@@ -78,7 +78,7 @@ function TenantCard() {
   const isPlatformAdmin = useAuth((s) => s.user?.role === "super_admin");
   if (!data || isPlatformAdmin) return null;
   return (
-    <div className="mt-auto rounded-[12px] border bg-card p-3 text-[13.5px]">
+    <div className="mt-2 rounded-[12px] border bg-card p-3 text-[13.5px]">
       <p className="truncate text-[14.5px] font-extrabold">Paket {data.packageName}</p>
       <p className="mb-2 text-muted-foreground">{data.status === "ACTIVE" ? "Langganan aktif" : "Perlu perhatian"}</p>
       <QuotaMeter label="Anggota aktif" used={data.usage.members} limit={data.limits.members} />
@@ -113,36 +113,54 @@ function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarConte
         )}
       </div>
 
-      <nav aria-label="Menu utama" className="flex flex-col gap-1">
-        {sections.map((section, index) => rail ? (
-          <div key={section.group} role="group" aria-label={section.label} className="flex flex-col gap-0.5">
-            {index > 0 && <div aria-hidden="true" className="mx-1.5 my-2.5 h-px bg-border" />}
-            {section.items.map((item) => (
-              <NavItem key={item.id} item={item} rail={rail} onNavigate={onNavigate} setupLocked={setupLocked} />
-            ))}
-          </div>
-        ) : isPlatformAdmin ? (
-          <div key={section.group} role="group" aria-label={section.label} className="flex flex-col gap-0.5">
-            <p className="px-2.5 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              {section.label}
-            </p>
-            {section.items.map((item) => (
-              <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
-            ))}
-          </div>
-        ) : (
-          <details key={section.group} className="group/section">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[15px] font-bold hover:bg-sidebar-active/70 active:bg-sidebar-active focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0">{section.label}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 group-open/section:rotate-90" aria-hidden="true" />
-            </summary>
-            <div className="flex flex-col gap-0.5 pl-2">
-              {section.items.map((item) => (
-                <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
-              ))}
-            </div>
-          </details>
-        ))}
+      <nav aria-label="Menu utama" className="flex flex-1 flex-col gap-1">
+        {sections.map((section, index) => {
+          const isBottom = !isPlatformAdmin && section.group === "pengaturan";
+          if (rail) {
+            return (
+              <div
+                key={section.group}
+                role="group"
+                aria-label={section.label}
+                className={cn("flex flex-col gap-0.5", isBottom && "mt-auto pt-2")}
+              >
+                {index > 0 && <div aria-hidden="true" className="mx-1.5 my-2.5 h-px bg-border" />}
+                {section.items.map((item) => (
+                  <NavItem key={item.id} item={item} rail={rail} onNavigate={onNavigate} setupLocked={setupLocked} />
+                ))}
+              </div>
+            );
+          }
+          if (isPlatformAdmin) {
+            return (
+              <div key={section.group} role="group" aria-label={section.label} className="flex flex-col gap-0.5">
+                <p className="px-2.5 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {section.label}
+                </p>
+                {section.items.map((item) => (
+                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
+                ))}
+              </div>
+            );
+          }
+          return (
+            <details
+              key={section.group}
+              open={section.group === "harian"}
+              className={cn("group/section", isBottom && "mt-auto border-t border-border/70 pt-2")}
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[15px] font-bold hover:bg-sidebar-active/70 active:bg-sidebar-active focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0">{section.label}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open/section:rotate-90" aria-hidden="true" />
+              </summary>
+              <div className="flex flex-col gap-0.5 pl-2">
+                {section.items.map((item) => (
+                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
+                ))}
+              </div>
+            </details>
+          );
+        })}
       </nav>
 
       {!rail && <TenantCard />}
