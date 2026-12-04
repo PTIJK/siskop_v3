@@ -262,8 +262,9 @@ export default function LandingPage() {
         <section id='paket' className='catalog-section pricing-catalog' aria-labelledby='pricing-title'>
           <div className='pricing-content'>
             <div className='pricing-heading'>
-              <h2 id='pricing-title'>Paket yang pas untuk koperasi Anda.</h2>
-              <p>Bandingkan biaya bulanan dan tahunan langsung di setiap paket.</p>
+              <span className='pricing-kicker'><i aria-hidden='true' /> HARGA</span>
+              <h2 id='pricing-title'>Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
+              <p>Pilih paket sesuai skala koperasi — bandingkan bulanan dan tahunan langsung di tiap kartu.</p>
             </div>
             {catalog.isPending ? (
               <div className='catalog-loading' role='status' aria-label='Memuat paket'>
