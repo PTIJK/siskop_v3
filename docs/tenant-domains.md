@@ -131,15 +131,23 @@ is recorded in the audit log. Until a platform admin makes a choice, the
 preserved.
 
 **Nonaktifkan untuk staf biasa** removes TOTP from ordinary staff accounts
-that have an email/password credential. It keeps TOTP for platform admins and
-staff allowed to request or approve disbursements. Other factors and accounts
-without a password credential are preserved. Staff whose TOTP was removed
-must enroll again if TOTP is subsequently required for them. Cleanup starts
-when the setting is saved and the identity recovery scheduler retries it
-every 15 minutes. Ordinary staff cannot enroll through NexCoop while Off is
-active. Before using Off in production, verify that the dedicated SISKOP
-runtime role includes `firebaseauth.users.update` and that the identity
-recovery scheduler is enabled.
+that have an email/password credential. It keeps TOTP for platform admins,
+staff who manage users, roles, or configuration, and staff allowed to request
+or approve disbursements. Other factors and accounts without a password
+credential are preserved. Staff whose TOTP was removed must enroll again if
+TOTP is subsequently required for them. Cleanup starts when the setting is
+saved. The identity recovery scheduler continues pending work every 15 minutes.
+A staff role change, reactivation, or invitation accepted with TOTP can queue new
+work while Off is active. Ordinary staff cannot enroll through NexCoop while Off
+is active.
+
+Before using Off in production, have an authorized IAM operator add
+`firebaseauth.users.update` to the existing `siskopContaboAuth` custom role in
+the SISKOP project after reviewing the diff. Preserve the other permissions and
+the runtime service account binding. The bootstrap script deliberately stops
+on an existing role mismatch. Verify that the identity recovery scheduler is
+enabled. The switch checks the runtime's effective permission with Cloud
+Resource Manager before saving Off.
 
 Before requiring TOTP, verify enrollment and recovery for privileged staff.
 While TOTP is required, the API rejects privileged sessions without a verified

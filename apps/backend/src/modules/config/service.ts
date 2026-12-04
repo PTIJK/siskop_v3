@@ -1,3 +1,4 @@
+import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js";
 import { Prisma } from "@prisma/client";
 import type { RepostUnpostedResult, UnpostedJournalSummary } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
@@ -82,6 +83,7 @@ export async function updateRole(tenantId: string, id: string, data: UpdateRoleI
     const role = await tx.role.findFirst({ where: { id, tenantId } });
     if (!role) throw notFound("Role tidak ditemukan");
 
+    if (data.permissions !== undefined) await queueOrdinaryStaffTotpCleanup(tx);
     const updated = await tx.role.update({
       where: { id, tenantId },
       data: {

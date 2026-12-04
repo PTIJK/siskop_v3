@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
+import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
 import { staffMfaPolicy } from "../auth/staff-mfa.js";
 import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
@@ -67,6 +68,7 @@ export function platformRoutes(): Router {
     const admin = await db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } });
     if (!admin) throw forbidden("Hanya admin platform aktif yang dapat mengubah pengaturan autentikator.");
     const proof = await verifyAuthenticatorFor(await readAuthenticatorProof(idToken), admin);
+    if (!required) await requireFirebaseUserUpdatePermission();
     await db.$transaction(async (tx) => {
       await consumeVerification(tx, proof);
       await tx.platformSecuritySetting.upsert({
@@ -74,7 +76,8 @@ export function platformRoutes(): Router {
         create: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required },
         update: {
           staffMfaRequired: required, ordinaryTotpCleanupPending: !required,
-          ordinaryTotpCleanupCursor: null, ordinaryTotpCleanupRetryNeeded: false
+          ordinaryTotpCleanupCursor: null, ordinaryTotpCleanupRetryNeeded: false,
+          ordinaryTotpCleanupVersion: { increment: 1 }
         }
       });
       await recordAudit(tx, {

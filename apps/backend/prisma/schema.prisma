@@ -2301,4 +2301,5 @@ model PlatformSecuritySetting {
   ordinaryTotpCleanupPending     Boolean @default(false)
   ordinaryTotpCleanupCursor      String?
   ordinaryTotpCleanupRetryNeeded Boolean @default(false)
+  ordinaryTotpCleanupVersion     Int     @default(0)
 }

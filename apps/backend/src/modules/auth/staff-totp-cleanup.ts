@@ -1,4 +1,4 @@
-import { PhoneMultiFactorInfo, type UserRecord } from "firebase-admin/auth";
+import { PhoneMultiFactorInfo } from "firebase-admin/auth";
 import type { AuthClaims } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
@@ -43,22 +43,23 @@ export async function assertStaffTotpEnrollmentAllowed(idToken: string): Promise
     throw forbidden("Autentikator dinonaktifkan untuk akun ini. Masuk dengan email dan kata sandi.");
 }
 
-async function clearOrdinaryTotp(tx: TxClient, candidate: UserRecord): Promise<void> {
+async function clearOrdinaryTotp(tx: TxClient, uid: string, version: number): Promise<void> {
   // The policy lock prevents a completed switch back to On from racing a Firebase update.
-  const [policy] = await tx.$queryRaw<{ staffMfaRequired: boolean }[]>`
-    SELECT "staffMfaRequired" FROM "PlatformSecuritySetting" WHERE id = 'singleton' FOR UPDATE
+  const [policy] = await tx.$queryRaw<{ ordinaryTotpCleanupVersion: number }[]>`
+    SELECT "ordinaryTotpCleanupVersion" FROM "PlatformSecuritySetting"
+    WHERE id = 'singleton' AND NOT "staffMfaRequired" AND "ordinaryTotpCleanupPending" FOR UPDATE
   `;
-  if (policy?.staffMfaRequired !== false) return;
+  if (policy?.ordinaryTotpCleanupVersion !== version) return;
   // Keep the matched staff rows and their roles stable during the provider update.
   await tx.$queryRaw`
     SELECT u.id FROM "User" u JOIN "Role" r ON r.id = u."roleId"
-    WHERE u."firebaseUid" = ${candidate.uid} OR u."identityId" IN (
-      SELECT id FROM "AccountIdentity" WHERE "firebaseUid" = ${candidate.uid}
+    WHERE u."firebaseUid" = ${uid} OR u."identityId" IN (
+      SELECT id FROM "AccountIdentity" WHERE "firebaseUid" = ${uid}
     ) FOR SHARE OF u, r
   `;
-  const staff = await staffForFirebaseUid(tx, candidate.uid);
-  if (!canClearTotp(staff, candidate.uid)) return;
-  const account = await firebaseAuth().getUser(candidate.uid);
+  const staff = await staffForFirebaseUid(tx, uid);
+  if (!canClearTotp(staff, uid)) return;
+  const account = await firebaseAuth().getUser(uid);
   if (account.disabled || !account.providerData.some((provider) => provider.providerId === "password")) return;
   const factors = account.multiFactor?.enrolledFactors ?? [];
   const retained = factors.filter((factor) => factor.factorId !== "totp");
@@ -78,7 +79,7 @@ async function clearOrdinaryTotp(tx: TxClient, candidate: UserRecord): Promise<v
 
 export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
   const policy = await staffMfaPolicy();
-  if (policy?.staffMfaRequired !== false) return false;
+  if (policy?.staffMfaRequired !== false || !policy.ordinaryTotpCleanupPending) return false;
   const staff = await withoutTenantScope(() => db.user.findMany({ select: SELECT_STAFF }));
   const protectedUids = new Set(staff.filter(protectedStaff)
     .flatMap((user) => [user.firebaseUid, user.identity?.firebaseUid]));
@@ -98,7 +99,7 @@ export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
       if (account && !account.disabled && account.providerData.some((provider) => provider.providerId === "password") &&
           account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")) {
         try {
-          await db.$transaction((tx) => clearOrdinaryTotp(tx, account), { timeout: 8000 });
+          await db.$transaction((tx) => clearOrdinaryTotp(tx, uid, policy.ordinaryTotpCleanupVersion), { timeout: 8000 });
         } catch {
           retryNeeded = true;
           console.error("Ordinary staff authenticator cleanup failed");
@@ -112,6 +113,7 @@ export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
   const { count } = await db.platformSecuritySetting.updateMany({
     where: {
       id: "singleton", staffMfaRequired: false, ordinaryTotpCleanupCursor: policy.ordinaryTotpCleanupCursor,
+      ordinaryTotpCleanupPending: true, ordinaryTotpCleanupVersion: policy.ordinaryTotpCleanupVersion,
       ordinaryTotpCleanupRetryNeeded: policy.ordinaryTotpCleanupRetryNeeded
     },
     data: {

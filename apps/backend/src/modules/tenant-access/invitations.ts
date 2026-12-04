@@ -1,3 +1,4 @@
+import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js"
 import { withoutTenantScope } from "../../lib/tenant-scope.js"
 import { db } from '../../lib/db.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
@@ -44,6 +45,7 @@ export async function acceptInvitation(token: string, idToken: string) {
     throw forbidden('Undangan bukan untuk akun ini.')
   await db
     .$transaction(async (tx) => {
+      if (proof.firebaseMfa) await queueOrdinaryStaffTotpCleanup(tx)
       const identity = await tx.accountIdentity.upsert({
         where: { firebaseUid: proof.uid },
         update: {},

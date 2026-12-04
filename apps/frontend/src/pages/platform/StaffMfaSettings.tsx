@@ -29,7 +29,7 @@ export function StaffMfaSettings() {
       <CardHeader>
         <CardTitle>Autentikator staf</CardTitle>
         <CardDescription>
-          Saat dinonaktifkan untuk staf biasa, akun email dan kata sandi kembali bisa masuk tanpa kode. Admin platform dan petugas pencairan tetap memakai autentikator.
+          Saat dinonaktifkan untuk staf biasa, akun email dan kata sandi kembali bisa masuk tanpa kode. Admin platform, pengelola akses dan pengaturan, serta petugas pencairan tetap memakai autentikator.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

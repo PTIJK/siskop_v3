@@ -1,9 +1,22 @@
 import { ErrorCode, type AuthClaims } from "@siskop/types";
-import { db } from "../../lib/db.js";
+import { db, type TxClient } from "../../lib/db.js";
 import { AppError } from "../../lib/errors.js";
 
-export function preservesStaffTotp(isPlatformAdmin: boolean, permissions: Pick<AuthClaims["permissions"], "loans">): boolean {
-  return isPlatformAdmin || permissions.loans?.create === true;
+export function preservesStaffTotp(isPlatformAdmin: boolean, permissions: AuthClaims["permissions"]): boolean {
+  return isPlatformAdmin || permissions.loans?.create === true ||
+    [permissions.users, permissions.roles, permissions.config].some(
+      (actions) => actions?.create || actions?.update || actions?.delete
+    );
+}
+
+export async function queueOrdinaryStaffTotpCleanup(tx: TxClient) {
+  await tx.platformSecuritySetting.updateMany({
+    where: { id: "singleton", staffMfaRequired: false },
+    data: {
+      ordinaryTotpCleanupPending: true, ordinaryTotpCleanupCursor: null,
+      ordinaryTotpCleanupRetryNeeded: false, ordinaryTotpCleanupVersion: { increment: 1 }
+    }
+  });
 }
 
 export function staffMfaPolicy() {
@@ -22,18 +35,13 @@ export async function assertStaffMfa(
 ): Promise<void> {
   if (firebaseMfa === true) return;
   const preservesTotp = preservesStaffTotp(role === "super_admin", permissions);
-  const managesAccess = [permissions.users, permissions.roles, permissions.config].some(
-    (actions) => actions?.create || actions?.update || actions?.delete
-  );
-  const privileged = role === "super_admin" || role === "tenant_admin" || managesAccess;
-  if (!privileged && !preservesTotp) return;
+  if (role !== "tenant_admin" && !preservesTotp) return;
   const policy = await staffMfaPolicy();
-  if (policy ? preservesTotp || (privileged && policy.staffMfaRequired)
-    : privileged && process.env.STAFF_MFA_REQUIRED === "true") throw mfaRequired();
+  if (policy ? preservesTotp || policy.staffMfaRequired : process.env.STAFF_MFA_REQUIRED === "true") throw mfaRequired();
 }
 
 export async function assertAuthenticatorVerified(firebaseMfa?: boolean): Promise<void> {
-  if (firebaseMfa !== true && await staffMfaEnabled()) throw mfaRequired();
+  if (firebaseMfa !== true && ((await staffMfaPolicy()) !== null || process.env.STAFF_MFA_REQUIRED === "true")) throw mfaRequired();
 }
 
 function mfaRequired() {
