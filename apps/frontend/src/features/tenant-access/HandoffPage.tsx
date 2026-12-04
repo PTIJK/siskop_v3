@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LoginResponse } from '@siskop/types'
+import { ApiRequestError } from '@/api/client'
 import { useAuth } from '@/stores/auth'
 import { canonicalWorkspaceUrl } from '@/features/workspace-domain/host'
 import { accessApi, centralLocation } from './api'
@@ -36,7 +37,20 @@ export default function HandoffPage({ mode }: { mode: 'start' | 'authorize' | 'c
         useAuth.getState().clear()
         navigate('/login', { replace: true })
       }
-    })().catch((e) => setError(e instanceof Error ? e.message : 'Belum dapat masuk.'))
+    })().catch((err: unknown) => {
+      if (err instanceof ApiRequestError && err.message === 'Tautan masuk kedaluwarsa. Silakan ulangi.') {
+        setError('Tautan masuk tidak berlaku. Silakan masuk kembali.')
+        return
+      }
+      const reasons = [
+        'Tautan sudah digunakan. Silakan ulangi.',
+        'Tautan sudah dibuka. Silakan ulangi proses masuk.',
+        'Sesi pemilihan koperasi berakhir. Silakan masuk kembali.'
+      ]
+      setError(err instanceof ApiRequestError && reasons.includes(err.message)
+        ? err.message
+        : mode === 'logout' ? 'Belum dapat keluar. Coba lagi.' : 'Belum dapat membuka koperasi. Silakan masuk kembali.')
+    })
   }, [mode, navigate])
   return (
     <main className='mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6'>
@@ -44,7 +58,7 @@ export default function HandoffPage({ mode }: { mode: 'start' | 'authorize' | 'c
       {error ? (
         <>
           <p role='alert'>{error}</p>
-          <a className='underline' href={centralLocation('/login?select=1')}>
+          <a className='underline' href={centralLocation('/login')}>
             Kembali ke halaman masuk
           </a>
         </>

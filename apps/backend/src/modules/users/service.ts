@@ -1,3 +1,4 @@
+import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js";
 import type { User } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
@@ -79,6 +80,9 @@ export async function updateUser(
   const updated = await db.$transaction(async (tx) => {
     // Switching a user back on takes a seat, so it is checked like a new user.
     if (data.isActive === true && !user.isActive) await assertQuota(tx, tenantId, "USERS");
+    if ((user.firebaseUid || user.identityId) && (data.roleId !== undefined || (data.isActive === true && !user.isActive))) {
+      await queueOrdinaryStaffTotpCleanup(tx);
+    }
     if (data.unitIds !== undefined) {
       await tx.userUnit.deleteMany({ where: { userId: id } });
       await tx.userUnit.createMany({ data: data.unitIds.map((unitId) => ({ userId: id, unitId })) });

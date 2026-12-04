@@ -1,8 +1,13 @@
+import { z } from "zod";
+import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
+import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
+import { staffMfaDefault, staffMfaPolicy, staffMfaRolloutDeferred } from "../auth/staff-mfa.js";
+import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
 import { db } from "../../lib/db.js";
 import { TRIAL_MS } from "../onboarding/trial.js";
-import { conflict, notFound } from "../../lib/errors.js";
+import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
@@ -46,6 +51,49 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 export function platformRoutes(): Router {
   const router = Router();
   router.use(requireAuth, requirePlatformAdmin);
+
+  router.get("/security/staff-mfa", handle(async (_req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const policy = await staffMfaPolicy();
+    const defaultMode = staffMfaDefault();
+    const ordinaryOnlyOff = policy ? !policy.staffMfaRequired : defaultMode === "ordinary-off";
+    res.json({ success: true, data: {
+      required: policy?.staffMfaRequired ?? (defaultMode === "required"),
+      cleanupPending: policy?.ordinaryTotpCleanupPending ?? ordinaryOnlyOff,
+      ordinaryOnlyOff
+    }, meta: res.locals.meta });
+  }));
+
+  router.put("/security/staff-mfa", handle(async (req, res) => {
+    if (staffMfaRolloutDeferred()) throw conflict("Perubahan kebijakan dan penghapusan autentikator staf masih ditunda.");
+    const { required, idToken } = approvalProof.extend({ required: z.boolean() }).strict().parse(req.body);
+    const { userId, tenantId } = authClaims(req);
+    const admin = await db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } });
+    if (!admin) throw forbidden("Hanya admin platform aktif yang dapat mengubah pengaturan autentikator.");
+    const proof = await verifyAuthenticatorFor(await readAuthenticatorProof(idToken), admin);
+    if (!required) await requireFirebaseUserUpdatePermission();
+    await db.$transaction(async (tx) => {
+      await consumeVerification(tx, proof);
+      await tx.platformSecuritySetting.upsert({
+        where: { id: "singleton" },
+        create: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required },
+        update: {
+          staffMfaRequired: required, ordinaryTotpCleanupPending: !required,
+          ordinaryTotpCleanupCursor: null, ordinaryTotpCleanupRetryNeeded: false,
+          ordinaryTotpCleanupVersion: { increment: 1 }
+        }
+      });
+      await recordAudit(tx, {
+        action: "platform.staff_mfa.updated", entityType: "PlatformSecuritySetting", entityId: "singleton", after: { required }
+      });
+    });
+    res.set("Cache-Control", "private, no-store");
+    const cleanupPending = !required && await reconcileOrdinaryStaffTotp().catch(() => {
+      console.error("Ordinary staff authenticator cleanup could not start");
+      return true;
+    });
+    res.json({ success: true, data: { required, cleanupPending, ordinaryOnlyOff: !required }, meta: res.locals.meta });
+  }));
 
   router.get("/tenants/:id/numbering", handle(async (req, res) => {
     const id = requireParam(req, "id");

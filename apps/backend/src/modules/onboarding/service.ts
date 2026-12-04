@@ -249,7 +249,10 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
       // identity also has active memberships elsewhere. A regular membership grants nothing here.
       await withoutTenantScope(() =>
         db.user.findFirst({
-          where: { ...where, role: { name: "Super Admin" }, tenant: { subscription: { createdVia: "REGISTRATION" } } },
+          where: {
+            ...where, isPlatformAdmin: false, role: { name: "Super Admin" },
+            tenant: { subscription: { createdVia: "REGISTRATION" } }
+          },
           include: { role: true, unitAssignments: true }
         })
       )
@@ -258,13 +261,16 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
   if (expectedTenantId && user.tenantId !== expectedTenantId) throw unauthorized("Akun ini tidak memiliki akses ke workspace ini.");
   if (expectedTenantId && user.isPlatformAdmin) throw unauthorized("Gunakan situs pusat untuk akun admin platform.");
 
-  const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, include: { subscription: true } });
-  if (!tenant) throw unauthorized();
-  if (trialAccess(tenant) === "PENDING_APPROVAL" || trialAccess(tenant) === "PAYMENT_ONLY" || tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly) {
-    return { next: "awaiting_payment" as const, tenantId: tenant.id, status: await status(tenant.id) };
+  if (!user.isPlatformAdmin) {
+    const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, include: { subscription: true } });
+    if (!tenant) throw unauthorized();
+    const access = trialAccess(tenant);
+    if (access === "PENDING_APPROVAL" || access === "PAYMENT_ONLY" || tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly) {
+      return { next: "awaiting_payment" as const, tenantId: tenant.id, status: await status(tenant.id) };
+    }
+    if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");
   }
-  if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");
-  const session = await sessionFor(user, identity.authTime);
+  const session = await sessionFor(user, identity.authTime, identity.firebaseMfa);
   await db.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
   return { next: "dashboard" as const, session };
 }

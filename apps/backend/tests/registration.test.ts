@@ -208,9 +208,12 @@ describe("free registration", () => {
       await createLoan("Pinjaman Anggota");
     }
     expect(await getStep()).toBe("BOOKKEEPING");
-    for (const step of ["BOOKKEEPING", "CALENDAR", "TEAM", "DATA"]) {
+    for (const step of ["BOOKKEEPING", "CALENDAR", "TEAM"]) {
       await request(app).post("/api/config/setup/skip").set("Authorization", authorization).send({ step }).expect(200);
     }
+    expect(await getStep()).toBe("DATA");
+    await request(app).post("/api/config/setup/open-books").set("Authorization", authorization)
+      .send({ mode: "fresh" }).expect(200);
     expect(await getStep()).toBeNull();
   });
 

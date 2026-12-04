@@ -117,6 +117,7 @@ export interface AuthClaims {
   userId: string;
   tenantId: string;
   role: UserRole;
+  firebaseMfa?: boolean;
   unitIds: string[];
   roleId: string;
   permissions: Permissions;

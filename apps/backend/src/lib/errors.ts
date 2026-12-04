@@ -2,6 +2,7 @@ import { ErrorCode } from "@siskop/types";
 
 const STATUS: Record<ErrorCode, number> = {
   [ErrorCode.UNAUTHORIZED]: 401,
+  [ErrorCode.MFA_REQUIRED]: 401,
   [ErrorCode.FORBIDDEN]: 403,
   [ErrorCode.NOT_FOUND]: 404,
   [ErrorCode.VALIDATION_ERROR]: 422,

@@ -21,7 +21,6 @@ export interface StaffTenantRedirect {
 }
 export type StaffLoginResult =
   | StaffTenantRedirect
-  | { next: 'tenant_selection'; eligibleCount: number }
   | { next: 'no_access' }
   | { next: 'dashboard'; session: import('./user.js').LoginResponse }
   | { next: 'awaiting_payment'; status: import('./onboarding.js').RegistrationStatus }

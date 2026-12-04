@@ -160,7 +160,6 @@ export function excelApplyRoutes() {
       }
       const result = { count: applied.length, applied, total: plan.total, unit: plan.unit.name, journalEntryNos,
         ...(settings.group === "anggota" || !settings.cutoffDate || !offset ? {} : { cutoffDate: settings.cutoffDate, offsetAccountId: offset }) };
-      await tx.tenant.updateMany({ where: { id: tenantId, setupStep: "DATA" }, data: { setupStep: null } });
       const saved = await tx.excelImportReceipt.create({ data: { ...where, group: settings.group, result } });
       await recordAudit(tx, { action: "excel.apply", entityType: "ExcelImportReceipt", entityId: saved.id,
         after: { draftId, group: settings.group, count: result.count, total: result.total, unitId, journalEntryNos } });

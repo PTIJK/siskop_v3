@@ -6,16 +6,18 @@ import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { db } from '../src/lib/db.js'
 import { inviteMembership, acceptInvitation } from '../src/modules/tenant-access/invitations.js'
-import { verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
+import { assertFirebaseSession, verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
 import { registerTenant } from '../src/modules/auth/service.js'
+import { unauthorized } from '../src/lib/errors.js'
 
 vi.mock('../src/modules/onboarding/firebase.js', () => ({
   verifyFirebaseIdentity: vi.fn(async (uid: string) => ({
-    uid,
+    uid: uid === "mfa-person-uid" ? "person-uid" : uid,
     email: 'person@test.example',
     provider: 'google.com',
     authTime: Math.floor(Date.now() / 1000),
-    emailVerified: true
+    emailVerified: true,
+    firebaseMfa: uid === "mfa-person-uid"
   })),
   assertFirebaseSession: vi.fn(async () => {})
 }))
@@ -63,7 +65,7 @@ beforeEach(async () => {
   await db.accountIdentity.deleteMany({})
 })
 afterEach(() => vi.unstubAllEnvs())
-async function fixtures(multi = false) {
+async function fixtures() {
   const a = await register('alpha')
   const b = await register('beta')
   const identity = await db.accountIdentity.create({ data: { firebaseUid: 'person-uid' } })
@@ -71,8 +73,6 @@ async function fixtures(multi = false) {
     where: { id: a.user.id, tenantId: a.user.tenantId },
     data: { identityId: identity.id, firebaseUid: 'person-uid' }
   })
-  if (multi)
-    await db.user.update({ where: { id: b.user.id, tenantId: b.user.tenantId }, data: { identityId: identity.id } })
   return { a, b, identity }
 }
 async function login() {
@@ -134,13 +134,14 @@ describe('tenant selection and browser-bound handoff', () => {
       .send({ tenantId: b.user.tenantId })
     expect(rejected.status).toBe(403)
   })
-  it('requires selection for multiple memberships and supports search', async () => {
-    await fixtures(true)
-    const res = await login()
-    expect(res.body.data.next).toBe('tenant_selection')
-    const list = await request(app).get('/api/tenant-access/memberships?search=beta').set('Cookie', cookie(res))
-    expect(list.body.data.total).toBe(2)
-    expect(list.body.data.items.map((m: { slug: string }) => m.slug)).toEqual(['beta'])
+  it('rejects duplicate staff email across koperasi regardless of case, and rejects duplicate identity', async () => {
+    const { a, b, identity } = await fixtures()
+    const where = { id: b.user.id, tenantId: b.user.tenantId }
+    await expect(db.user.update({ where, data: { email: a.user.email.toUpperCase() } })).rejects.toMatchObject({
+      code: 'P2002', meta: { target: ['lower(btrim(email))'] }
+    })
+    await expect(db.user.update({ where, data: { identityId: identity.id } })).rejects.toMatchObject({ code: 'P2002' })
+    expect((await login()).body.data.next).toBe('tenant_redirect')
   })
   it('redeems once on the right host and rejects another browser and tenant', async () => {
     const p = await prepare()
@@ -198,20 +199,19 @@ describe('tenant selection and browser-bound handoff', () => {
       ).status
     ).toBe(403)
   })
-  it('links a verified invitation as a second membership and rejects replay', async () => {
+  it('rejects an invitation for an identity already linked to another koperasi and accepts a new identity', async () => {
     const { b } = await fixtures()
-    await db.user.update({
-      where: { id: b.user.id, tenantId: b.user.tenantId },
-      data: { email: 'person@test.example' }
-    })
     const invitation = await inviteMembership(b.user.tenantId, b.user.id)
     const token = new URLSearchParams(new URL(invitation.invitationUrl).hash.slice(1)).get('token')!
-    await acceptInvitation(token, 'person-uid')
-    expect((await login()).body.data.next).toBe('tenant_selection')
+    const proof = { email: b.user.email, emailVerified: true, provider: 'google.com' as const, authTime: 1, firebaseMfa: false }
+    vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({ ...proof, uid: 'person-uid' })
+    await expect(acceptInvitation(token, 'person-uid')).rejects.toThrow('sudah terhubung')
+    vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({ ...proof, uid: 'beta-uid' })
+    await acceptInvitation(token, 'beta-uid')
     const linked = await db.user.findUniqueOrThrow({ where: { id: b.user.id, tenantId: b.user.tenantId } })
     expect(linked.roleId).toBe(b.user.roleId)
     expect(linked.passwordHash).toBeNull()
-    await expect(acceptInvitation(token, 'person-uid')).rejects.toThrow('Undangan tidak valid')
+    await expect(acceptInvitation(token, 'beta-uid')).rejects.toThrow('Undangan tidak valid')
   })
   it('rejects wrong-recipient, unverified, and expired invitations without linking', async () => {
     const { b } = await fixtures()
@@ -249,7 +249,7 @@ describe('tenant selection and browser-bound handoff', () => {
     expect((await request(app).get('/api/tenant-access/memberships').set('Cookie', cookie(next))).status).toBe(401)
   })
   it('does not count inactive or unusable memberships and handles unknown identities', async () => {
-    const { b, a } = await fixtures(true)
+    const { b, a } = await fixtures()
     await db.tenant.update({ where: { id: b.user.tenantId }, data: { isActive: false } })
     expect((await login()).body.data.next).toBe('tenant_redirect')
     await db.cooperativeUnit.updateMany({ where: { tenantId: a.user.tenantId }, data: { isActive: false } })
@@ -299,20 +299,52 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(res.body.data.next).toBe('dashboard')
     expect(res.body.data.session.user.isPlatformAdmin).toBe(true)
   })
-  it('discovers switch choices only for the current staff identity', async () => {
-    const { a } = await fixtures(true)
-    const path = '/api/tenant-access/switch-memberships?search=beta'
+  it.each([
+    ['/api/tenant-access/login', true],
+    ['/api/onboarding/login', false]
+  ] as const)('keeps platform sign-in and refresh independent of cooperative status through %s', async (path, selection) => {
+    const { a } = await fixtures()
+    vi.stubEnv('TENANT_LOGIN_SELECTION_ENABLED', String(selection))
+    vi.stubEnv('SISKOP_HOSTING', 'contabo')
+    vi.stubEnv('STAFF_MFA_ROLLOUT_ENABLED', 'true')
+    await db.tenant.update({ where: { id: a.user.tenantId }, data: { isActive: false } })
+    await db.cooperativeUnit.updateMany({ where: { tenantId: a.user.tenantId }, data: { isActive: false } })
+    const signIn = (idToken: string) => request(app).post(path).set('Origin', central).send({ idToken })
+
+    const staff = await signIn('mfa-person-uid')
+    if (selection) expect(staff.body.data.next).toBe('no_access')
+    else expect(staff.status).toBe(401)
+
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { isPlatformAdmin: true } })
+    const noMfa = await signIn('person-uid')
+    expect(noMfa.body.error.code).toBe('MFA_REQUIRED')
+    expect(noMfa.headers['set-cookie']).toBeUndefined()
+    const verified = await signIn('mfa-person-uid')
+    expect(verified.status).toBe(200)
+    expect(verified.body.data).toMatchObject({ next: 'dashboard', session: { user: { isPlatformAdmin: true } } })
+
+    const refreshPath = '/api/auth/refresh'
+    const refresh = () => request(app).post(refreshPath).set('Cookie', cookie(verified)).send({})
+    const session = await refresh()
+    expect(session.status).toBe(200)
+    await request(app).get('/api/platform/security/staff-mfa')
+      .set('Authorization', `Bearer ${session.body.data.accessToken}`).expect(200)
+    await request(app).post(refreshPath).set(signed('POST', refreshPath, 'beta'))
+      .set('Cookie', cookie(verified)).send({}).expect(401)
+
+    vi.mocked(assertFirebaseSession).mockRejectedValueOnce(unauthorized('Revoked test session'))
+    expect((await refresh()).status).toBe(401)
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { isActive: false } })
+    expect((await refresh()).status).toBe(401)
+  })
+
+  it('disables staff switching even when the legacy flag is enabled', async () => {
+    const { a } = await fixtures()
+    const path = '/api/tenant-access/switch-memberships'
     const res = await request(app).get(path).set(signed('GET', path)).set('Authorization', `Bearer ${a.accessToken}`)
-    expect(res.status).toBe(200)
-    expect(res.body.data.items.map((m: { slug: string }) => m.slug)).toEqual(['beta'])
-    expect(
-      (
-        await request(app)
-          .get(path)
-          .set(signed('GET', path, 'beta'))
-          .set('Authorization', `Bearer ${a.accessToken}`)
-      ).status
-    ).toBe(403)
+    expect(res.status).toBe(403)
+    const config = await request(app).get('/api/tenant-access/config')
+    expect(config.body.data.switching).toBe(false)
   })
 
   it('transports central identity cookies through Firebase Hosting and regular cookies through signed tenant requests', async () => {
@@ -339,27 +371,26 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(cookie(started)).not.toContain('__session=')
   })
   it('preserves direct login for linked memberships while rejecting another workspace', async () => {
-    await fixtures(true)
+    await fixtures()
     const path = '/api/onboarding/login'
     const direct = await request(app)
       .post(path)
-      .set(signed('POST', path, 'beta'))
+      .set(signed('POST', path, 'alpha'))
       .send({ idToken: 'person-uid' })
     expect(direct.status).toBe(200)
-    expect(direct.body.data.session.user.email).toBe('beta@test.example')
-    await register('gamma')
+    expect(direct.body.data.session.user.email).toBe('alpha@test.example')
     expect(
       (
         await request(app)
           .post(path)
-          .set(signed('POST', path, 'gamma'))
+          .set(signed('POST', path, 'beta'))
           .send({ idToken: 'person-uid' })
       ).status
     ).toBe(401)
     expect((await request(app).post(path).set('Origin', central).send({ idToken: 'person-uid' })).status).toBe(403)
   })
   it('rejects switching a membership belonging to a different signed-in identity', async () => {
-    const { a, b } = await fixtures(true)
+    const { a, b } = await fixtures()
     const res = await login()
     const selected = await request(app)
       .post('/api/tenant-access/select')
@@ -369,26 +400,6 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(selected.status).toBe(403)
   })
 
-  // 20 sequential registrations, each now auto-provisioning the full standard
-  // COA (Task 4), comfortably exceed Vitest's 5000ms default test timeout.
-  it('keeps an authoritative total when memberships span multiple pages', async () => {
-    const { identity } = await fixtures()
-    for (let i = 0; i < 20; i++) {
-      const added = await register(`page-${String(i).padStart(2, '0')}`)
-      await db.user.update({
-        where: { id: added.user.id, tenantId: added.user.tenantId },
-        data: { identityId: identity.id }
-      })
-    }
-    const res = await login()
-    expect(res.body.data.eligibleCount).toBe(21)
-    const page = await request(app).get('/api/tenant-access/memberships?page=2').set('Cookie', cookie(res))
-    expect(page.body.data.total).toBe(21)
-    expect(page.body.data.items).toHaveLength(1)
-    const search = await request(app).get('/api/tenant-access/memberships?search=page-19').set('Cookie', cookie(res))
-    expect(search.body.data.total).toBe(21)
-    expect(search.body.data.filteredTotal).toBe(1)
-  }, 30000)
   it("creates invited staff within the administrator's role and unit scope", async () => {
     const { a, b } = await fixtures()
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: a.user.tenantId } })
@@ -407,6 +418,13 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(added.isActive).toBe(false)
     expect(added.identityId).toBeNull()
     expect(added.passwordHash).toBeNull()
+    const duplicate = await request(app)
+      .post(path)
+      .set(signed('POST', path))
+      .set('Authorization', `Bearer ${a.accessToken}`)
+      .send({ ...body, email: b.user.email.toUpperCase() })
+    expect(duplicate.status).toBe(409)
+    expect(duplicate.body.error.message).toBe('Email sudah digunakan untuk akun staf koperasi.')
     expect(
       (
         await request(app)
@@ -459,6 +477,65 @@ describe('direct staff handoff', () => {
     expect(me.body.data).toMatchObject({ id: a.user.id, tenantId: a.user.tenantId, roleName: 'Teller' })
     expect(me.body.data.permissions).toEqual(role.permissions)
   })
+  it('requires TOTP for privileged workspace sessions and preserves proof through handoff and refresh', async () => {
+    const { a } = await fixtures()
+    const existing = await login()
+    const existingTicket = await directTicket(existing)
+    const existingSession = await acceptDirect(existingTicket)
+    expect(existingSession.status).toBe(303)
+    vi.stubEnv('STAFF_MFA_REQUIRED', 'true')
+
+    const workspaceLogin = '/api/onboarding/login'
+    const refresh = '/api/auth/refresh'
+    const users = '/api/users'
+    const denied = await login()
+    expect(denied.body.error.code).toBe('MFA_REQUIRED')
+    const directDenied = await request(app).post(workspaceLogin).set(signed('POST', workspaceLogin))
+      .send({ idToken: 'person-uid' })
+    expect(directDenied.body.error.code).toBe('MFA_REQUIRED')
+    const legacyLogin = '/api/auth/login'
+    const legacyDenied = await request(app).post(legacyLogin).set(signed('POST', legacyLogin))
+      .send({ email: a.user.email, password: 'Test-only-123' })
+    expect(legacyDenied.body.error.code).toBe('MFA_REQUIRED')
+    const oldAccess = await request(app).get(users).set(signed('GET', users)).set('Authorization', `Bearer ${a.accessToken}`)
+    expect(oldAccess.body.error.code).toBe('MFA_REQUIRED')
+    const oldRefresh = await request(app).post(refresh).set(signed('POST', refresh)).set('Cookie', cookie(existingSession))
+    expect(oldRefresh.body.error.code).toBe('MFA_REQUIRED')
+
+    const direct = await request(app).post(workspaceLogin).set(signed('POST', workspaceLogin))
+      .send({ idToken: 'mfa-person-uid' })
+    expect(direct.status).toBe(200)
+    const response = await request(app).post('/api/tenant-access/login').set('Origin', central)
+      .send({ idToken: 'mfa-person-uid' })
+    expect(response.body.data.next).toBe('tenant_redirect')
+    const session = await acceptDirect(await directTicket(response))
+    expect(session.status).toBe(303)
+    const refreshed = await request(app).post(refresh).set(signed('POST', refresh)).set('Cookie', cookie(session))
+    expect(refreshed.status).toBe(200)
+    const allowed = await request(app).get(users).set(signed('GET', users))
+      .set('Authorization', `Bearer ${refreshed.body.data.accessToken}`)
+    expect(allowed.status).toBe(200)
+  })
+
+  it('requires TOTP for platform administrators while allowing standard Teller access', async () => {
+    const { a } = await fixtures()
+    vi.stubEnv('STAFF_MFA_REQUIRED', 'true')
+    const teller = await db.role.findFirstOrThrow({ where: { tenantId: a.user.tenantId, name: 'Teller' } })
+    await db.user.update({
+      where: { id: a.user.id, tenantId: a.user.tenantId },
+      data: { roleId: teller.id }
+    })
+    expect((await login()).body.data.next).toBe('tenant_redirect')
+    await db.user.update({
+      where: { id: a.user.id, tenantId: a.user.tenantId },
+      data: { isPlatformAdmin: true }
+    })
+    expect((await login()).body.error.code).toBe('MFA_REQUIRED')
+    const verified = await request(app).post('/api/tenant-access/login').set('Origin', central)
+      .send({ idToken: 'mfa-person-uid' })
+    expect(verified.body.data.next).toBe('dashboard')
+  })
+
   it('requires the initiating identity cookie and the exact central source', async () => {
     await fixtures()
     const response = await login()
@@ -527,18 +604,15 @@ describe('direct staff handoff', () => {
       await db.tenant.update({ where: { id: a.user.tenantId }, data: { slug: 'alpha' } })
     }
   })
-  it('selects a second authorized tenant through Firebase Hosting and keeps member cookies separate', async () => {
-    const { b } = await fixtures(true)
+  it('opens the assigned koperasi through Firebase Hosting and keeps member cookies separate', async () => {
+    await fixtures()
     const hosted = express().use(firebaseHosting(), createApp())
     const response = await request(hosted).post('/api/tenant-access/login').set('Origin', central).send({ idToken: 'person-uid' })
-    expect(response.body.data.next).toBe('tenant_selection')
+    expect(response.body.data.next).toBe('tenant_redirect')
     const identityCookie = (response.headers['set-cookie'] as unknown as string[]).filter(c => c.includes('Path=/api/tenant-access'))
-    const selected = await request(hosted).post('/api/tenant-access/select').set('Origin', central)
-      .set('Cookie', identityCookie.map(c => c.split(';')[0]).join('; ')).send({ tenantId: b.user.tenantId })
-    expect(selected.status).toBe(200)
-    selected.headers['set-cookie'] = identityCookie
-    const ticket = await directTicket(selected, hosted)
-    const accepted = await acceptDirect(ticket, 'beta', central, hosted)
+    response.headers['set-cookie'] = identityCookie
+    const ticket = await directTicket(response, hosted)
+    const accepted = await acceptDirect(ticket, 'alpha', central, hosted)
     expect(accepted.status).toBe(303)
     expect(cookie(accepted)).not.toMatch(/__session|member/)
   })

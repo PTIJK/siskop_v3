@@ -79,6 +79,12 @@ export const createPartnerSchema = partnerApplicationSchema
     notes: optionalText(1000)
   });
 
+export const payoutAccountSchema = z.object({
+  bankName: text(100),
+  bankAccountNo: z.string().trim().regex(/^\d{5,25}$/, "Nomor rekening tidak valid"),
+  bankAccountName: text(100)
+}).strict();
+
 /** Rate, months and status changes need a reason; the service enforces it only when one actually changes. */
 export const updatePartnerSchema = z
   .object({
@@ -88,15 +94,13 @@ export const updatePartnerSchema = z
     city: nullableText(100),
     province: nullableText(100),
     npwp: nullableText(25),
-    bankName: text(100).optional(),
-    bankAccountNo: z.string().trim().regex(/^\d{5,25}$/, "Nomor rekening tidak valid").optional(),
-    bankAccountName: text(100).optional(),
     notes: nullableText(1000),
     status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
     commissionRate: rate.optional(),
     commissionMonths: months.optional(),
     reason: reason.optional()
   })
+  .extend(payoutAccountSchema.partial().shape)
   .strict();
 
 export const assignReferralSchema = z.object({ partnerId: z.string().min(1).max(40), reason }).strict();

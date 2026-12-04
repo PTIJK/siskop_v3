@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
 import type { ReferralCommissionRow, ReferralPartnerDetail, ReferralSettings, TenantReferralRow } from "@siskop/types";
-import { db } from "../../lib/db.js";
+import { db, type TxClient } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { writePricingAudit } from "../../lib/pricing/audit.js";
 import { referralWindowEnd } from "../../lib/referrals/accrue.js";
 import { createUniqueReferralCode, isValidReferralCode, normalizeReferralCode } from "../../lib/referrals/code.js";
+import { financialApprovalEnabled } from "../financial-approval/service.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import {
   assignReferralSchema,
@@ -68,19 +69,36 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
   return getPartner(id);
 }
 
+export const partnerBankSelect = { bankName: true, bankAccountNo: true, bankAccountName: true } as const;
+export function partnerBankAccount(partner: Prisma.ReferralPartnerGetPayload<{ select: typeof partnerBankSelect }>) {
+  return { bankName: partner.bankName, bankAccountNo: partner.bankAccountNo, bankAccountName: partner.bankAccountName };
+}
+
 const EDITABLE = ["name", "email", "phone", "city", "province", "npwp", "bankName", "bankAccountNo", "bankAccountName", "notes"] as const;
 
 /**
- * Edits contact and bank data freely. Rate, months and status changes need a reason and
+ * Rate, months and status changes need a reason and
  * apply to koperasi referred from now on: snapshots on existing referrals never move.
  */
-export async function updatePartner(actorId: string, id: string, input: unknown): Promise<ReferralPartnerDetail> {
+export async function updatePartner(actorId: string, id: string, input: unknown,
+  approveBankChange?: (tx: TxClient, current: ReturnType<typeof partnerBankAccount>) => Promise<void>
+): Promise<ReferralPartnerDetail> {
   const { reason, status, commissionRate, commissionMonths, ...rest } = updatePartnerSchema.parse(input);
 
   await withoutTenantScope(async () =>
     db.$transaction(async (tx) => {
+      if (approveBankChange) await tx.$queryRaw`SELECT id FROM "ReferralPartner" WHERE id = ${id} FOR UPDATE`;
       const current = await tx.referralPartner.findUnique({ where: { id } });
       if (!current) throw notFound("Mitra tidak ditemukan");
+
+      const bank = partnerBankAccount(current);
+      const bankChanged = (Object.keys(bank) as (keyof typeof bank)[]).some((key) => rest[key] !== undefined && rest[key] !== bank[key]);
+      if (bankChanged && financialApprovalEnabled() && !approveBankChange)
+        throw conflict("Perubahan rekening pencairan memerlukan persetujuan terpisah.");
+      if (approveBankChange) {
+        if (!bankChanged) throw conflict("Rekening sudah menggunakan rincian tersebut.");
+        await approveBankChange(tx, bank);
+      }
 
       const rateChanged = commissionRate !== undefined && !dec(commissionRate).eq(current.commissionRate);
       const monthsChanged = commissionMonths !== undefined && commissionMonths !== current.commissionMonths;
@@ -108,8 +126,8 @@ export async function updatePartner(actorId: string, id: string, input: unknown)
         const next = rest[key];
         if (next !== undefined && next !== current[key]) {
           (data as Record<string, unknown>)[key] = next;
-          before[key] = current[key];
-          after[key] = next;
+          before[key] = key === "bankAccountNo" ? `•••• ${current[key].slice(-4)}` : current[key];
+          after[key] = key === "bankAccountNo" && typeof next === "string" ? `•••• ${next.slice(-4)}` : next;
         }
       }
       if (rateChanged) {

@@ -1,3 +1,5 @@
+import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js"
+import { withoutTenantScope } from "../../lib/tenant-scope.js"
 import { db } from '../../lib/db.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { verifyFirebaseIdentity } from '../onboarding/firebase.js'
@@ -43,16 +45,15 @@ export async function acceptInvitation(token: string, idToken: string) {
     throw forbidden('Undangan bukan untuk akun ini.')
   await db
     .$transaction(async (tx) => {
+      if (proof.firebaseMfa) await queueOrdinaryStaffTotpCleanup(tx)
       const identity = await tx.accountIdentity.upsert({
         where: { firebaseUid: proof.uid },
         update: {},
         create: { firebaseUid: proof.uid }
       })
       if (!identity.isActive) throw forbidden('Akun tidak aktif.')
-      const existing = await tx.user.findUnique({
-        where: { identityId_tenantId: { identityId: identity.id, tenantId: invitation.membership.tenantId } }
-      })
-      if (existing) throw conflict('Akun ini sudah memiliki keanggotaan di koperasi tersebut.')
+      const existing = await withoutTenantScope(() => tx.user.findUnique({ where: { identityId: identity.id } }))
+      if (existing) throw conflict('Akun ini sudah terhubung ke koperasi.')
       // An invited user is inactive until accepted, so accepting is what takes the seat.
       await assertQuota(tx, invitation.membership.tenantId, 'USERS')
       const used = await tx.membershipInvitation.updateMany({
@@ -75,7 +76,7 @@ export async function acceptInvitation(token: string, idToken: string) {
     })
     .catch((err: unknown) => {
       if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2002')
-        throw conflict('Akun ini sudah memiliki keanggotaan di koperasi tersebut.')
+        throw conflict('Akun ini sudah terhubung ke koperasi.')
       throw err
     })
   return { tenantName: invitation.membership.tenant.name, loginUrl: centralUrl() }

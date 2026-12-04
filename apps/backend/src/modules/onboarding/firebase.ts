@@ -1,7 +1,7 @@
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { z } from "zod";
-import { unauthorized } from "../../lib/errors.js";
+import { conflict, unauthorized } from "../../lib/errors.js";
 
 export function firebaseAuth() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -14,6 +14,35 @@ export function firebaseAuth() {
   return getAuth(app);
 }
 
+export async function requireFirebaseUserUpdatePermission(): Promise<void> {
+  const { projectId, credential } = firebaseAuth().app.options;
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return;
+
+  const permission = "firebaseauth.users.update";
+  let permissions: string[] | undefined;
+  try {
+    if (!projectId || !credential) throw new Error("Missing Firebase project or credential");
+    const token = await credential.getAccessToken();
+    const response = await fetch(
+      `https://cloudresourcemanager.googleapis.com/v1/projects/${encodeURIComponent(projectId)}:testIamPermissions`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ permissions: [permission] }),
+        signal: AbortSignal.timeout(5_000)
+      }
+    );
+    if (!response.ok) throw new Error("Firebase permission check failed");
+    ({ permissions } = await response.json() as { permissions?: string[] });
+    if (permissions !== undefined && !Array.isArray(permissions)) throw new Error("Invalid permission response");
+  } catch {
+    throw conflict("Izin pembaruan akun Firebase belum dapat diperiksa. Coba lagi.");
+  }
+  if (!permissions?.includes(permission)) {
+    throw conflict("Autentikator belum dapat dinonaktifkan. Berikan izin firebaseauth.users.update kepada layanan NexCoop.");
+  }
+}
+
 export async function verifyFirebaseIdentity(idToken: string) {
   try {
     const token = await firebaseAuth().verifyIdToken(idToken, true);
@@ -22,7 +51,7 @@ export async function verifyFirebaseIdentity(idToken: string) {
     // Registration/session exchange requires a deliberate recent sign-in.
     const age = Date.now() / 1000 - token.auth_time;
     if (age > 600 || age < -60) throw new Error("Recent sign-in required");
-    return { uid: token.uid, email, provider, authTime: token.auth_time, emailVerified: token.email_verified === true };
+    return { uid: token.uid, email, provider, authTime: token.auth_time, emailVerified: token.email_verified === true, firebaseMfa: token.firebase.sign_in_second_factor === "totp" };
   } catch {
     throw unauthorized("Sesi masuk tidak valid atau kedaluwarsa. Silakan masuk kembali.");
   }

@@ -3,10 +3,9 @@ import { Router, urlencoded, type Request, type Response, type NextFunction } fr
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, forbidden } from '../../lib/errors.js'
-import { requireAuth, authClaims } from '../../middleware/auth.js'
 import { clearRefreshCookie, setRefreshCookie } from '../auth/refresh-cookie.js'
 import { setRegistrationCookie } from '../onboarding/cookie.js'
-import { centralUrl, selectionEnabled, switchingEnabled } from './config.js'
+import { centralUrl, selectionEnabled } from './config.js'
 import {
   identitySession,
   login,
@@ -19,8 +18,6 @@ import {
   acceptDirectTicket,
   logout
 } from './service.js'
-import { firebaseUidFor } from './identity.js'
-import { db } from '../../lib/db.js'
 import { acceptInvitation } from './invitations.js'
 import { sendHandoffForm, sendHandoffError } from './handoff-html.js'
 
@@ -54,7 +51,7 @@ export function tenantAccessRoutes() {
     next()
   })
   router.get('/config', (_req, res) =>
-    result(res, { enabled: selectionEnabled(), switching: switchingEnabled(), centralUrl: centralUrl() })
+    result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl() })
   )
   router.use((_req, _res, next) => {
     if (!selectionEnabled()) return next(forbidden('Pemilihan koperasi belum diaktifkan.'))
@@ -120,7 +117,7 @@ export function tenantAccessRoutes() {
       const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body)
       await logout(req.cookies[NAME])
       const response = await login(idToken)
-      clearRefreshCookie(res)
+      if (response.result.next !== 'dashboard') clearRefreshCookie(res)
       if (response.token)
         res.cookie(NAME, response.token, {
           ...cookieOptions,
@@ -221,29 +218,8 @@ export function tenantAccessRoutes() {
       result(res, await acceptInvitation(input.token, input.idToken))
     })
   )
-  router.get(
-    ['/switch-options', '/switch-memberships'],
-    requireAuth,
-    handle(async (req, res) => {
-      if (!switchingEnabled()) throw forbidden('Pergantian koperasi belum diaktifkan.')
-      destination(req)
-      const auth = authClaims(req)
-      const user = await db.user.findUnique({ where: { id: auth.userId, tenantId: auth.tenantId } })
-      if (!user?.isActive || !user.identityId || user.isPlatformAdmin)
-        return result(res, { total: 0, items: [], filteredTotal: 0, page: 1 })
-      await firebaseUidFor(user)
-      const input = z
-        .object({
-          search: z.string().max(100).default(''),
-          page: z.coerce.number().int().min(1).max(100000).default(1)
-        })
-        .parse(req.query)
-      const page = await memberships(user.identityId, input.search, input.page)
-      result(
-        res,
-        req.path === '/switch-memberships' ? page : { total: page.total, currentTenantName: req.workspace!.name }
-      )
-    })
+  router.get(['/switch-options', '/switch-memberships'], (_req, _res, next) =>
+    next(forbidden('Akun staf hanya dapat terhubung ke satu koperasi.'))
   )
   router.use((err: Error, req: Request, res: Response, next: NextFunction) => {
     if (req.path !== '/handoff' && req.path !== '/accept') return next(err)

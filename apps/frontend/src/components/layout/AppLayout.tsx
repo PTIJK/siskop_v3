@@ -45,7 +45,8 @@ export function AppLayout() {
     retry: false
   });
   const trialBlocked = trial.data?.state === "PENDING_APPROVAL" || trial.data?.state === "PAYMENT_ONLY";
-  const checkingSetup = !trialBlocked && Boolean(user?.permissions?.config?.update) && !isPlatformAdmin;
+  const canConfigureSetup = Boolean(user?.permissions?.config?.update);
+  const checkingSetup = !trialBlocked && Boolean(user) && !isPlatformAdmin;
   const setup = useQuery({
     queryKey: ["workspace-setup", user?.tenantId],
     queryFn: async () => {
@@ -114,7 +115,7 @@ export function AppLayout() {
   if (tenantSlug() === null && !isPlatformAdmin) {
     if (accessConfig.isPending) return <p role="status" className="p-8">Memeriksa alamat koperasi…</p>;
     if (accessConfig.isError) return <p role="alert" className="p-8">Belum dapat memeriksa akses. <button onClick={() => void accessConfig.refetch()}>Coba lagi</button></p>;
-    if (accessConfig.data?.enabled) return <Navigate to="/login?select=1" replace />;
+    if (accessConfig.data?.enabled) return <Navigate to="/login" replace />;
   }
   if (!user) return <Navigate to="/login" replace />;
 
@@ -143,8 +144,9 @@ export function AppLayout() {
     </main>
   );
 
-  const importingDuringSetup = setupStep === "DATA" && (location.pathname.startsWith("/impor-excel") || location.pathname.startsWith("/config"));
-  if (setupStep && !importingDuringSetup && location.pathname !== "/dashboard") {
+  const preparingOpeningData = canConfigureSetup && setupStep === "DATA" &&
+    (location.pathname.startsWith("/impor-excel") || location.pathname === "/config" || location.pathname === "/journal/new" || location.pathname === "/reports/accounting");
+  if (setupStep && !preparingOpeningData && location.pathname !== "/dashboard") {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -172,7 +174,13 @@ export function AppLayout() {
               <Button size="sm" variant="outline" onClick={() => void setup.refetch()}>Coba lagi</Button>
             </div>
           )}
-          {setupStep && !importingDuringSetup ? (
+          {preparingOpeningData && <Button className="mb-4" variant="outline" onClick={() => navigate("/dashboard")}>Kembali ke Buka buku</Button>}
+          {setupStep && !preparingOpeningData ? (
+            !canConfigureSetup ? <section className="space-y-2">
+              <h1 className="text-2xl font-semibold">Buku koperasi belum dibuka</h1>
+              <p>Pengurus masih menyiapkan data awal. Coba lagi setelah pengurus membuka buku.</p>
+              <Button variant="outline" onClick={() => void setup.refetch()}>Periksa status</Button>
+            </section> :
             isFinishingStep(setupStep) ? <SetupFinishing key={setupStep} step={setupStep} onRefresh={refreshSetup} /> : <SetupTimeline setupStep={setupStep} completedSteps={setup.data?.completedSteps}
               unavailableSteps={setup.data?.unavailableSteps} onRefresh={refreshSetup} />
           ) : (

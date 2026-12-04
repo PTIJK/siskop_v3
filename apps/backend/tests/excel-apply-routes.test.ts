@@ -48,7 +48,20 @@ it("blocks the entire onboarding member batch until invalid identity is correcte
     const committed = await auth(request(server).post(valid.endpoint + "/commit")).send({ settings, token: valid.plan.token });
     expect(committed.status, JSON.stringify(committed.body)).toBe(200);
     expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBe("DATA");
+    const reviewPath = "/api/config/setup/open-books";
+    const opening = await auth(request(server).get(reviewPath));
+    expect(opening.body.data).toMatchObject({ mode: "reconcile", members: 2, savings: "0", principal: "0" });
+    expect((await auth(request(server).post("/api/config/setup/skip")).send({ step: "DATA" })).status).toBe(422);
+    expect((await auth(request(server).post(reviewPath)).send({ mode: "fresh" })).status).toBe(409);
+    expect((await auth(request(server).post("/api/loans")).send({})).status).toBe(403);
+    const source = { mode: "reconcile", members: 2, savings: "0", principal: "0", trialBalanceConfirmed: true, journalVersion: opening.body.data.journalVersion };
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, members: 1 })).status).toBe(409);
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, journalVersion: source.journalVersion + 1 })).status).toBe(409);
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, trialBalanceConfirmed: false })).status).toBe(422);
+    expect((await auth(request(server).post(reviewPath)).send(source)).status).toBe(200);
     expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBeNull();
+    expect(await db.auditLog.count({ where: { tenantId, action: "workspace.open_books", actorUserId: admin.user.id } })).toBe(1);
     expect(await db.journalEntry.count({ where: { tenantId } })).toBe(0);
   } finally {
     await db.tenant.delete({ where: { id: tenantId } });
@@ -187,6 +200,9 @@ it("reviews and applies verified members, savings and loan openings once, with b
       expect(journal.lines.reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0)).toBe(0);
     }
     expect((await auth(request(server).get(endpoint))).body.data.receipts).toHaveLength(3);
+    await db.tenant.update({ where: { id: tenantId }, data: { setupStep: "DATA" } });
+    const openingReview = await auth(request(server).get("/api/config/setup/open-books"));
+    expect(openingReview.body.data).toMatchObject({ mode: "reconcile", savings: "5920000", principal: "200000", loansWithoutSchedule: 0 });
   } finally {
     await db.tenant.delete({ where: { id: tenantId } });
   }

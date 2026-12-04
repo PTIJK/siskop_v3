@@ -95,7 +95,12 @@ export async function setupTenant(
   overrides: Partial<RegisterTenantInput> = {},
   opts: { entitled?: boolean } = {}
 ) {
-  const session = await registerTenant({ ...DEFAULT_REGISTRATION, ...overrides });
+  const slug = overrides.slug ?? DEFAULT_REGISTRATION.slug;
+  const session = await registerTenant({
+    ...DEFAULT_REGISTRATION,
+    adminEmail: `admin@${slug}.test`,
+    ...overrides
+  });
   if (opts.entitled ?? true) {
     await db.tenant.update({ where: { id: session.user.tenantId }, data: { packageId: await ensureFullPackage() } });
   }

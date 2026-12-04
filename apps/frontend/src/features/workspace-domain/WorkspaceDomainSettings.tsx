@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { canonicalWorkspaceUrl, tenantSlug } from "./host";
-import { identityToken, clearFirebaseIdentity, firebaseError } from "../onboarding/firebase";
+import { clearFirebaseIdentity, firebaseError } from "../onboarding/firebase";
+
+import { AuthenticatorCancelled, useAuthenticator } from "../onboarding/components/useAuthenticator";
 
 const REASONS = {
   unavailable: "Alamat workspace sedang disiapkan. Pengubahan belum tersedia.",
@@ -22,6 +24,7 @@ const REASONS = {
 const date = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(value));
 
 export function WorkspaceDomainSettings() {
+  const authenticator = useAuthenticator();
   const user = useAuth(s => s.user);
   const cache = useQueryClient();
   const [slug, setSlug] = useState("");
@@ -42,7 +45,7 @@ export function WorkspaceDomainSettings() {
     event.currentTarget.reset();
     setPending(true); setError("");
     try {
-      const idToken = await identityToken(provider, user.email, password);
+      const idToken = await authenticator.token(provider, user.email, password);
       const result = await apiPut<TenantDomainSettings>("/tenant-domain", { slug: nextSlug, idToken });
       cache.setQueryData(key, result);
       setConfirm(false); setSlug(""); setNotice("Alamat workspace berhasil diubah. Alamat lama tetap mengarah ke koperasi Anda.");
@@ -50,13 +53,16 @@ export function WorkspaceDomainSettings() {
         useAuth.getState().clear();
         window.location.assign(canonicalWorkspaceUrl(result.loginUrl));
       }
-    } catch (err) { setError(firebaseError(err) ?? (err instanceof Error ? err.message : "Perubahan belum berhasil.")); }
+    } catch (err) {
+      if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? (err instanceof Error ? err.message : "Perubahan belum berhasil."));
+    }
     finally { await clearFirebaseIdentity().catch(() => {}); setPending(false); }
   }
   if (query.isPending) return <Skeleton className="h-64 w-full" aria-label="Memuat alamat workspace" />;
   if (query.isError) return <div role="alert" className="flex flex-col gap-3"><p>{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>Coba lagi</Button></div>;
   if (!settings) return null;
   return <Card>
+    {authenticator.dialog}
     <CardHeader><CardTitle>Alamat workspace</CardTitle><CardDescription>Bagikan alamat ini kepada pengguna koperasi Anda.</CardDescription></CardHeader>
     <CardContent className="flex flex-col gap-6">
       <a href={settings.loginUrl} className="break-all text-primary underline">{settings.loginUrl.replace(/\/login$/, "")}</a>

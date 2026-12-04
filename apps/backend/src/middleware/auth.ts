@@ -1,4 +1,5 @@
-import { assertTrialWorkspaceAccess } from "../modules/onboarding/trial-access.js";
+import { assertStaffMfa } from "../modules/auth/staff-mfa.js";
+import { assertTrialWorkspaceAccess, liveBooksRequirement } from "../modules/onboarding/trial-access.js";
 import { selectionEnabled } from "../modules/tenant-access/config.js";
 import { forbidden } from "../lib/errors.js";
 import jwt from "jsonwebtoken";
@@ -52,9 +53,13 @@ const claimsSchema = z.object({
   userId: z.string().min(1),
   tenantId: z.string().min(1),
   role: z.enum(["super_admin", "tenant_admin", "accountant", "member"]),
-  unitIds: z.array(z.string().min(1)).min(1, "unitIds must not be empty"),
+  unitIds: z.array(z.string().min(1)),
   roleId: z.string().min(1),
+  firebaseMfa: z.boolean().optional(),
   permissions: permissionsSchema
+}).refine(({ role, unitIds }) => role === "super_admin" || unitIds.length > 0, {
+  path: ["unitIds"],
+  message: "unitIds must not be empty"
 });
 
 // Carrying unitIds in the token trades staleness for a saved permission lookup
@@ -108,7 +113,7 @@ function unauthorized(res: Response, message: string): void {
   });
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
 
@@ -120,9 +125,16 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   let auth: AuthClaims;
   try {
     auth = verifyAccessToken(token, process.env.JWT_SECRET ?? "");
-    req.auth = auth;
   } catch {
     unauthorized(res, "Invalid or expired token");
+    return;
+  }
+
+  try {
+    await assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
+    req.auth = auth;
+  } catch (error) {
+    next(error);
     return;
   }
 
@@ -149,7 +161,8 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
           next();
           return;
         }
-        void assertTrialWorkspaceAccess(auth.tenantId).then(() => next()).catch(next);
+        const books = liveBooksRequirement(req.method, req.originalUrl, auth.permissions.config.update === true && req.body?.entryType === "PENYESUAIAN");
+        void assertTrialWorkspaceAccess(auth.tenantId, books).then(() => next()).catch(next);
       } catch (error) {
         next(error);
       }

@@ -1,3 +1,4 @@
+import { PayoutAccountApprovals } from "./partners/PayoutAccountApprovals";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -248,6 +249,7 @@ export function PlatformPartnerDetailPage() {
         </TabsContent>
       </Tabs>
 
+      <PayoutAccountApprovals partner={p} onSaved={() => { void detail.refetch(); }} />
       {editing && <PartnerFormDialog partner={p} onClose={() => setEditing(false)} onSaved={refresh} />}
       {terms && <ReferralTermsDialog referral={terms} onClose={() => setTerms(null)} onSaved={refresh} />}
       {voiding && <VoidDialog commission={voiding} onClose={() => setVoiding(null)} onDone={refresh} />}

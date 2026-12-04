@@ -121,19 +121,18 @@ describe("login", () => {
     await expect(login("nosuchtenant", "admin@demo.test", "rahasia123")).rejects.toThrow();
   });
 
-  // Email is unique only within a tenant, so the slug must actually scope the
-  // lookup — the same address in another tenant must not authenticate here.
   it("does not authenticate a user from a different tenant", async () => {
     await registerTenant({
       ...REGISTRATION,
       tenantName: "KSP Lain",
       slug: "lain",
       registrationNo: "KOP-LAIN",
+      adminEmail: "admin@lain.test",
       password: "berbeda123"
     });
 
-    await expect(login("demo", "admin@demo.test", "berbeda123")).rejects.toThrow(/UNAUTHORIZED/);
-    const other = await login("lain", "admin@demo.test", "berbeda123");
+    await expect(login("demo", "admin@lain.test", "berbeda123")).rejects.toThrow(/UNAUTHORIZED/);
+    const other = await login("lain", "admin@lain.test", "berbeda123");
     const claims = verifyAccessToken(other.accessToken, SECRET);
     const lain = await db.tenant.findUnique({ where: { slug: "lain" } });
     expect(claims.tenantId).toBe(lain?.id);

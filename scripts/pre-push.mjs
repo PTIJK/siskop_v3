@@ -145,6 +145,7 @@ export function main() {
     }
     if (plan.workspaces.length) {
       run(['pnpm', 'exec', 'turbo', 'run', 'lint', 'typecheck', ...plan.workspaces.map(name => `--filter=${name}`)], database?.env);
+      if (plan.workspaces.includes('@siskop/frontend')) run(['pnpm', '--filter', '@siskop/frontend', 'test'], database?.env);
       if (plan.workspaces.includes('@siskop/backend')) run(['pnpm', '--filter', '@siskop/backend', 'test'], database.env);
     }
     assertClean(head);

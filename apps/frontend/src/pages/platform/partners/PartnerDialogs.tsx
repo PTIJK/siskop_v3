@@ -1,3 +1,4 @@
+import { useApprovalQueue } from "@/features/financial-approval/FinancialApprovalList";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReferralPartnerDetail, ReferralPartnerSummary, TenantReferralRow } from "@siskop/types";
@@ -59,6 +60,9 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
         }
       : { ...EMPTY_PARTNER_FORM, status: "ACTIVE", reason: "" }
   );
+  const approvalPolicy = useApprovalQueue(`/platform/partners/${partner?.id}/payout-account-approvals`, editing);
+  const protectBank = editing && approvalPolicy.data?.enabled !== false;
+
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof PartnerEditForm>(key: K, value: PartnerEditForm[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -74,7 +78,15 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
     if (!built.ok) return setError(built.problem);
     setBusy(true);
     try {
-      if (editing) await apiPatch(`/platform/partners/${partner.id}`, built.body);
+      if (editing) {
+        const body = { ...built.body };
+        if (protectBank) {
+          delete body.bankName;
+          delete body.bankAccountNo;
+          delete body.bankAccountName;
+        }
+        await apiPatch(`/platform/partners/${partner.id}`, body);
+      }
       else await apiPost("/platform/partners", built.body);
       toast({ title: editing ? "Mitra diperbarui" : "Mitra ditambahkan" });
       onSaved();
@@ -103,9 +115,10 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
           {input("city", "Kota")}
           {input("province", "Provinsi")}
           {input("npwp", "NPWP")}
-          {input("bankName", "Bank *")}
-          {input("bankAccountNo", "No. rekening *")}
-          {input("bankAccountName", "Atas nama *")}
+          {input("bankName", "Bank *", { disabled: protectBank })}
+          {input("bankAccountNo", "No. rekening *", { disabled: protectBank })}
+          {input("bankAccountName", "Atas nama *", { disabled: protectBank })}
+          {protectBank && <p className="col-span-2 text-sm text-muted-foreground">Ajukan perubahan rekening dari halaman detail mitra.</p>}
           {!editing && input("code", "Kode mitra (opsional)", { placeholder: "BUDI" })}
           {input("ratePercent", "Komisi % (kosong = standar)")}
           {input("months", "Masa komisi, bulan (kosong = standar)")}

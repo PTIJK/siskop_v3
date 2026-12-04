@@ -1,11 +1,12 @@
 import { generateStandardCoaInTx } from "../config/service.js";
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { addMonths, differenceInCalendarDays } from "date-fns";
 import { ErrorCode, type BmppHeadroom, type InstallmentFrequency, type LoanType, type RateType } from "@siskop/types";
 import { applyTellerCash } from "../../lib/teller-cash.js";
 import { addCollectorCash } from "../../lib/collector-batch.js";
-import { db } from "../../lib/db.js";
-import { AppError, notFound, validationError } from "../../lib/errors.js";
+import { db, type TxClient } from "../../lib/db.js";
+import { AppError, conflict, notFound, validationError } from "../../lib/errors.js";
 import { calculateLoan } from "../../lib/loan-calc.js";
 import { buildSchedule, dueDateFor } from "../../lib/installment-schedule.js";
 import { businessDate, loadOperatingCalendar, type OperatingCalendar } from "../../lib/operating-calendar.js";
@@ -17,6 +18,7 @@ import { postLoanDisbursement, postLoanPayment } from "../../lib/journal.js";
 import { resolveUnitId } from "../../lib/units.js";
 import { getModalSendiri } from "../reports/capital-service.js";
 import { hasPokokSaving } from "../savings/service.js";
+import { assertUnitAccess } from "../../lib/unit-access.js";
 import { recordAudit } from "../audit-log/service.js";
 import type {
   BmppHeadroomQueryInput,
@@ -294,12 +296,12 @@ export async function getBmppHeadroom(tenantId: string, query: BmppHeadroomQuery
   return serializeBmpp(await computeBmpp(tenantId, member, unitId));
 }
 
-/**
- * `createdBy` is accepted for API-shape parity with Savings (and because the
- * caller is who initiated the disbursement) but not persisted — `Loan` has no
- * `createdBy` column, unlike `SavingTransaction`/`LoanPayment`. Ported as-is.
- */
-export async function createLoan(tenantId: string, data: CreateLoanInput, _createdBy: string) {
+type PreparedDisbursement = { unitId: string; fingerprint: string; summary: Prisma.InputJsonObject };
+type DisbursementApproval =
+  | { request: (tx: TxClient, prepared: PreparedDisbursement) => Promise<{ approvalId: string }> }
+  | { approve: (tx: TxClient, prepared: PreparedDisbursement) => Promise<void> };
+
+export async function createLoan(tenantId: string, data: CreateLoanInput, createdBy: string, approval?: DisbursementApproval) {
   const member = await db.member.findFirst({ where: { id: data.memberId, tenantId, isActive: true } });
   if (!member) throw notFound("Anggota tidak ditemukan");
 
@@ -312,6 +314,7 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, _creat
   }
 
   const unitId = await resolveUnitId(tenantId, data.unitId);
+  if (approval) await assertUnitAccess(createdBy, tenantId, unitId);
   const bmpp = await computeBmpp(tenantId, member, unitId);
   if (bmpp.isRelatedParty) {
     validateRelatedPartyLoanLimit({
@@ -402,6 +405,36 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, _creat
     // count >= 1 is enforced above, so buildSchedule always returns at least one installment.
     const lastInstallment = schedule[schedule.length - 1]!;
     const firstInstallment = schedule[0]!;
+
+    if (approval) {
+      const activeMember = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM "Member" WHERE id = ${member.id} AND "tenantId" = ${tenantId} AND "isActive" FOR UPDATE`;
+      if (activeMember.length === 0) throw conflict("Anggota sudah tidak aktif.");
+      await tx.$queryRaw`SELECT id FROM "LoanConfig" WHERE id = ${loanConfig.id} AND "tenantId" = ${tenantId} FOR SHARE`;
+      const currentProduct = await tx.loanConfig.findFirst({ where: { id: loanConfig.id, tenantId } });
+      if (JSON.stringify(currentProduct) !== JSON.stringify(loanConfig))
+        throw conflict("Produk pinjaman berubah. Ajukan permintaan baru.");
+      const active = await tx.loan.findMany({
+        where: { tenantId, memberId: member.id, status: { in: ["ACTIVE", "PENDING"] } },
+        orderBy: { id: "asc" }, select: { id: true, remainingAmount: true }
+      });
+      const summary = {
+        member: member.fullName, product: loanConfig.name, principal: data.principalAmount.toString(),
+        total: calc.totalAmount.toString(), rate: effectiveRate, count, frequency,
+        disbursedAt: disbursedAt.toISOString().slice(0, 10),
+        firstInstallment: firstInstallment.principalDue.plus(firstInstallment.interestDue).toString(),
+        firstDueAt: firstInstallment.dueDate.toISOString().slice(0, 10),
+        maturityDate: lastInstallment.dueDate.toISOString().slice(0, 10),
+        ...(data.rateNote ? { rateNote: data.rateNote } : {}),
+        ...(data.notes ? { notes: data.notes } : {}),
+        force: data.force, acknowledgeBmpp: data.acknowledgeBmpp
+      };
+      const fingerprint = createHash("sha256").update(JSON.stringify({
+        summary, schedule, active, loanConfig
+      })).digest("hex");
+      const prepared = { unitId, fingerprint, summary };
+      if ("request" in approval) return approval.request(tx, prepared);
+      await approval.approve(tx, prepared);
+    }
 
     const loan = await tx.loan.create({
       data: {
