@@ -7,23 +7,29 @@ import { AuthenticatorCancelled } from "@/features/onboarding/components/useAuth
 
 const endpoint = "/platform/security/staff-mfa";
 const queryKey = ["platform", "security", "staff-mfa"] as const;
-type StaffMfaPolicy = { required: boolean };
+type StaffMfaPolicy = { required: boolean; cleanupPending: boolean; ordinaryOnlyOff: boolean };
 
 export function StaffMfaSettings() {
   const client = useQueryClient();
   const verification = useFinancialVerification();
-  const policy = useQuery({ queryKey, queryFn: () => apiFetch<StaffMfaPolicy>(endpoint) });
+  const policy = useQuery({
+    queryKey,
+    queryFn: () => apiFetch<StaffMfaPolicy>(endpoint),
+    refetchInterval: (query) => query.state.data?.cleanupPending ? 15_000 : false
+  });
   const change = useMutation({
     mutationFn: async (required: boolean) => apiPut<StaffMfaPolicy>(endpoint, { required, idToken: await verification.verify() }),
     onSuccess: (data) => { client.setQueryData(queryKey, data); }
   });
+
+  const settings = policy.data;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Autentikator staf</CardTitle>
         <CardDescription>
-          Atur apakah admin platform, admin koperasi, dan staf yang mengelola akses wajib memakai kode autentikator saat masuk.
+          Saat dinonaktifkan untuk staf biasa, akun email dan kata sandi kembali bisa masuk tanpa kode. Admin platform dan petugas pencairan tetap memakai autentikator.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -34,13 +40,23 @@ export function StaffMfaSettings() {
             <Button type="button" variant="outline" onClick={() => void policy.refetch()}>Coba lagi</Button>
           </div>
         )}
-        {policy.data && (
+        {settings && (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-sm font-medium">{policy.data.required ? "Wajib" : "Opsional"}</p>
-            <Button type="button" variant="outline" disabled={change.isPending}
-              onClick={() => change.mutate(!policy.data.required)}>
-              {policy.data.required ? "Jadikan opsional" : "Wajibkan autentikator"}
-            </Button>
+            <p role="status" className="text-sm font-medium">
+              {settings.required ? "Wajib" : settings.ordinaryOnlyOff ? "Nonaktif untuk staf biasa" : "Opsional"}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {!settings.required && (
+                <Button type="button" variant="outline" disabled={change.isPending} onClick={() => change.mutate(true)}>
+                  Wajibkan autentikator
+                </Button>
+              )}
+              {!settings.ordinaryOnlyOff && (
+                <Button type="button" variant="outline" disabled={change.isPending} onClick={() => change.mutate(false)}>
+                  Nonaktifkan untuk staf biasa
+                </Button>
+              )}
+            </div>
           </div>
         )}
         {change.isError && !(change.error instanceof AuthenticatorCancelled) && (
@@ -48,8 +64,11 @@ export function StaffMfaSettings() {
             {change.error instanceof ApiRequestError ? change.error.message : "Pengaturan belum tersimpan. Coba lagi."}
           </p>
         )}
+        {policy.data?.cleanupPending && (
+          <p role="status" className="text-sm text-muted-foreground">Autentikator staf biasa masih diproses. Beberapa akun mungkin masih diminta kode saat masuk.</p>
+        )}
         <p className="text-sm text-muted-foreground">
-          Perubahan memerlukan kode autentikator baru. Akun yang sudah memasang autentikator tetap diminta kode saat masuk.
+          Perubahan memerlukan kode autentikator baru. Staf yang autentikatornya dilepas harus menyiapkannya kembali jika diwajibkan lagi.
         </p>
       </CardContent>
       {verification.dialog}

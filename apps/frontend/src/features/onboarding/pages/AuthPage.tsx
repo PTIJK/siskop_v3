@@ -96,7 +96,7 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
         keepIdentityForSetup = true;
         setSetupRequired(true);
       } else if (!(err instanceof AuthenticatorCancelled)) {
-        const guidance = err instanceof ApiRequestError ? denialGuidance.get(err.message) : firebaseError(err);
+        const guidance = err instanceof ApiRequestError ? denialGuidance.get(err.message) ?? (enrollIntent ? err.message : undefined) : firebaseError(err);
         setError(guidance ?? "Belum dapat masuk. Coba lagi.");
       }
     } finally {

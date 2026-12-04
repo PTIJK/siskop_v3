@@ -1,3 +1,5 @@
+import { approvalProof } from "../auth/fresh-verification.js";
+import { assertStaffTotpEnrollmentAllowed } from "../auth/staff-totp-cleanup.js";
 import { Router } from "express";
 import { forbidden } from "../../lib/errors.js";
 import { handle, limiter, publicJsonGuard } from "../../lib/public-guards.js";
@@ -51,6 +53,12 @@ export function onboardingRoutes(): Router {
       res.json({ success: true, data: await checkReferralCode(String(req.params.code).slice(0, 40)), meta: res.locals.meta });
     })
   );
+
+  router.post("/authenticator-enrollment", limiter(10), handle(async (req, res) => {
+    await assertStaffTotpEnrollmentAllowed(approvalProof.parse(req.body).idToken);
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, data: { allowed: true }, meta: res.locals.meta });
+  }));
 
   for (const path of ["/login", "/firebase-resume"]) {
     router.post(

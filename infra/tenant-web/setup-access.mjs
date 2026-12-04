@@ -33,7 +33,7 @@ await policyBinding(secretUrl, 'roles/secretmanager.secretVersionManager', 'serv
 // Minimal Firebase user-management permissions; no auth-provider configuration access.
 const roleId = 'siskopIdentityProvisioner';
 const roleUrl = `https://iam.googleapis.com/v1/projects/${project}/roles/${roleId}`;
-const permissions = ['firebaseauth.users.create', 'firebaseauth.users.delete', 'firebaseauth.users.get'];
+const permissions = ['firebaseauth.users.create', 'firebaseauth.users.delete', 'firebaseauth.users.get', 'firebaseauth.users.update'];
 const predefined = await cloudRequest('GET', 'https://iam.googleapis.com/v1/roles/firebaseauth.admin');
 if (!permissions.every(permission => predefined.includedPermissions.includes(permission))) throw new Error('Firebase permission definitions changed');
 try { await cloudRequest('GET', roleUrl); }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
-import { staffMfaEnabled } from "../auth/staff-mfa.js";
+import { staffMfaPolicy } from "../auth/staff-mfa.js";
+import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
 import { db } from "../../lib/db.js";
@@ -52,7 +53,12 @@ export function platformRoutes(): Router {
 
   router.get("/security/staff-mfa", handle(async (_req, res) => {
     res.set("Cache-Control", "private, no-store");
-    res.json({ success: true, data: { required: await staffMfaEnabled() }, meta: res.locals.meta });
+    const policy = await staffMfaPolicy();
+    res.json({ success: true, data: {
+      required: policy?.staffMfaRequired ?? (process.env.STAFF_MFA_REQUIRED === "true"),
+      cleanupPending: policy?.ordinaryTotpCleanupPending ?? false,
+      ordinaryOnlyOff: policy?.staffMfaRequired === false
+    }, meta: res.locals.meta });
   }));
 
   router.put("/security/staff-mfa", handle(async (req, res) => {
@@ -64,14 +70,20 @@ export function platformRoutes(): Router {
     await db.$transaction(async (tx) => {
       await consumeVerification(tx, proof);
       await tx.platformSecuritySetting.upsert({
-        where: { id: "singleton" }, create: { staffMfaRequired: required }, update: { staffMfaRequired: required }
+        where: { id: "singleton" },
+        create: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required },
+        update: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required }
       });
       await recordAudit(tx, {
         action: "platform.staff_mfa.updated", entityType: "PlatformSecuritySetting", entityId: "singleton", after: { required }
       });
     });
     res.set("Cache-Control", "private, no-store");
-    res.json({ success: true, data: { required }, meta: res.locals.meta });
+    const cleanupPending = !required && await reconcileOrdinaryStaffTotp().catch(() => {
+      console.error("Ordinary staff authenticator cleanup could not start");
+      return true;
+    });
+    res.json({ success: true, data: { required, cleanupPending, ordinaryOnlyOff: !required }, meta: res.locals.meta });
   }));
 
   router.get("/tenants/:id/numbering", handle(async (req, res) => {

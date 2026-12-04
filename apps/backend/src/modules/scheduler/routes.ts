@@ -1,3 +1,4 @@
+import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { ErrorCode, type ApiResponse, type SchedulerStatus } from "@siskop/types";
@@ -75,6 +76,13 @@ export function schedulerRoutes(): Router {
       return;
     }
     const data = await identityProvisioner.reconcile();
+    const cleanupPending = await reconcileOrdinaryStaffTotp();
+    if (cleanupPending) {
+      res.status(503).json({
+        success: false, error: { code: ErrorCode.INTERNAL_ERROR, message: "Staff authenticator cleanup needs a retry." }, meta: res.locals.meta
+      } satisfies ApiResponse<never>);
+      return;
+    }
     res.json({ success: true, data, meta: res.locals.meta } satisfies ApiResponse<typeof data>);
   }));
 

@@ -2,12 +2,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { login, sessionFor } from "../src/modules/auth/service.js";
+import { reconcileOrdinaryStaffTotp } from "../src/modules/auth/staff-totp-cleanup.js";
 import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
 import { cleanReferrals, makePartner } from "./referral-fixture.js";
 
-const { proofClock, getUser } = vi.hoisted(() => ({ proofClock: Math.floor(Date.now() / 1000), getUser: vi.fn() }));
+const { proofClock, getUser, getUsers, updateUser } = vi.hoisted(() => ({
+  proofClock: Math.floor(Date.now() / 1000), getUser: vi.fn(), getUsers: vi.fn(), updateUser: vi.fn()
+}));
 vi.mock("../src/modules/onboarding/firebase.js", () => ({
-  firebaseAuth: () => ({ getUser }),
+  firebaseAuth: () => ({ getUser, getUsers, updateUser }),
   verifyFirebaseIdentity: vi.fn(async (proof: string) => {
     const [uid, factor, age] = proof.split(":");
     return { uid, firebaseMfa: factor === "totp", authTime: proofClock - Number(age ?? 0) };
@@ -26,6 +29,8 @@ beforeEach(async () => {
   vi.stubEnv("FINANCIAL_APPROVAL_REQUIRED", "true");
   vi.stubEnv("STAFF_MFA_REQUIRED", "false");
   getUser.mockReset().mockResolvedValue({ disabled: false, multiFactor: { enrolledFactors: [{ factorId: "totp" }] } });
+  getUsers.mockReset().mockResolvedValue({ users: [] });
+  updateUser.mockReset().mockResolvedValue({});
   await db.financialVerification.deleteMany({});
   await db.financialApproval.deleteMany({});
   await cleanReferrals();
@@ -157,9 +162,30 @@ it("keeps a partner's payout account unchanged until another platform admin appr
 });
 
 it("lets an active platform admin change the staff MFA policy only with a fresh, single-use authenticator proof", async () => {
-  const staff = await setupTenant();
-  const admin = await createStaffSession(staff.user.tenantId, "demo", "Super Admin", "security-admin@test.example");
+  const tenantAdmin = await setupTenant();
+  const tenantId = tenantAdmin.user.tenantId;
+  const admin = await createStaffSession(tenantId, "demo", "Super Admin", "security-admin@test.example");
+  const lender = await createStaffSession(tenantId, "demo", "Manager", "lender@test.example");
+  const googleStaff = await createStaffSession(tenantId, "demo", "Teller", "google-staff@test.example");
   await attach(admin, "security-admin", true);
+  await attach(lender, "lender");
+  await attach(googleStaff, "google-staff");
+  await attach(tenantAdmin, "ordinary");
+  const role = await db.role.findUniqueOrThrow({ where: { id: tenantAdmin.user.roleId, tenantId } });
+  const permissions = { ...(role.permissions as Record<string, object>), loans: {} };
+  await db.role.update({ where: { id: role.id, tenantId }, data: { permissions } });
+  const staff = await login("demo", tenantAdmin.user.email, "rahasia123");
+  const enrolled = {
+    uid: "ordinary", disabled: false, providerData: [{ providerId: "password" }],
+    multiFactor: { enrolledFactors: [{ factorId: "totp" }] }
+  };
+  getUsers.mockResolvedValue({ users: [
+    enrolled, { ...enrolled, uid: "google-staff", providerData: [{ providerId: "google.com" }] }
+  ] });
+  getUser.mockImplementation(async (uid: string) => {
+    expect(uid).toBe("ordinary");
+    return enrolled;
+  });
   const passwordSession = await login("demo", admin.user.email, "rahasia123");
   const user = await db.user.findUniqueOrThrow({
     where: { id: admin.user.id }, include: { role: true, unitAssignments: true }
@@ -172,18 +198,35 @@ it("lets an active platform admin change the staff MFA policy only with a fresh,
   const staffSetup = () => call().get("/api/config/setup").set("Authorization", auth(staff));
 
   try {
-    expect((await read()).body.data).toEqual({ required: false });
+    expect((await read()).body.data).toMatchObject({ required: false, ordinaryOnlyOff: false });
     expect((await update(staff, true, "security-admin:totp")).status).toBe(403);
     for (const proof of ["security-admin:password", "security-admin:totp:180", "other:totp"]) {
       expect((await update(passwordSession, true, proof)).body.error.code).toBe("MFA_REQUIRED");
     }
     expect((await staffSetup()).status).toBe(200);
-    expect((await update(passwordSession, true, "security-admin:totp")).body.data).toEqual({ required: true });
+    expect((await update(passwordSession, true, "security-admin:totp")).body.data).toMatchObject({ required: true });
     expect((await staffSetup()).body.error.code).toBe("MFA_REQUIRED");
     await expect(login("demo", staff.user.email, "rahasia123")).rejects.toMatchObject({ code: "MFA_REQUIRED" });
     expect((await update(verifiedSession, false, "security-admin:totp")).status).toBe(409);
-    expect((await read()).body.data).toEqual({ required: true });
-    expect((await update(verifiedSession, false, "security-admin:totp:1")).body.data).toEqual({ required: false });
+    expect((await read()).body.data).toMatchObject({ required: true });
+    updateUser.mockRejectedValueOnce(new Error("Firebase temporarily unavailable"));
+    expect((await update(verifiedSession, false, "security-admin:totp:1")).body.data)
+      .toMatchObject({ required: false, ordinaryOnlyOff: true, cleanupPending: true });
+    expect(await reconcileOrdinaryStaffTotp()).toBe(false);
+    expect(getUsers.mock.lastCall?.[0]).toEqual(expect.arrayContaining([{ uid: "ordinary" }, { uid: "google-staff" }]));
+    expect(getUsers.mock.lastCall?.[0]).not.toEqual(expect.arrayContaining([{ uid: "security-admin" }]));
+    expect(getUsers.mock.lastCall?.[0]).not.toEqual(expect.arrayContaining([{ uid: "lender" }]));
+    expect(updateUser.mock.calls).toEqual([
+      ["ordinary", { multiFactor: { enrolledFactors: [] } }],
+      ["ordinary", { multiFactor: { enrolledFactors: [] } }]
+    ]);
+    expect(await db.auditLog.count({ where: { tenantId, entityId: staff.user.id, action: "platform.staff_totp.removed" } })).toBe(1);
+    expect((await read()).body.data).toMatchObject({ required: false, ordinaryOnlyOff: true });
+    expect((await call().get("/api/platform/security/staff-mfa").set("Authorization", auth(passwordSession))).body.error.code)
+      .toBe("MFA_REQUIRED");
+    expect((await call().get("/api/config/setup").set("Authorization", auth(lender))).body.error.code).toBe("MFA_REQUIRED");
+    expect((await call().post("/api/onboarding/authenticator-enrollment").send({ idToken: "ordinary:password" })).status).toBe(403);
+    expect((await call().post("/api/onboarding/authenticator-enrollment").send({ idToken: "lender:password" })).status).toBe(200);
     expect((await staffSetup()).status).toBe(200);
 
     const audit = await db.auditLog.findMany({

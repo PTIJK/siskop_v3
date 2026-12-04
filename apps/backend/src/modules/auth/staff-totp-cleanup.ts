@@ -1,0 +1,107 @@
+import { PhoneMultiFactorInfo, type UserRecord } from "firebase-admin/auth";
+import type { AuthClaims } from "@siskop/types";
+import { db, type TxClient } from "../../lib/db.js";
+import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { forbidden } from "../../lib/errors.js";
+import { firebaseAuth, verifyFirebaseIdentity } from "../onboarding/firebase.js";
+import { recordAudit } from "../audit-log/service.js";
+import { preservesStaffTotp, staffMfaPolicy } from "./staff-mfa.js";
+
+const SELECT_STAFF = {
+  id: true, tenantId: true, isActive: true, isPlatformAdmin: true, firebaseUid: true,
+  identity: { select: { firebaseUid: true, isActive: true } },
+  role: { select: { permissions: true } }
+} as const;
+type Staff = {
+  id: string; tenantId: string; isActive: boolean; isPlatformAdmin: boolean; firebaseUid: string | null;
+  identity: { firebaseUid: string; isActive: boolean } | null;
+  role: { permissions: unknown };
+};
+function protectedStaff(user: Staff) {
+  return preservesStaffTotp(user.isPlatformAdmin, user.role.permissions as AuthClaims["permissions"]);
+}
+
+function staffUid(user: Staff) {
+  return user.identity ? user.identity.isActive ? user.identity.firebaseUid : null : user.firebaseUid;
+}
+
+function canClearTotp(users: Staff[], uid: string) {
+  return users.some((user) => user.isActive && staffUid(user) === uid) && !users.some(protectedStaff);
+}
+
+function staffForFirebaseUid(tx: TxClient, uid: string) {
+  return withoutTenantScope(() => tx.user.findMany({
+    where: { OR: [{ firebaseUid: uid }, { identity: { firebaseUid: uid } }] }, select: SELECT_STAFF
+  }));
+}
+
+export async function assertStaffTotpEnrollmentAllowed(idToken: string): Promise<void> {
+  if ((await staffMfaPolicy())?.staffMfaRequired !== false) return;
+  const identity = await verifyFirebaseIdentity(idToken);
+  const staff = await staffForFirebaseUid(db, identity.uid);
+  if (canClearTotp(staff, identity.uid))
+    throw forbidden("Autentikator dinonaktifkan untuk akun ini. Masuk dengan email dan kata sandi.");
+}
+
+async function clearOrdinaryTotp(tx: TxClient, candidate: UserRecord): Promise<void> {
+  // The policy lock prevents a completed switch back to On from racing a Firebase update.
+  const [policy] = await tx.$queryRaw<{ staffMfaRequired: boolean }[]>`
+    SELECT "staffMfaRequired" FROM "PlatformSecuritySetting" WHERE id = 'singleton' FOR UPDATE
+  `;
+  if (policy?.staffMfaRequired !== false) return;
+  // Keep the matched staff rows and their roles stable during the provider update.
+  await tx.$queryRaw`
+    SELECT u.id FROM "User" u JOIN "Role" r ON r.id = u."roleId"
+    WHERE u."firebaseUid" = ${candidate.uid} OR u."identityId" IN (
+      SELECT id FROM "AccountIdentity" WHERE "firebaseUid" = ${candidate.uid}
+    ) FOR SHARE OF u, r
+  `;
+  const staff = await staffForFirebaseUid(tx, candidate.uid);
+  if (!canClearTotp(staff, candidate.uid)) return;
+  const account = await firebaseAuth().getUser(candidate.uid);
+  if (account.disabled || !account.providerData.some((provider) => provider.providerId === "password")) return;
+  const factors = account.multiFactor?.enrolledFactors ?? [];
+  const retained = factors.filter((factor) => factor.factorId !== "totp");
+  if (retained.length === factors.length) return;
+  // Phone factors have an editable SDK shape. Refuse an unfamiliar factor to preserve it.
+  const phoneFactors = retained.filter((factor) => factor instanceof PhoneMultiFactorInfo);
+  if (phoneFactors.length !== retained.length) throw new Error("Unsupported retained MFA factor");
+  const target = staff.find((user) => user.isActive && staffUid(user) === account.uid)!;
+  await withoutTenantScope(() => recordAudit(tx, { action: "platform.staff_totp.removed", entityType: "User", entityId: target.id }, {
+    tenantId: target.tenantId, actorUserId: null, requestId: crypto.randomUUID()
+  }));
+  await firebaseAuth().updateUser(account.uid, { multiFactor: {
+    enrolledFactors: phoneFactors.map(({ uid, phoneNumber, displayName, enrollmentTime, factorId }) =>
+      ({ uid, phoneNumber, displayName, enrollmentTime, factorId }))
+  } });
+}
+
+export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
+  if ((await staffMfaPolicy())?.staffMfaRequired !== false) return false;
+  const staff = await withoutTenantScope(() => db.user.findMany({ select: SELECT_STAFF }));
+  const protectedUids = new Set(staff.filter(protectedStaff)
+    .flatMap((user) => [user.firebaseUid, user.identity?.firebaseUid]));
+  const uids = [...new Set(staff.filter((user) => user.isActive).map(staffUid))]
+    .filter((uid): uid is string => Boolean(uid) && !protectedUids.has(uid));
+  let pending = false;
+  const deadline = Date.now() + 20_000;
+  for (let from = 0; from < uids.length; from += 100) {
+    const { users } = await firebaseAuth().getUsers(uids.slice(from, from + 100).map((uid) => ({ uid })));
+    for (const account of users) {
+      if (account.disabled || !account.providerData.some((provider) => provider.providerId === "password") ||
+          !account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")) continue;
+      if (Date.now() >= deadline) { pending = true; break; }
+      try {
+        await db.$transaction((tx) => clearOrdinaryTotp(tx, account), { timeout: 8000 });
+      } catch {
+        pending = true;
+        console.error("Ordinary staff authenticator cleanup failed");
+      }
+    }
+    if (Date.now() >= deadline && from + 100 < uids.length) { pending = true; break; }
+  }
+  await db.platformSecuritySetting.updateMany({
+    where: { id: "singleton", staffMfaRequired: false }, data: { ordinaryTotpCleanupPending: pending }
+  });
+  return pending;
+}

@@ -126,9 +126,20 @@ NexCoop uses Firebase Authentication with Identity Platform for authenticator
 app codes (TOTP). In **Admin platform → Autentikator staf**, a platform admin
 can require TOTP for platform and koperasi administrators and for staff who
 can change users, roles, or configuration. Each change needs a fresh code and
-is recorded in the audit log. The explicit setting overrides the
-`STAFF_MFA_REQUIRED` environment default. Accounts already enrolled in Firebase
-continue to receive an authenticator prompt when the policy is optional.
+is recorded in the audit log. Until a platform admin makes a choice, the
+`STAFF_MFA_REQUIRED` environment default applies and existing enrollments are
+preserved.
+
+**Nonaktifkan untuk staf biasa** removes TOTP from ordinary staff accounts
+that have an email/password credential. It keeps TOTP for platform admins and
+staff allowed to request or approve disbursements. Other factors and accounts
+without a password credential are preserved. Staff whose TOTP was removed
+must enroll again if TOTP is subsequently required for them. Cleanup starts
+when the setting is saved and the identity recovery scheduler retries it
+every 15 minutes. Ordinary staff cannot enroll through NexCoop while Off is
+active. Before using Off in production, verify that the dedicated SISKOP
+runtime role includes `firebaseauth.users.update` and that the identity
+recovery scheduler is enabled.
 
 Before requiring TOTP, verify enrollment and recovery for privileged staff.
 While TOTP is required, the API rejects privileged sessions without a verified

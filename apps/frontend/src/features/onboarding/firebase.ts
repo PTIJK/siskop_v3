@@ -1,3 +1,4 @@
+import { onboardingApi } from "./api";
 import { initializeApp } from "firebase/app";
 import {
   initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
@@ -67,6 +68,7 @@ export async function identityToken(
 export async function setUpAuthenticator(requestCode: RequestAuthenticatorCode) {
   const user = auth.currentUser;
   if (!user) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+  await onboardingApi("/authenticator-enrollment", { idToken: await user.getIdToken() });
   if (!user.emailVerified) {
     await sendEmailVerification(user);
     return "verify-email";
