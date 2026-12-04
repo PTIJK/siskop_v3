@@ -23,9 +23,14 @@ export function staffMfaPolicy() {
   return db.platformSecuritySetting.findUnique({ where: { id: "singleton" } });
 }
 
+export function staffMfaDefault() {
+  if (process.env.SISKOP_HOSTING === "contabo") return "ordinary-off";
+  return process.env.STAFF_MFA_REQUIRED === "true" ? "required" : "optional";
+}
+
 export async function staffMfaEnabled(): Promise<boolean> {
   const policy = await staffMfaPolicy();
-  return policy?.staffMfaRequired ?? (process.env.STAFF_MFA_REQUIRED === "true");
+  return policy?.staffMfaRequired ?? (staffMfaDefault() === "required");
 }
 
 export async function assertStaffMfa(
@@ -37,11 +42,14 @@ export async function assertStaffMfa(
   const preservesTotp = preservesStaffTotp(role === "super_admin", permissions);
   if (role !== "tenant_admin" && !preservesTotp) return;
   const policy = await staffMfaPolicy();
-  if (policy ? preservesTotp || policy.staffMfaRequired : process.env.STAFF_MFA_REQUIRED === "true") throw mfaRequired();
+  const defaultMode = staffMfaDefault();
+  const required = policy ? preservesTotp || policy.staffMfaRequired
+    : defaultMode === "required" || (defaultMode === "ordinary-off" && preservesTotp);
+  if (required) throw mfaRequired();
 }
 
 export async function assertAuthenticatorVerified(firebaseMfa?: boolean): Promise<void> {
-  if (firebaseMfa !== true && ((await staffMfaPolicy()) !== null || process.env.STAFF_MFA_REQUIRED === "true")) throw mfaRequired();
+  if (firebaseMfa !== true && ((await staffMfaPolicy()) !== null || staffMfaDefault() !== "optional")) throw mfaRequired();
 }
 
 function mfaRequired() {

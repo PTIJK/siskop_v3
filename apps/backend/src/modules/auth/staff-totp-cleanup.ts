@@ -3,9 +3,9 @@ import type { AuthClaims } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { forbidden } from "../../lib/errors.js";
-import { firebaseAuth, verifyFirebaseIdentity } from "../onboarding/firebase.js";
+import { firebaseAuth, requireFirebaseUserUpdatePermission, verifyFirebaseIdentity } from "../onboarding/firebase.js";
 import { recordAudit } from "../audit-log/service.js";
-import { preservesStaffTotp, staffMfaPolicy } from "./staff-mfa.js";
+import { preservesStaffTotp, staffMfaDefault, staffMfaPolicy } from "./staff-mfa.js";
 
 const SELECT_STAFF = {
   id: true, tenantId: true, isActive: true, isPlatformAdmin: true, firebaseUid: true,
@@ -36,7 +36,9 @@ function staffForFirebaseUid(tx: TxClient, uid: string) {
 }
 
 export async function assertStaffTotpEnrollmentAllowed(idToken: string): Promise<void> {
-  if ((await staffMfaPolicy())?.staffMfaRequired !== false) return;
+  const policy = await staffMfaPolicy();
+  const ordinaryOff = policy ? !policy.staffMfaRequired : staffMfaDefault() === "ordinary-off";
+  if (!ordinaryOff) return;
   const identity = await verifyFirebaseIdentity(idToken);
   const staff = await staffForFirebaseUid(db, identity.uid);
   if (canClearTotp(staff, identity.uid))
@@ -78,7 +80,15 @@ async function clearOrdinaryTotp(tx: TxClient, uid: string, version: number): Pr
 }
 
 export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
-  const policy = await staffMfaPolicy();
+  let policy = await staffMfaPolicy();
+  if (!policy && staffMfaDefault() === "ordinary-off") {
+    await requireFirebaseUserUpdatePermission();
+    policy = await db.platformSecuritySetting.upsert({
+      where: { id: "singleton" },
+      create: { staffMfaRequired: false, ordinaryTotpCleanupPending: true },
+      update: {}
+    });
+  }
   if (policy?.staffMfaRequired !== false || !policy.ordinaryTotpCleanupPending) return false;
   const staff = await withoutTenantScope(() => db.user.findMany({ select: SELECT_STAFF }));
   const protectedUids = new Set(staff.filter(protectedStaff)

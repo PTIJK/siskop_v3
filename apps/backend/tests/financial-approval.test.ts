@@ -259,3 +259,52 @@ it("lets an active platform admin change the staff MFA policy only with a fresh,
     await db.platformSecuritySetting.deleteMany({});
   }
 });
+
+it("defaults the Contabo release to ordinary-staff Off and clears existing TOTP only after the permission check", async () => {
+  const platform = await setupTenant();
+  const tenantId = platform.user.tenantId;
+  const approver = await createStaffSession(tenantId, "demo", "Manager", "default-approver@test.example");
+  const ordinary = await createStaffSession(tenantId, "demo", "Viewer", "default-ordinary@test.example");
+  await attach(platform, "default-platform", true);
+  await attach(approver, "default-approver");
+  await attach(ordinary, "default-ordinary");
+  const platformUser = await db.user.findUniqueOrThrow({
+    where: { id: platform.user.id }, include: { role: true, unitAssignments: true }
+  });
+  const verified = await sessionFor(platformUser, proofClock, true);
+  const read = () => call().get("/api/platform/security/staff-mfa").set("Authorization", auth(verified));
+  const status = (cleanupPending: boolean) => ({ required: false, ordinaryOnlyOff: true, cleanupPending });
+  vi.stubEnv("SISKOP_HOSTING", "contabo");
+  try {
+    expect((await read()).body.data).toEqual(status(true));
+    await expect(sessionFor(platformUser)).rejects.toMatchObject({ code: "MFA_REQUIRED" });
+    await expect(login("demo", approver.user.email, "rahasia123")).rejects.toMatchObject({ code: "MFA_REQUIRED" });
+    expect((await call().post("/api/onboarding/authenticator-enrollment")
+      .send({ idToken: "default-ordinary:password" })).status).toBe(403);
+
+    requireFirebaseUserUpdatePermission.mockRejectedValueOnce(conflict("Firebase update permission missing"));
+    await expect(reconcileOrdinaryStaffTotp()).rejects.toThrow("Firebase update permission missing");
+    expect(await db.platformSecuritySetting.findUnique({ where: { id: "singleton" } })).toBeNull();
+    expect(getUsers).not.toHaveBeenCalled();
+
+    const enrolled = {
+      uid: "default-ordinary", disabled: false, providerData: [{ providerId: "password" }],
+      multiFactor: { enrolledFactors: [{ factorId: "totp" }] }
+    };
+    getUsers.mockResolvedValue({ users: [enrolled] });
+    getUser.mockResolvedValue(enrolled);
+
+    expect(await reconcileOrdinaryStaffTotp()).toBe(false);
+    expect(getUsers.mock.calls).toEqual([[[{ uid: enrolled.uid }]]]);
+    expect(updateUser.mock.calls).toEqual([[enrolled.uid, { multiFactor: { enrolledFactors: [] } }]]);
+    expect((await read()).body.data).toEqual(status(false));
+    await expect(login("demo", ordinary.user.email, "rahasia123")).resolves.toMatchObject({ user: { id: ordinary.user.id } });
+
+    await db.platformSecuritySetting.update({ where: { id: "singleton" }, data: { staffMfaRequired: true } });
+    expect(await reconcileOrdinaryStaffTotp()).toBe(false);
+    expect((await read()).body.data).toMatchObject({ required: true, ordinaryOnlyOff: false });
+    expect(updateUser).toHaveBeenCalledTimes(1);
+  } finally {
+    await db.platformSecuritySetting.deleteMany({});
+  }
+});

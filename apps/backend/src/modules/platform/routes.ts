@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
 import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
-import { staffMfaPolicy } from "../auth/staff-mfa.js";
+import { staffMfaDefault, staffMfaPolicy } from "../auth/staff-mfa.js";
 import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
@@ -55,10 +55,12 @@ export function platformRoutes(): Router {
   router.get("/security/staff-mfa", handle(async (_req, res) => {
     res.set("Cache-Control", "private, no-store");
     const policy = await staffMfaPolicy();
+    const defaultMode = staffMfaDefault();
+    const ordinaryOnlyOff = policy ? !policy.staffMfaRequired : defaultMode === "ordinary-off";
     res.json({ success: true, data: {
-      required: policy?.staffMfaRequired ?? (process.env.STAFF_MFA_REQUIRED === "true"),
-      cleanupPending: policy?.ordinaryTotpCleanupPending ?? false,
-      ordinaryOnlyOff: policy?.staffMfaRequired === false
+      required: policy?.staffMfaRequired ?? (defaultMode === "required"),
+      cleanupPending: policy?.ordinaryTotpCleanupPending ?? ordinaryOnlyOff,
+      ordinaryOnlyOff
     }, meta: res.locals.meta });
   }));
 
