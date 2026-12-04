@@ -69,10 +69,16 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
     if (busy.current || configUnavailable) return;
     busy.current = true;
     const password = String(new FormData(event.currentTarget).get("password") ?? "");
-    setOperation("signin"); setRecovery(null); setError(""); setNoAccess(false); setSetupRequired(false); setSetupNotice("");
+    const enrollIntent = !resume && (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "enroll";
+    setOperation(enrollIntent ? "enroll" : "signin");
+    setRecovery(null); setError(""); setNoAccess(false); setSetupRequired(false); setSetupNotice("");
     let keepIdentityForSetup = false;
     try {
       const idToken = await authenticator.token(method, email.trim(), password);
+      if (enrollIntent) {
+        await prepareAuthenticator();
+        return;
+      }
       const result: OnboardingSignInResponse | StaffLoginResult = centralEntry && accessConfig.data?.enabled
         ? await accessApi<StaffLoginResult>("/login", { idToken })
         : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", { idToken });
@@ -98,17 +104,22 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
       finally { busy.current = false; setOperation(null); }
     }
   }
+  async function prepareAuthenticator() {
+    const result = await authenticator.enroll();
+    setSetupRequired(false);
+    setSetupNotice(result === "verify-email"
+      ? "Buka tautan verifikasi di email Anda, lalu pilih Siapkan autentikator lagi."
+      : result === "already-enrolled"
+        ? "Autentikator sudah aktif. Pilih Masuk untuk membuka akun."
+        : "Autentikator aktif. Pilih Masuk dan gunakan kode terbaru dari aplikasi.");
+  }
   async function enroll() {
     if (busy.current) return;
     busy.current = true;
     setOperation("enroll");
     setError("");
     try {
-      const result = await authenticator.enroll();
-      setSetupRequired(false);
-      setSetupNotice(result === "verify-email"
-        ? "Periksa email verifikasi Anda. Setelah membuka tautan, masuk kembali untuk menyiapkan autentikator."
-        : "Autentikator berhasil disiapkan. Masuk kembali dengan kode dari aplikasi.");
+      await prepareAuthenticator();
       await clearFirebaseIdentity();
     } catch (err) {
       if (!(err instanceof AuthenticatorCancelled)) {
@@ -238,6 +249,11 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
             <Button type="submit" size="lg" className="w-full" disabled={pending || configUnavailable} loading={operation === "signin"}>
               {operation === "signin" ? <span role="status">Memeriksa…</span> : <>{method === "google" ? "Lanjutkan dengan Google" : "Masuk"} <ArrowUpRight aria-hidden="true" /></>}
             </Button>
+            {!resume && !setupRequired && (
+              <Button type="submit" value="enroll" variant="outline" className="w-full" disabled={pending || configUnavailable}>
+                Siapkan autentikator
+              </Button>
+            )}
           </form>
 
           <div className="mt-6 space-y-2 text-[13px] text-muted-foreground">

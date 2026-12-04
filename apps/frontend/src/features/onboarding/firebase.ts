@@ -44,7 +44,7 @@ export async function identityToken(
     const credential = method === "google"
       ? await signInWithPopup(auth, google)
       : await passwordCredential(email, password, register);
-    return await credential.user.getIdToken();
+    return await credential.user.getIdToken(true);
   } catch (error) {
     if (code(error) !== "auth/multi-factor-auth-required" || !requestCode) throw error;
     const resolver = getMultiFactorResolver(auth, error as MultiFactorError);
@@ -72,6 +72,7 @@ export async function setUpAuthenticator(requestCode: RequestAuthenticatorCode) 
     return "verify-email";
   }
   const factors = multiFactor(user);
+  if (factors.enrolledFactors.some((factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)) return "already-enrolled";
   const secret = await TotpMultiFactorGenerator.generateSecret(await factors.getSession());
   await requestCode({
     title: "Siapkan aplikasi autentikator",
