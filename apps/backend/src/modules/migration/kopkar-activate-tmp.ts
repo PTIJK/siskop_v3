@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { KOPKAR_RAT_TENANT_ID } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { conflict, forbidden } from "../../lib/errors.js";
-import { generateAccountNumbers } from "../../lib/id-generator.js";
+import { lockMemberNumbering } from "../../lib/id-generator.js";
 import { parseDateKey } from "../../lib/operating-calendar.js";
 import { assertQuota } from "../../lib/pricing/entitlements.js";
 import { getEffectiveUnitIds } from "../../lib/unit-access.js";
@@ -14,6 +14,7 @@ export async function activateKopkarTmpMembers(tenantId: string, userId: string,
   if (tenantId !== KOPKAR_RAT_TENANT_ID) throw forbidden("Aktivasi ini khusus Kopkar UM Surabaya.");
   const allowedUnits = await getEffectiveUnitIds(userId, tenantId);
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
     const drafts = await listProvisionalKopkarMembers(tenantId, tx);
     if (!drafts.length) return { activated: 0, needsMatch: 0 };
@@ -31,10 +32,10 @@ export async function activateKopkarTmpMembers(tenantId: string, userId: string,
     const needsMatch = drafts.length - members.length;
     if (!members.length) return { activated: 0, needsMatch };
     await assertQuota(tx, tenantId, "MEMBERS", { adding: members.length });
-    const accountNumbers = await generateAccountNumbers(tx, members.length);
+    await lockMemberNumbering(tx, tenantId);
     const created = await tx.member.createManyAndReturn({
-      data: members.map((member, index) => ({
-        tenantId, memberId: member.temporaryId, accountNumber: accountNumbers[index]!, fullName: member.fullName,
+      data: members.map((member) => ({
+        tenantId, memberId: member.temporaryId, fullName: member.fullName,
         nik: member.nik, birthDate: member.birthDate ? parseDateKey(member.birthDate) : null,
         address: member.address ?? "", birthPlace: member.birthPlace ?? "", occupation: member.occupation ?? "",
         isActive: true, identityUnverified: true

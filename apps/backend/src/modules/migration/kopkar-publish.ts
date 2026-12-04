@@ -5,7 +5,7 @@ import { KOPKAR_RAT_TENANT_ID, type RatPublishKind, type RatPublishOptions, type
 import { z } from "zod";
 import { db, type TxClient } from "../../lib/db.js";
 import { conflict, forbidden, validationError } from "../../lib/errors.js";
-import { generateAccountNumber, generateMemberId } from "../../lib/id-generator.js";
+import { generateMemberId, withNumberingRetry } from "../../lib/id-generator.js";
 import { createJournalEntry } from "../../lib/journal.js";
 import { getKOLCategory } from "../../lib/kol.js";
 import { businessDate, dateKey, endOfBusinessDay, parseDateKey, startOfBusinessDay } from "../../lib/operating-calendar.js";
@@ -267,7 +267,8 @@ export async function executeRatPublish(actor: Actor, input: Batch, token: strin
 
   const { tenantId, userId } = actor;
   const [source, units] = await Promise.all([loadRatPublishSource(), getEffectiveUnitIds(userId, tenantId)]);
-  return db.$transaction(async (tx) => {
+  return withNumberingRetry(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
     const previous = await tx.kopkarRatPublication.findMany({
       where: { tenantId, kind: input.kind, batchHash, publishedBy: userId, sourceRow: { in: input.rows.map((r) => r.sourceRow) } },
@@ -294,7 +295,7 @@ export async function executeRatPublish(actor: Actor, input: Batch, token: strin
           const { birthDate, ...identity } = item.identity;
           const member = await tx.member.create({ data: {
             tenantId, ...identity, birthDate: parseDateKey(birthDate),
-            memberId: await generateMemberId(tenantId, tenant.slug, tx), accountNumber: await generateAccountNumber(tx)
+            memberId: await generateMemberId(tenantId, tenant.slug, tx)
           }, select: { id: true } });
           recordId = member.id;
           await tx.unitMembership.create({ data: { memberId: recordId, unitId: input.unitId } });
@@ -349,7 +350,7 @@ export async function executeRatPublish(actor: Actor, input: Batch, token: strin
       ...(input.kind === "member" ? {} : { cutoffDate: input.cutoffDate, offsetAccountId: input.offsetAccountId, verificationRef: input.verificationRef })
     } });
     return { rows, alreadyPublished: false };
-  }, { isolationLevel: "Serializable", timeout: 30000 }).catch((error: unknown) => {
+  }, "Serializable").catch((error: unknown) => {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) {
       throw conflict("Data berubah saat batch diterbitkan. Coba lagi atau periksa ulang.");
     }

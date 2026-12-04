@@ -9,6 +9,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { ErrorCode } from "@siskop/types";
 import { AppError } from "./lib/errors.js";
@@ -156,6 +157,15 @@ export function createApp(): Express {
         meta: envelopeMeta
       });
       return;
+    }
+
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      const dbMessage = String(err.meta?.message ?? err.meta?.database_error ?? err.message);
+      if (/NUMBERING_(CODE|SEQUENCE)_EXHAUSTED/.test(dbMessage)) {
+        err = new AppError(ErrorCode.CONFLICT, "Kapasitas penomoran rekening anggota habis");
+      } else if (/NUMBERING_(NOT_PROVISIONED|COLLISION_LIMIT|ALLOCATOR_REQUIRED)/.test(dbMessage)) {
+        err = new AppError(ErrorCode.NUMBERING_UNAVAILABLE, "Penomoran rekening anggota belum tersedia");
+      }
     }
 
     if (err instanceof AppError) {

@@ -15,6 +15,9 @@ export const memberFieldsSchema = z.object({
 });
 
 export const createMemberSchema = memberFieldsSchema.extend({
+  accountNumber: z.never().optional(),
+  canonicalAccountNumber: z.never().optional(),
+  accountNumberVersion: z.never().optional(),
   isPengurus: z.boolean().default(false),
   isPengawas: z.boolean().default(false),
   // Koperasi pasar plan F3 — a pasar trader's kind of goods. Staff-only, like

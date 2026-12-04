@@ -52,7 +52,8 @@ export function registrationRoutes(): Router {
     handle(async (req, res) => {
       const auth = authClaims(req);
       const member = await approveRegistrationRequest(auth.tenantId, requireParam(req, "id"), auth.userId);
-      res.json({ success: true, data: member, meta: res.locals.meta });
+      const { passwordHash: _passwordHash, ...profile } = member;
+      res.json({ success: true, data: profile, meta: res.locals.meta });
     })
   );
 

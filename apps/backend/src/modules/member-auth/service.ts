@@ -28,11 +28,13 @@ export function defaultPasswordFromBirthDate(birthDate: Date): string {
   return `${day}${month}${year}`;
 }
 
-function toProfile(member: { id: string; memberId: string; accountNumber: string; fullName: string; mustChangePassword: boolean }): MemberProfile {
+function toProfile(member: { id: string; memberId: string; accountNumber: string; canonicalAccountNumber?: string | null; fullName: string; mustChangePassword: boolean }): MemberProfile {
   return {
     id: member.id,
     memberId: member.memberId,
     accountNumber: member.accountNumber,
+    canonicalAccountNumber: member.canonicalAccountNumber ?? null,
+    accountNumberVersion: member.accountNumber === member.canonicalAccountNumber ? "V1" : "LEGACY",
     fullName: member.fullName,
     mustChangePassword: member.mustChangePassword
   };

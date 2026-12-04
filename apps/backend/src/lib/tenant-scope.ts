@@ -9,6 +9,9 @@ import { Prisma } from "@prisma/client";
  */
 const TENANT_SCOPED_MODELS = new Set<Prisma.ModelName>([
   "CooperativeUnit",
+  "CooperativeNumberRegistry",
+  "TenantMemberIdCounter",
+  "MemberCreationRequest",
   "TenantSlugReservation",
   "TenantSlugChange",
   "Role",

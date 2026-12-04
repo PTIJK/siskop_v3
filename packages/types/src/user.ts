@@ -145,6 +145,8 @@ export interface MemberProfile {
   id: string;
   memberId: string;
   accountNumber: string;
+  canonicalAccountNumber?: string | null;
+  accountNumberVersion?: "LEGACY" | "V1";
   fullName: string;
   mustChangePassword: boolean;
 }

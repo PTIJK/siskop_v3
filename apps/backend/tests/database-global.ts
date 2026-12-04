@@ -52,6 +52,9 @@ export default async function setup({ provide }: GlobalSetupContext) {
         if (tables.length) await isolated.$executeRawUnsafe(
           `TRUNCATE TABLE ${tables.map(row => `${quoted(schema)}.${quoted(row.tablename)}`).join(", ")} RESTART IDENTITY CASCADE`
         );
+        if (tables.some(row => row.tablename === "CooperativeCodeCounter")) {
+          await isolated.$executeRaw`INSERT INTO "CooperativeCodeCounter" ("id", "lastCode") VALUES (1, 0)`;
+        }
       } finally { await isolated.$disconnect(); }
       urls.push(url.toString());
     }

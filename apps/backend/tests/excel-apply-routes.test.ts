@@ -1,3 +1,4 @@
+import { enrollNumbering } from "../src/lib/account-numbering-operations.js";
 import ExcelJS from "exceljs";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -196,6 +197,7 @@ it("rejects expired, stale and cross-tenant confirmations, then handles simultan
   const admin = await setupTenant({ slug: "excel-confirm-edge", registrationNo: "EXCEL-CONFIRM-EDGE" });
   const other = await setupTenant({ slug: "excel-confirm-other", registrationNo: "EXCEL-CONFIRM-OTHER", adminEmail: "other-confirm@example.test" });
   const tenantId = admin.user.tenantId;
+  const code = await db.$transaction(tx => enrollNumbering(tx, tenantId));
   try {
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
     const workbook = new ExcelJS.Workbook();
@@ -237,6 +239,8 @@ it("rejects expired, stale and cross-tenant confirmations, then handles simultan
     for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(200);
     expect(results[0]!.body.data.id).toBe(results[1]!.body.data.id);
     expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    const numbered = await db.member.findMany({ where: { tenantId }, select: { canonicalAccountNumber: true } });
+    expect(numbered.every(row => row.canonicalAccountNumber?.startsWith(code))).toBe(true);
     expect(await db.excelImportReceipt.count({ where: { tenantId, draftId: uploaded.body.data.id } })).toBe(1);
   } finally {
     await db.tenant.deleteMany({ where: { id: { in: [tenantId, other.user.tenantId] } } });
@@ -267,7 +271,7 @@ it("auto-fills missing member identity fields, matches existing members by name,
     // Pre-existing verified member with TMP-style ID and different legacy number in Excel
     const existingMember = await db.member.create({
       data: {
-        tenantId, memberId: "TMP-0001", accountNumber: "9000000001", fullName: "Drs. Asror",
+        tenantId, memberId: "TMP-9876", accountNumber: "9000000001", fullName: "Drs. Asror",
         nik: "3578990000000001", address: "Surabaya", birthPlace: "Surabaya", birthDate: new Date("1985-01-01"),
         occupation: "Dosen", isActive: true, identityUnverified: false
       }
