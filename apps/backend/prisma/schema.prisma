@@ -961,7 +961,7 @@ model User {
   email           String
   passwordHash    String?
   firebaseUid     String?          @unique
-  identityId      String?
+  identityId      String?          @unique
   identity        AccountIdentity? @relation(fields: [identityId], references: [id])
   authProvider    String?
   name            String
@@ -988,7 +988,6 @@ model User {
   chargePaymentsCreated         ChargePayment[]
 
   @@unique([tenantId, email])
-  @@unique([identityId, tenantId])
   @@index([tenantId])
 }
 
@@ -998,7 +997,7 @@ model AccountIdentity {
   firebaseUid String            @unique
   isActive    Boolean           @default(true)
   createdAt   DateTime          @default(now())
-  users       User[]
+  user        User?
   sessions    IdentitySession[]
 }
 
@@ -1008,6 +1007,7 @@ model IdentitySession {
   identityId String
   identity   AccountIdentity      @relation(fields: [identityId], references: [id], onDelete: Cascade)
   authTime   Int
+  firebaseMfa Boolean            @default(false)
   expiresAt  DateTime
   lastSeenAt DateTime             @default(now())
   attempts   TenantLoginAttempt[]
@@ -2268,4 +2268,29 @@ model NumberingRunItem {
   canonicalNumber String
 
   @@id([runId, memberPk])
+}
+
+model FinancialApproval {
+  id             String    @id @default(cuid())
+  scope          String
+  kind           String
+  targetId       String
+  summary        Json
+  payload        Json
+  requestedBy    String
+  requesterName  String
+  approvedBy     String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+
+  @@index([scope, kind, approvedAt, expiresAt])
+}
+
+model FinancialVerification {
+  firebaseUid String
+  authTime    Int
+
+  @@id([firebaseUid, authTime])
+  @@index([authTime])
 }

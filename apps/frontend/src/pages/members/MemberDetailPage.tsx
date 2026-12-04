@@ -19,6 +19,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Edit, PiggyBank, CreditCard, ArrowDownCircle, ArrowUpCircle, Smartphone, Store, Building2 } from "lucide-react";
 
+import { KtpDocument, useKtpPreview } from "./ktp-preview";
+
 interface MemberDetail extends Member {
   savings: { id: string; savingConfig: { name: string; type: string }; balance: string; isActive: boolean }[];
   loans: {
@@ -50,6 +52,8 @@ export function MemberDetailPage() {
     queryKey: ["members", id],
     queryFn: () => apiFetch<MemberDetail>(`/members/${id}`)
   });
+
+  const ktp = useKtpPreview(ktpLightbox ? member?.ktpPhotoUrl : null);
 
   // Konsumen-gated (not members-gated): "Kredit Toko" is a konsumen-module
   // concept — see api/konsumen.ts's credit endpoints, deliberately reachable
@@ -174,12 +178,7 @@ export function MemberDetailPage() {
               {member.ktpPhotoUrl && (
                 <div className="mt-6">
                   <p className="mb-2 text-xs text-muted-foreground">Foto KTP</p>
-                  <img
-                    src={member.ktpPhotoUrl}
-                    alt="KTP"
-                    className="h-32 w-48 cursor-pointer rounded-md border object-cover hover:opacity-80"
-                    onClick={() => setKtpLightbox(true)}
-                  />
+                  <Button variant="outline" onClick={() => setKtpLightbox(true)}>Lihat dokumen KTP</Button>
                 </div>
               )}
             </CardContent>
@@ -408,7 +407,9 @@ export function MemberDetailPage() {
               <DialogTitle>Foto KTP</DialogTitle>
               <DialogDescription>{member.fullName}. Tekan Esc untuk menutup.</DialogDescription>
             </DialogHeader>
-            <img src={member.ktpPhotoUrl} alt={`Foto KTP ${member.fullName}`} className="max-h-[70vh] w-full rounded-[12px] object-contain" />
+            {ktp?.url
+              ? <KtpDocument url={ktp.url} type={ktp.type} className={ktp.type === "application/pdf" ? "h-[65vh] w-full" : "max-h-[65vh] w-full object-contain"} />
+              : <p role={ktp ? "alert" : "status"}>{ktp ? "Dokumen KTP tidak dapat dimuat." : "Memuat dokumen KTP…"}</p>}
           </DialogContent>
         </Dialog>
       )}

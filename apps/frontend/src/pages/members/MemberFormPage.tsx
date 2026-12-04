@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { KtpDocument, useKtpPreview } from "./ktp-preview";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -45,7 +46,21 @@ export function MemberFormPage() {
   const { toast } = useToast();
   const [apiError, setApiError] = useState("");
   const [ktpFile, setKtpFile] = useState<File | null>(null);
-  const [ktpPreview, setKtpPreview] = useState<string | null>(null);
+  const [storedKtp, setStoredKtp] = useState<string | null>(null);
+  const [localKtp, setLocalKtp] = useState<string | null>(null);
+  const storedPreview = useKtpPreview(storedKtp);
+  const ktpPreview = ktpFile ? localKtp : storedPreview?.url;
+  const ktpType = ktpFile?.type ?? storedPreview?.type;
+
+  useEffect(() => {
+    if (!ktpFile) return;
+    const url = URL.createObjectURL(ktpFile);
+    setLocalKtp(url);
+    return () => {
+      URL.revokeObjectURL(url);
+      setLocalKtp(null);
+    };
+  }, [ktpFile]);
   const [memberInfo, setMemberInfo] = useState<{ memberId: string; accountNumber: string } | null>(null);
   const [isPengurus, setIsPengurus] = useState(false);
   const [isPengawas, setIsPengawas] = useState(false);
@@ -75,7 +90,7 @@ export function MemberFormPage() {
         setIsPengurus(m.isPengurus);
         setIsPengawas(m.isPengawas);
         setMemberInfo({ memberId: m.memberId, accountNumber: m.accountNumber });
-        if (m.ktpPhotoUrl) setKtpPreview(m.ktpPhotoUrl);
+        setStoredKtp(m.ktpPhotoUrl ?? null);
       })
       .catch((err) => {
         const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
@@ -88,7 +103,6 @@ export function MemberFormPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setKtpFile(file);
-    setKtpPreview(URL.createObjectURL(file));
   };
 
   const onSubmit = async (data: MemberForm) => {
@@ -194,14 +208,15 @@ export function MemberFormPage() {
                       onChange={handleKtpChange}
                     />
                   </label>
+                  {storedPreview?.url === null && !ktpFile && <p role="alert" className="text-sm text-destructive">Dokumen KTP tidak dapat dimuat.</p>}
                   {ktpPreview && (
                     <div className="relative">
-                      <img src={ktpPreview} alt="KTP" className="h-20 w-32 rounded-md border object-cover" />
+                      <KtpDocument url={ktpPreview} type={ktpType} className="h-20 w-32 rounded-md border object-cover" />
                       <button
                         type="button"
                         onClick={() => {
                           setKtpFile(null);
-                          setKtpPreview(null);
+                          setStoredKtp(null);
                         }}
                         aria-label="Hapus foto KTP"
                         className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full bg-destructive text-destructive-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

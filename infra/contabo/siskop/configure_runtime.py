@@ -20,7 +20,7 @@ def gcloud(*args):
 def main():
     plain_names = {'NODE_ENV', 'PUBLIC_APP_URL', 'CORS_ORIGIN', 'FIREBASE_PROJECT_ID', 'TENANT_BASE_DOMAIN',
                    'FIREBASE_ACCOUNT_PROVISIONING_ENABLED', 'TENANT_DOMAINS_ENABLED', 'TENANT_DOMAIN_RENAME_ENABLED',
-                   'TENANT_LOGIN_SELECTION_ENABLED', 'TENANT_SWITCHING_ENABLED'}
+                   'TENANT_LOGIN_SELECTION_ENABLED', 'TENANT_SWITCHING_ENABLED', 'STAFF_MFA_REQUIRED', 'FINANCIAL_APPROVAL_REQUIRED'}
     secret_names = {'JWT_SECRET', 'JWT_REFRESH_SECRET', 'XENDIT_SECRET_KEY', 'XENDIT_WEBHOOK_TOKEN',
                     'TENANT_GATEWAY_SECRET', 'SCHEDULER_SECRET', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL'}
     service = json.loads(gcloud('run', 'services', 'describe', 'siskop-staging-api', '--region=asia-southeast2', '--format=json'))

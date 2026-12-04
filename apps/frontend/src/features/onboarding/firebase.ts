@@ -2,7 +2,8 @@ import { initializeApp } from "firebase/app";
 import {
   initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
   GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, connectAuthEmulator
+  signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, connectAuthEmulator,
+  getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator, type MultiFactorError
 } from "firebase/auth";
 
 // This module is loaded only by the lazy registration/login pages. Credentials
@@ -24,13 +25,66 @@ const google = new GoogleAuthProvider();
 google.setCustomParameters({ prompt: "select_account" });
 export type AuthMethod = "password" | "google";
 
-export async function identityToken(method: AuthMethod, email: string, password: string, register = false) {
-  // Invoke the popup immediately from the submit click to preserve browser activation.
-  const credential = method === "google"
-    ? await signInWithPopup(auth, google)
-    : await passwordCredential(email, password, register);
-  return credential.user.getIdToken(true);
+class AuthenticatorUnavailable extends Error {}
+
+export type AuthenticatorChallenge = {
+  title: string;
+  description: string;
+  accounts?: { id: string; label: string }[];
+  setup?: { qrUrl: string; key: string };
+  verify: (value: string, accountId: string) => Promise<string>;
+};
+type RequestAuthenticatorCode = (challenge: AuthenticatorChallenge) => Promise<string>;
+
+export async function identityToken(
+  method: AuthMethod, email: string, password: string, register = false,
+  requestCode?: RequestAuthenticatorCode
+) {
+  try {
+    const credential = method === "google"
+      ? await signInWithPopup(auth, google)
+      : await passwordCredential(email, password, register);
+    return await credential.user.getIdToken();
+  } catch (error) {
+    if (code(error) !== "auth/multi-factor-auth-required" || !requestCode) throw error;
+    const resolver = getMultiFactorResolver(auth, error as MultiFactorError);
+    const accounts = resolver.hints
+      .filter((hint) => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID)
+      .map((hint, index) => ({ id: hint.uid, label: hint.displayName || `Autentikator ${index + 1}` }));
+    if (accounts.length === 0) throw new AuthenticatorUnavailable();
+    return requestCode({
+      title: "Verifikasi dua langkah",
+      description: "Masukkan kode 6 digit dari aplikasi autentikator.",
+      accounts,
+      verify: async (value, accountId) => {
+        const assertion = TotpMultiFactorGenerator.assertionForSignIn(accountId, value);
+        return (await resolver.resolveSignIn(assertion)).user.getIdToken();
+      }
+    });
+  }
 }
+
+export async function setUpAuthenticator(requestCode: RequestAuthenticatorCode) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+  if (!user.emailVerified) {
+    await sendEmailVerification(user);
+    return "verify-email";
+  }
+  const factors = multiFactor(user);
+  const secret = await TotpMultiFactorGenerator.generateSecret(await factors.getSession());
+  await requestCode({
+    title: "Siapkan aplikasi autentikator",
+    description: "Pindai kode QR atau masukkan kunci secara manual, lalu masukkan kode 6 digit dari aplikasi.",
+    setup: { qrUrl: secret.generateQrCodeUrl(user.email ?? "NexCoop", "NexCoop"), key: secret.secretKey },
+    verify: async (value) => {
+      await factors.enroll(TotpMultiFactorGenerator.assertionForEnrollment(secret, value), "NexCoop");
+      return "";
+    }
+  });
+  return "enrolled";
+}
+
 async function passwordCredential(email: string, password: string, register: boolean) {
   if (!register) return signInWithEmailAndPassword(auth, email, password);
   try {
@@ -48,7 +102,10 @@ function code(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
 }
 export function firebaseError(error: unknown): string | null {
+  if (error instanceof AuthenticatorUnavailable) return "Akun ini memerlukan aplikasi autentikator. Hubungi pengelola NexCoop.";
   const messages: Record<string, string> = {
+    "auth/invalid-verification-code": "Kode tidak cocok. Gunakan kode terbaru dari aplikasi autentikator.",
+    "auth/code-expired": "Kode kedaluwarsa. Gunakan kode terbaru dari aplikasi autentikator.",
     "auth/invalid-credential": "Email atau kata sandi tidak cocok. Gunakan metode masuk saat mendaftar.",
     "auth/wrong-password": "Email atau kata sandi tidak cocok.",
     "auth/user-not-found": "Email atau kata sandi tidak cocok.",

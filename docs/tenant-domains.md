@@ -83,6 +83,16 @@ timestamp and history. Firebase network calls happen outside these transactions.
 
 ## Staff and administrator identities
 
+A staff email belongs to one koperasi. PostgreSQL enforces this across
+cooperative staff accounts regardless of email case and also limits each
+Firebase identity to one staff record. Central sign-in opens the assigned
+koperasi directly. Legacy staff can still open their koperasi's `/login/legacy`
+route, and members use `/anggota/login`.
+
+Before rollout, resolve any existing duplicate staff emails or shared
+identities with the affected koperasi. The migration stops on conflicts and
+preserves existing account records.
+
 With `FIREBASE_ACCOUNT_PROVISIONING_ENABLED=true`, staff creation and platform
 creation of admins/koperasi owners first record a generated Firebase UID in
 `IdentityProvisioning`, then create that identity through Firebase Admin. The
@@ -109,6 +119,53 @@ Linked application users are retained; only abandoned UIDs owned by this ledger
 are removed. A late creator cannot commit after recovery claims its operation.
 Provider cleanup failures stay retryable. No password is needed for recovery.
 The runtime's custom IAM role grants Firebase user create/get/delete only.
+
+### Privileged staff MFA
+
+NexCoop uses Firebase Authentication with Identity Platform for authenticator
+app codes (TOTP). NexCoop enforces the verified second factor when
+`STAFF_MFA_REQUIRED=true`. This applies to platform and koperasi administrators
+and to staff who can change users, roles, or configuration. The API rejects
+privileged sessions without TOTP, including existing sessions and legacy
+password-only logins. Member sign-in is separate.
+
+Enable TOTP in the Identity Platform project first. Confirm privileged staff
+can verify their email, set up an authenticator and sign back in on a staging
+workspace. Confirm the operator can recover an account after verifying the
+user's identity and that any legacy privileged accounts have a Firebase sign-in
+path before setting `STAFF_MFA_REQUIRED=true` on the API. Verify a platform
+administrator and a koperasi administrator can sign in and refresh after
+activation. The policy reads only Firebase-verified TOTP claims.
+
+### Financial approvals
+
+Set `FINANCIAL_APPROVAL_REQUIRED=true` after staging verifies MFA enrollment and fresh TOTP for
+at least two eligible staff accounts per koperasi and two platform admins.
+A new member loan disbursement stays pending until a second staff member
+with loan create and update permissions approves it for the same unit.
+Referral partner payout-account changes require a second platform admin.
+Both people verify their identity with a new TOTP sign-in. Verification is
+valid for two minutes and is consumed once. Requests expire after 24 hours.
+The daily scheduler clears bank details from expired payout requests and
+retains the request metadata and audit trail.
+Historical migration opening balances remain in the migration workflow.
+
+### Open books
+
+The first-login guide reviews the registered cooperative profile, account
+mappings, and SHU rules where the subscription includes them. Excel imports
+can be applied in multiple groups without opening the books. A setup
+administrator compares the imported member count, savings balance, and
+remaining loan principal against the old books, reviews the trial balance,
+and confirms **Buka buku**. A workspace with no opening data can open directly.
+The API blocks live financial posting until opening is recorded in the audit log.
+Opening adjustments and Excel import remain available during the final setup step.
+When financial approval is enabled and loan products are configured, the API
+also checks for two eligible TOTP-enrolled staff sharing an active unit.
+One-seat trials can open their books. Loan disbursement stays blocked on the
+one-seat trial even if financial approval is disabled globally. For paid
+workspaces with financial approval enabled, NexCoop checks the selected loan
+unit before submission and checks it again before approval.
 
 ## Local verification
 

@@ -1,7 +1,8 @@
+import { FinancialApprovalList, useApprovalQueue } from "@/features/financial-approval/FinancialApprovalList";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { LoanConfig } from "@siskop/types";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InstallmentFrequency, LoanConfig } from "@siskop/types";
 import { apiFetch, apiFetchPage } from "@/api/client";
 import { formatRupiah } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,6 +29,7 @@ interface LoanRow {
 }
 
 const LIMIT = 20;
+const FREQUENCY = { DAILY: "harian", WEEKLY: "mingguan", MONTHLY: "bulanan" };
 
 function LoansTable({
   status,
@@ -98,6 +100,7 @@ function LoansTable({
 }
 
 export function LoansDashboardPage() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { can } = usePermissions();
   const [search, setSearch] = useState("");
@@ -111,6 +114,10 @@ export function LoansDashboardPage() {
     queryKey: ["loans", "configs"],
     queryFn: () => apiFetch<LoanConfig[]>("/loans/configs")
   });
+  const approvals = useApprovalQueue<{
+    member: string; product: string; principal: string; total: string; rate: number; count: number;
+    frequency: InstallmentFrequency; disbursedAt: string; firstInstallment: string; firstDueAt: string; maturityDate: string; rateNote?: string; notes?: string; force: boolean; acknowledgeBmpp: boolean;
+  }>("/loans/approvals", can("loans", "create"));
   const overdueCount = overdue?.length ?? 0;
 
   return (
@@ -126,6 +133,21 @@ export function LoansDashboardPage() {
           )
         }
       />
+
+      {approvals.data?.enabled && (
+        <FinancialApprovalList path="/loans/approvals" title="Persetujuan pencairan" approvals={approvals.data.items}
+          canApprove={can("loans", "update")} onApproved={() => { void approvals.refetch(); void queryClient.invalidateQueries({ queryKey: ["loans"] }); }}
+          renderSummary={(item) => <>
+            <p className="font-medium">{item.member} · {item.product}</p>
+            <p className="text-sm">Pokok {formatRupiah(item.principal)} · Total {formatRupiah(item.total)} · Bunga atau margin {item.rate}%</p>
+            <p className="text-sm">{item.count} cicilan {FREQUENCY[item.frequency]} · Rencana pencairan {item.disbursedAt}</p>
+            <p className="text-sm">Cicilan pertama {formatRupiah(item.firstInstallment)} pada {item.firstDueAt} · Jatuh tempo terakhir {item.maturityDate}</p>
+            {item.rateNote && <p className="text-sm">{item.rateNote}</p>}
+            {item.notes && <p className="text-sm">{item.notes}</p>}
+            {item.force && <p className="text-sm">Pengajuan tambahan untuk anggota dengan pinjaman aktif.</p>}
+            {item.acknowledgeBmpp && <p className="text-sm">Pengaju mengonfirmasi peringatan BMPP.</p>}
+          </>} />
+      )}
 
       {overdueCount > 0 && (
         <div

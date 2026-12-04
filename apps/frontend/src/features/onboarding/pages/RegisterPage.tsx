@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AuthenticatorCancelled, useAuthenticator } from "../components/useAuthenticator";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, Loader2 } from "lucide-react";
@@ -15,7 +16,7 @@ import { DocumentAutofill } from "../components/DocumentAutofill";
 import { PackagePicker, QuoteSummary } from "../components/PackagePicker";
 import { track } from "@/lib/analytics";
 import { errorMessage, onboardingApi, pricingApi, usePublicPricing, useReferralCheck } from "../api";
-import { clearFirebaseIdentity, firebaseError, identityToken } from "../firebase";
+import { clearFirebaseIdentity, firebaseError } from "../firebase";
 import {
   activationMessage,
   buildRegistration,
@@ -180,6 +181,8 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     });
   }
 
+  const authenticator = useAuthenticator();
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -203,7 +206,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     setPending(true);
     submitting.current = true;
     try {
-      const idToken = await identityToken(form.method, form.email.trim(), form.password, true);
+      const idToken = await authenticator.token(form.method, form.email.trim(), form.password, true);
       await onboardingApi<RegistrationStatus>("/register", {
         ...buildRegistration({ ...form, type: operationType }, selection, idToken),
         ...(cooperativeNik ? { cooperativeNik } : {})
@@ -211,7 +214,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
       track("form_submit", { form: "register", package: selection.packageCode });
       navigate("/checkout", { replace: true });
     } catch (err) {
-      setError(firebaseError(err) ?? errorMessage(err));
+      if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? errorMessage(err));
     } finally {
       await clearFirebaseIdentity();
       setPending(false);
@@ -241,6 +244,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
 
   return (
     <div className={step === 3 ? "registration-grid registration-confirmation" : "registration-grid"}>
+      {authenticator.dialog}
       <div className='registration-panel'>
         <WizardSteps active={step} />
         <h1 ref={heading} tabIndex={-1}>{copy.title}</h1>

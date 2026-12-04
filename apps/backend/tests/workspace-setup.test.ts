@@ -115,11 +115,11 @@ describe("workspace setup", () => {
 
   it("persists the final setup stages without restarting an already completed workspace", async () => {
     tenants.get("tenant-b")!.setupStep = "BOOKKEEPING";
-    for (const [step, next] of [["BOOKKEEPING", "CALENDAR"], ["CALENDAR", "TEAM"], ["TEAM", "DATA"], ["DATA", null]] as const) {
+    for (const [step, next] of [["BOOKKEEPING", "CALENDAR"], ["CALENDAR", "TEAM"], ["TEAM", "DATA"]] as const) {
       await skipWorkspaceSetupStep("tenant-b", step);
       expect((await getWorkspaceSetup("tenant-b")).setupStep).toBe(next);
     }
-    expect((await getWorkspaceSetup("tenant-b")).setupStep).toBeNull();
+    expect((await getWorkspaceSetup("tenant-b")).setupStep).toBe("DATA");
   });
 
   it("does not skip the next step on a repeated or stale request", async () => {
@@ -138,6 +138,7 @@ describe("workspace setup", () => {
 
   it("validates the step and rejects a caller-supplied tenant", () => {
     expect(skipWorkspaceSetupSchema.safeParse({ step: "CAPITAL" }).success).toBe(false);
+    expect(skipWorkspaceSetupSchema.safeParse({ step: "DATA" }).success).toBe(false);
     expect(skipWorkspaceSetupSchema.safeParse({ step: "SAVINGS", tenantId: "tenant-b" }).success).toBe(false);
     expect(skipWorkspaceSetupSchema.safeParse({ step: "SAVINGS" }).success).toBe(true);
   });

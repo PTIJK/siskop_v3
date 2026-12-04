@@ -264,7 +264,7 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
     return { next: "awaiting_payment" as const, tenantId: tenant.id, status: await status(tenant.id) };
   }
   if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");
-  const session = await sessionFor(user, identity.authTime);
+  const session = await sessionFor(user, identity.authTime, identity.firebaseMfa);
   await db.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
   return { next: "dashboard" as const, session };
 }

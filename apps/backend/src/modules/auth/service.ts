@@ -1,3 +1,4 @@
+import { assertStaffMfa, staffMfaEnabled } from "./staff-mfa.js";
 import { selectionEnabled } from "../tenant-access/config.js";
 import { firebaseUidFor } from "../tenant-access/identity.js";
 import bcrypt from "bcryptjs";
@@ -64,14 +65,17 @@ function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: st
     // access-token lifetime instead of persisting for the refresh token's
     // whole validity.
     refreshToken: jwt.sign(
-      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(firebaseAuthTime ? { firebaseAuthTime } : {}) },
+      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(firebaseAuthTime ? { firebaseAuthTime } : {}), ...(claims.firebaseMfa ? { firebaseMfa: true } : {}) },
       secret("JWT_REFRESH_SECRET"),
       { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d" } as jwt.SignOptions
     )
   };
 }
 
-export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number): Promise<Session> {
+export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean): Promise<Session> {
+  const role = deriveUserRole(user);
+  const permissions = user.role.permissions as unknown as Permissions;
+  assertStaffMfa(role, permissions, firebaseMfa);
   const unitIds = await getEffectiveUnitIds(user.id, user.tenantId);
   if (unitIds.length === 0) {
     // Deliberately not a silent empty-scope login: a user who can reach no unit
@@ -85,16 +89,18 @@ export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number):
   const claims: AuthClaims = {
     userId: user.id,
     tenantId: user.tenantId,
-    role: deriveUserRole(user),
+    role,
+    ...(firebaseMfa ? { firebaseMfa: true } : {}),
     unitIds,
     roleId: user.roleId,
-    permissions: user.role.permissions as unknown as Permissions
+    permissions
   };
 
   return { ...issue(claims, firebaseAuthTime), user: toPublicUser(user) };
 }
 
 export async function registerTenant(input: RegisterTenantInput): Promise<Session> {
+  if (staffMfaEnabled()) throw validationError("Daftar melalui halaman paket NexCoop.");
   const data = registerSchema.parse(input);
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
 
@@ -163,7 +169,7 @@ export async function login(
   const tenant = await db.tenant.findUnique({ where: { slug } });
   if (!tenant || !tenant.isActive) throw unauthorized("Cooperative not found or inactive");
 
-  // Scoped by tenantId, not email alone: email is unique only within a tenant.
+  // Keep legacy sign-in scoped to the koperasi identified by the request.
   const user = await db.user.findUnique({
     where: { tenantId_email: { tenantId: tenant.id, email } },
     include: { role: true, unitAssignments: true }
@@ -207,7 +213,7 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
     throw unauthorized("Invalid or expired refresh token");
   }
 
-  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1), typ: z.literal("refresh"), firebaseAuthTime: z.number().optional() }).safeParse(payload);
+  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1), typ: z.literal("refresh"), firebaseAuthTime: z.number().optional(), firebaseMfa: z.boolean().optional() }).safeParse(payload);
   // An access token verified with the refresh secret would already have failed
   // above; the `typ` check also rejects any future token minted with it.
   if (!parsed.success) throw unauthorized("Invalid or expired refresh token");
@@ -225,8 +231,9 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
   if (!tenant?.isActive) throw unauthorized("Invalid or expired refresh token");
 
   const uid = await firebaseUidFor(user);
+  if (parsed.data.firebaseMfa && !uid) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
   if (uid) await assertFirebaseSession(uid, parsed.data.firebaseAuthTime);
-  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime);
+  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime, parsed.data.firebaseMfa);
   return { accessToken, refreshToken };
 }
 

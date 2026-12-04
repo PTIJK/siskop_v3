@@ -1,11 +1,12 @@
 import type { TenantDomainSettings, WorkspaceContext } from "@siskop/types";
 import { conflict, forbidden, notFound, featureNotEntitled, unauthorized } from "../../lib/errors.js";
+import { assertAuthenticatorVerified } from "../auth/staff-mfa.js";
 import { verifyFirebaseIdentity } from "../onboarding/firebase.js";
 import { tenantBaseDomain, tenantDomainsEnabled, tenantLoginUrl } from "./config.js";
 import { nextRenameAt, parseSlug, renameEligibility } from "./policy.js";
 import { tenantDomainRepository, type DomainTenant, type TenantDomainRepository } from "./repository.js";
 
-type IdentityVerifier = (token: string) => Promise<{ uid: string }>;
+type IdentityVerifier = (token: string) => Promise<{ uid: string; firebaseMfa?: boolean }>;
 type Caller = { tenantId: string; userId: string };
 function entitled(tenant: DomainTenant, now: Date): boolean {
   return tenant.package?.customSubdomainEnabled === true && (!tenant.nextBillingDate || tenant.nextBillingDate > now);
@@ -45,6 +46,7 @@ export class TenantDomainService {
       const actor = await transaction.actor(caller.userId);
       if (!tenant || !actor?.isActive || !actor.firebaseUid || actor.firebaseUid !== identity.uid) throw unauthorized();
       if (!actor.canUpdate) throw forbidden("Hanya admin koperasi yang dapat mengubah alamat.");
+      assertAuthenticatorVerified(identity.firebaseMfa);
       const now = this.clock();
       const blocked = renameEligibility({ enabled: tenantDomainsEnabled() && process.env.TENANT_DOMAIN_RENAME_ENABLED === "true",
         entitled: entitled(tenant, now), active: tenant.isActive, lastChangedAt: tenant.slugLastChangedAt }, now);

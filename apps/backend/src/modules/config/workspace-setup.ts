@@ -4,7 +4,7 @@ import { getTenantEntitlements } from "../../lib/pricing/entitlements.js";
 import { enforcementMode } from "../../lib/pricing/flags.js";
 
 const STEPS: TenantSetupStep[] = ["CAPITAL", "SAVINGS", "LOANS"];
-const NEXT: Record<TenantSetupStep, TenantSetupStep | null> = { UNIT: "CAPITAL", CAPITAL: "SAVINGS", SAVINGS: "LOANS", LOANS: "BOOKKEEPING", BOOKKEEPING: "CALENDAR", CALENDAR: "TEAM", TEAM: "DATA", DATA: null };
+const NEXT: Record<Exclude<TenantSetupStep, "DATA">, TenantSetupStep> = { UNIT: "CAPITAL", CAPITAL: "SAVINGS", SAVINGS: "LOANS", LOANS: "BOOKKEEPING", BOOKKEEPING: "CALENDAR", CALENDAR: "TEAM", TEAM: "DATA" };
 const SELECT = {
   setupStep: true, modalDisetor: true, trialRequestedAt: true,
   savingConfigs: { where: { isActive: true }, select: { id: true }, take: 1 },
@@ -35,7 +35,7 @@ async function reconcile(tx: TxClient, tenantId: string, unavailable: TenantSetu
       const limit = tenant.trialRequestedAt ? 1 : (await getTenantEntitlements(tenantId))?.limits.users;
       if (limit != null && await tx.user.count({ where: { tenantId, isActive: true } }) >= limit) completed.push("TEAM");
     }
-    if (!current || (!completed.includes(current) && !unavailable.includes(current))) break;
+    if (!current || current === "DATA" || (!completed.includes(current) && !unavailable.includes(current))) break;
     // Compare-and-set: a concurrent save/deferral can advance the guide, never rewind it.
     await tx.tenant.updateMany({ where: { id: tenantId, setupStep: current }, data: { setupStep: NEXT[current] } });
     tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: SELECT });

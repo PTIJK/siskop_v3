@@ -11,6 +11,7 @@ export interface DailySchedulerResult {
   loanKol: { checked: number; failed: number };
   auditThreshold: AuditThresholdCheckResult;
   auditLogPurge: AuditLogPurgeResult;
+  payoutApprovalRedaction: { redacted: number; failed: number };
   chargeGeneration: ChargeGenerationResult;
   billing: BillingJobsResult;
 }

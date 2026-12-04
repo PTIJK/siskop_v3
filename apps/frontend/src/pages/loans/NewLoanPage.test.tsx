@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NewLoanPage } from "./NewLoanPage";
+import { ACCESSIBLE_UNITS_KEY } from "@/hooks/useAccessibleUnits";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), page: vi.fn(), toast: vi.fn() }));
 vi.mock("@/api/client", () => ({
@@ -9,6 +11,14 @@ vi.mock("@/api/client", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock("@/stores/auth", () => ({ useAuth: () => undefined }));
+vi.mock("@/features/onboarding/firebase", () => ({}));
+vi.mock("@/components/ui/select", () => ({
+  Select: () => null,
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: () => null,
+  SelectItem: () => null
+}));
 
 const summary = (id = "budi") => ({ id, memberId: `MEM-${id}`, fullName: `Anggota ${id}`, accountNumber: `ACC-${id}` });
 const member = (id = "budi", savings: { savingConfig: { type: string }; isActive: boolean }[] = []) => ({ ...summary(id), savings });
@@ -26,8 +36,17 @@ function text(node: ReactTestInstance): string {
 let view: ReactTestRenderer;
 const button = (label: string) => view.root.findAllByType("button").find(node => text(node).trim() === label)!;
 async function render(path = "/loans/new") {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(ACCESSIBLE_UNITS_KEY, [{ id: "unit-1", name: "Unit utama" }]);
+  client.setQueryData(["loans", "disbursement-readiness", "unit-1"], { ready: true, approvalRequired: false });
   await act(async () => {
-    view = create(<MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><NewLoanPage /></MemoryRouter>);
+    view = create(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <NewLoanPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
   });
 }
 async function select(id = "budi") {

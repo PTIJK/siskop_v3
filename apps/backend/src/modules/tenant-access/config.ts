@@ -2,9 +2,6 @@ import { tenantDomainsEnabled, tenantLoginUrl } from '../tenant-domains/config.j
 export function selectionEnabled() {
   return tenantDomainsEnabled() && process.env.TENANT_LOGIN_SELECTION_ENABLED === 'true'
 }
-export function switchingEnabled() {
-  return selectionEnabled() && process.env.TENANT_SWITCHING_ENABLED === 'true'
-}
 export function centralUrl(path = '/login') {
   const base = new URL(process.env.PUBLIC_APP_URL ?? 'http://localhost:3000')
   if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:')

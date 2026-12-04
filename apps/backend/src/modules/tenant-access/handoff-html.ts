@@ -34,5 +34,5 @@ export function sendHandoffError(res: Response, status: number) {
   })
   res.status(status).type('html').send(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Masuk kembali</title></head><body>
 <h1>Belum dapat membuka koperasi</h1><p>Tautan masuk tidak berlaku atau akses berubah. Silakan masuk kembali.</p>
-<a href="${escape(centralUrl('/login?select=1'))}">Kembali ke halaman masuk</a></body></html>`)
+<a href="${escape(centralUrl('/login'))}">Kembali ke halaman masuk</a></body></html>`)
 }

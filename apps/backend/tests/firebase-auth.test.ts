@@ -17,10 +17,17 @@ afterEach(() => vi.unstubAllEnvs());
 describe("Firebase trust boundary", () => {
   it.each(["password", "google.com"])("verifies %s tokens with revocation checks and the configured project", async (provider) => {
     verifyIdToken.mockResolvedValue({ ...token, firebase: { sign_in_provider: provider } });
-    expect(await verifyFirebaseIdentity("proof")).toEqual({ uid: token.uid, email: "admin@example.test", provider, authTime: now, emailVerified: false });
+    expect(await verifyFirebaseIdentity("proof")).toEqual({ uid: token.uid, email: "admin@example.test", provider, authTime: now, emailVerified: false, firebaseMfa: false });
     expect(verifyIdToken).toHaveBeenCalledWith("proof", true);
     expect(initializeApp).toHaveBeenCalledWith({ projectId: "demo-siskop" }, "siskop-auth");
   });
+  it.each([["totp", true], ["phone", false], [undefined, false]])(
+    "recognizes only completed Firebase TOTP verification (%s)",
+    async (sign_in_second_factor, expected) => {
+      verifyIdToken.mockResolvedValue({ ...token, firebase: { ...token.firebase, sign_in_second_factor } });
+      expect((await verifyFirebaseIdentity("proof")).firebaseMfa).toBe(expected);
+    }
+  );
   it.each([
     { ...token, auth_time: now - 601 },
     { ...token, auth_time: now + 120 },
