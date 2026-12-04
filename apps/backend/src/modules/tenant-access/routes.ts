@@ -117,7 +117,7 @@ export function tenantAccessRoutes() {
       const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body)
       await logout(req.cookies[NAME])
       const response = await login(idToken)
-      clearRefreshCookie(res)
+      if (response.result.next !== 'dashboard') clearRefreshCookie(res)
       if (response.token)
         res.cookie(NAME, response.token, {
           ...cookieOptions,

@@ -6,8 +6,9 @@ import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { db } from '../src/lib/db.js'
 import { inviteMembership, acceptInvitation } from '../src/modules/tenant-access/invitations.js'
-import { verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
+import { assertFirebaseSession, verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
 import { registerTenant } from '../src/modules/auth/service.js'
+import { unauthorized } from '../src/lib/errors.js'
 
 vi.mock('../src/modules/onboarding/firebase.js', () => ({
   verifyFirebaseIdentity: vi.fn(async (uid: string) => ({
@@ -298,6 +299,44 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(res.body.data.next).toBe('dashboard')
     expect(res.body.data.session.user.isPlatformAdmin).toBe(true)
   })
+  it.each([
+    ['/api/tenant-access/login', true],
+    ['/api/onboarding/login', false]
+  ] as const)('keeps platform sign-in and refresh independent of cooperative status through %s', async (path, selection) => {
+    const { a } = await fixtures()
+    vi.stubEnv('TENANT_LOGIN_SELECTION_ENABLED', String(selection))
+    vi.stubEnv('SISKOP_HOSTING', 'contabo')
+    await db.tenant.update({ where: { id: a.user.tenantId }, data: { isActive: false } })
+    await db.cooperativeUnit.updateMany({ where: { tenantId: a.user.tenantId }, data: { isActive: false } })
+    const signIn = (idToken: string) => request(app).post(path).set('Origin', central).send({ idToken })
+
+    const staff = await signIn('mfa-person-uid')
+    if (selection) expect(staff.body.data.next).toBe('no_access')
+    else expect(staff.status).toBe(401)
+
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { isPlatformAdmin: true } })
+    const noMfa = await signIn('person-uid')
+    expect(noMfa.body.error.code).toBe('MFA_REQUIRED')
+    expect(noMfa.headers['set-cookie']).toBeUndefined()
+    const verified = await signIn('mfa-person-uid')
+    expect(verified.status).toBe(200)
+    expect(verified.body.data).toMatchObject({ next: 'dashboard', session: { user: { isPlatformAdmin: true } } })
+
+    const refreshPath = '/api/auth/refresh'
+    const refresh = () => request(app).post(refreshPath).set('Cookie', cookie(verified)).send({})
+    const session = await refresh()
+    expect(session.status).toBe(200)
+    await request(app).get('/api/platform/security/staff-mfa')
+      .set('Authorization', `Bearer ${session.body.data.accessToken}`).expect(200)
+    await request(app).post(refreshPath).set(signed('POST', refreshPath, 'beta'))
+      .set('Cookie', cookie(verified)).send({}).expect(401)
+
+    vi.mocked(assertFirebaseSession).mockRejectedValueOnce(unauthorized('Revoked test session'))
+    expect((await refresh()).status).toBe(401)
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { isActive: false } })
+    expect((await refresh()).status).toBe(401)
+  })
+
   it('disables staff switching even when the legacy flag is enabled', async () => {
     const { a } = await fixtures()
     const path = '/api/tenant-access/switch-memberships'

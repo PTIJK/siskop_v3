@@ -53,10 +53,13 @@ const claimsSchema = z.object({
   userId: z.string().min(1),
   tenantId: z.string().min(1),
   role: z.enum(["super_admin", "tenant_admin", "accountant", "member"]),
-  unitIds: z.array(z.string().min(1)).min(1, "unitIds must not be empty"),
+  unitIds: z.array(z.string().min(1)),
   roleId: z.string().min(1),
   firebaseMfa: z.boolean().optional(),
   permissions: permissionsSchema
+}).refine(({ role, unitIds }) => role === "super_admin" || unitIds.length > 0, {
+  path: ["unitIds"],
+  message: "unitIds must not be empty"
 });
 
 // Carrying unitIds in the token trades staleness for a saved permission lookup

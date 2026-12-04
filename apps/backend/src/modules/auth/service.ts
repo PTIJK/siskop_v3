@@ -76,15 +76,14 @@ export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, 
   const role = deriveUserRole(user);
   const permissions = user.role.permissions as unknown as Permissions;
   await assertStaffMfa(role, permissions, firebaseMfa);
-  const unitIds = await getEffectiveUnitIds(user.id, user.tenantId);
-  if (unitIds.length === 0) {
-    // Deliberately not a silent empty-scope login: a user who can reach no unit
-    // can do nothing, and an empty unitIds claim is rejected at verify time.
+  const unitIds = user.isPlatformAdmin ? [] : await getEffectiveUnitIds(user.id, user.tenantId);
+  if (!user.isPlatformAdmin && unitIds.length === 0) {
     throw unauthorized("Account is not assigned to any unit");
   }
 
-  // Collectors work the field app, which is its own add-on; every other role is unaffected.
-  if (user.role.name === "Kolektor") await assertTenantFeature(user.tenantId, "collector_access");
+  if (!user.isPlatformAdmin && user.role.name === "Kolektor") {
+    await assertTenantFeature(user.tenantId, "collector_access");
+  }
 
   const claims: AuthClaims = {
     userId: user.id,
@@ -227,8 +226,10 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
   if (selectionEnabled() && !expectedTenantId && !user.isPlatformAdmin) throw unauthorized("Gunakan alamat koperasi untuk masuk kembali.");
   if (expectedTenantId && user.isPlatformAdmin) throw unauthorized("Gunakan situs pusat untuk akun admin platform.");
 
-  const tenant = await db.tenant.findUnique({ where: { id: user.tenantId } });
-  if (!tenant?.isActive) throw unauthorized("Invalid or expired refresh token");
+  if (!user.isPlatformAdmin) {
+    const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, select: { isActive: true } });
+    if (!tenant?.isActive) throw unauthorized("Invalid or expired refresh token");
+  }
 
   const uid = await firebaseUidFor(user);
   if (parsed.data.firebaseMfa && !uid) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
