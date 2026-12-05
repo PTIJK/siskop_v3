@@ -274,12 +274,13 @@ describe("paid registration", () => {
     expect(login.body.data.session.user.tenantId).toBe(res.body.data.tenantId);
   });
 
-  it("creates an inactive koperasi, a PENDING_PAYMENT subscription and one OPEN invoice", async () => {
-    const res = await register(sub("small"));
+  it("creates an inactive koperasi with its location, a PENDING_PAYMENT subscription and one OPEN invoice", async () => {
+    const res = await register({ ...sub("small"), province: "35", city: " Surabaya " });
 
     expect(res.status).toBe(201);
     expect(res.body.data.status).toBe("PENDING_PAYMENT");
     const tenant = await tenantBySlug(res);
+    expect(tenant).toMatchObject({ province: "35", city: "Surabaya" });
     expect(tenant.isActive).toBe(false);
     expect(tenant.setupStep).toBe("CAPITAL");
     expect(tenant.nextBillingDate).toBeNull();
@@ -529,6 +530,38 @@ describe("registration status and resuming", () => {
     expect(resumed.status).toBe(200);
     expect(resumed.body.data).toMatchObject({ next: "awaiting_payment", status: { invoice: { status: "OPEN" } } });
     expect((await other.get("/api/onboarding/status")).status).toBe(200);
+  });
+
+  it("keeps each browser scoped and resumes by identity even with another registration cookie", async () => {
+    const app = createApp();
+    const first = request.agent(app);
+    const second = request.agent(app);
+    const registrationA = await first.post("/api/onboarding/register").send(body(sub("small"))).expect(201);
+    vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({
+      uid: "reg-test-second", email: "second@reg-test.example", provider: "password",
+      authTime: Math.floor(Date.now() / 1000), emailVerified: true
+    });
+    const registrationB = await second.post("/api/onboarding/register").send(body({
+      ...sub("small"), registrationNo: `${PREFIX}-2`, tenantName: "Koperasi Uji Kedua"
+    })).expect(201);
+    expect(registrationA.body.data.tenantId).not.toBe(registrationB.body.data.tenantId);
+    const statusA = await first.get("/api/onboarding/status").expect(200);
+    const statusB = await second.get("/api/onboarding/status").expect(200);
+    expect(statusA.body.data.tenantId).toBe(registrationA.body.data.tenantId);
+    expect(statusB.body.data.tenantId).toBe(registrationB.body.data.tenantId);
+
+    const resumed = await second.post("/api/onboarding/firebase-resume").send({ idToken: "verified-test-token" }).expect(200);
+    expect(resumed.body.data.status.tenantId).toBe(registrationA.body.data.tenantId);
+    const switched = await second.get("/api/onboarding/status").expect(200);
+    expect(switched.body.data.tenantId).toBe(registrationA.body.data.tenantId);
+
+    await second.post("/api/onboarding/firebase-resume").send({
+      idToken: "verified-test-token", tenantId: registrationB.body.data.tenantId
+    }).expect(401);
+    const targeted = await request(app).post("/api/onboarding/firebase-resume").send({
+      idToken: "verified-test-token", tenantId: registrationA.body.data.tenantId
+    }).expect(200);
+    expect(targeted.body.data.status.tenantId).toBe(registrationA.body.data.tenantId);
   });
 
   it("will not resume for an identity that has no pending registration", async () => {

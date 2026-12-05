@@ -74,7 +74,7 @@ export function DocumentAutofill({ kind, onRead }: {
         <FileImage aria-hidden="true" size={20} />
         <div>
           <p className="registration-callout-title">{kind === "ktp" ? "Isi dari foto KTP" : "Isi dari foto sertifikat NIK"}</p>
-          <p className="form-note">{kind === "ktp" ? "Opsional. Foto diproses di perangkat Anda." : "Opsional. Nama, nomor badan hukum, dan alamat diisi dari foto."}</p>
+          <p className="form-note">{kind === "ktp" ? "Opsional. Foto diproses di perangkat Anda." : "Opsional. Data yang terbaca dari foto, termasuk provinsi dan kota/kabupaten, akan terisi otomatis. Periksa kembali sebelum lanjut."}</p>
         </div>
       </div>
       <input ref={input} id={`document-${kind}`} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void read(event)} />

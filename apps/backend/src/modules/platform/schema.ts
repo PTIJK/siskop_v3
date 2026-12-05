@@ -2,10 +2,10 @@ import { z } from "zod";
 import { CooperativeType, PROVINCES } from "@siskop/types";
 import { slugSchema } from "../tenants/provision.js";
 
-const provinceCodeSchema = z
+export const provinceCodeSchema = z
   .string()
   .refine((code) => PROVINCES.some((p) => p.code === code), "Kode provinsi tidak dikenal");
-const citySchema = z.string().trim().min(1).max(100);
+export const citySchema = z.string().trim().min(1).max(100);
 
 export const createTenantSchema = z.object({
   tenantName: z.string().min(1),

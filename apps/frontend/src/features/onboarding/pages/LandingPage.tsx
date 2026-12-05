@@ -76,7 +76,7 @@ const bentoModules = [
 
 const onboardingSteps = [
   [
-    "Pilih Paket dan Periode",
+    "Pilih Paket",
     "Tentukan paket sesuai jumlah anggota dan unit usaha koperasi Anda, atau mulai dari Trial 3 hari."
   ],
   [
@@ -293,7 +293,7 @@ export default function LandingPage() {
                     </div>
                     <Button asChild size='lg' className='pricing-trial-cta'>
                       <Link
-                        to={referralLink(`/register?package=${encodeURIComponent(trialPackage.code)}&cycle=${activeCycle.toLowerCase()}`, referralCode)}
+                        to={referralLink(`/register?package=${encodeURIComponent(trialPackage.code)}`, referralCode)}
                         onClick={() =>
                           track("cta_signup_click", {
                             location: "pricing_trial_banner",

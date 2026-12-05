@@ -1,11 +1,12 @@
 import { approvalProof } from "../auth/fresh-verification.js";
 import { assertStaffTotpEnrollmentAllowed } from "../auth/staff-totp-cleanup.js";
 import { Router } from "express";
+import { z } from "zod";
 import { forbidden } from "../../lib/errors.js";
 import { handle, limiter, publicJsonGuard } from "../../lib/public-guards.js";
 import { clearRefreshCookie, setRefreshCookie } from "../auth/refresh-cookie.js";
 import { selectionEnabled } from "../tenant-access/config.js";
-import { clearRegistrationCookie, setRegistrationCookie, REGISTRATION_COOKIE, tenantFromRegistrationCookie, tenantFromRegistrationToken } from "./cookie.js";
+import { clearRegistrationCookie, setRegistrationCookie, tenantFromRegistrationCookie, tenantFromRegistrationToken } from "./cookie.js";
 import { cooperativeNikSchema, lookupCooperative } from "./ods.js";
 import { checkReferralCode, firebaseSignIn, register, status } from "./service.js";
 
@@ -66,9 +67,12 @@ export function onboardingRoutes(): Router {
       limiter(10, 15 * 60_000),
       handle(async (req, res) => {
         if (selectionEnabled() && !req.workspace && path === "/login") throw forbidden("Gunakan halaman masuk terbaru untuk memilih koperasi.");
-        const expectedTenantId = req.workspace?.tenantId ??
-          (path === "/firebase-resume" && req.cookies?.[REGISTRATION_COOKIE] ? tenantFromRegistrationCookie(req) : undefined);
-        const result = await firebaseSignIn(req.body, path === "/firebase-resume", expectedTenantId);
+        const resume = path === "/firebase-resume";
+        const tenantId = resume ? z.string().cuid().optional().parse(req.body?.tenantId) : undefined;
+        if (tenantId && req.workspace && tenantId !== req.workspace.tenantId) {
+          throw forbidden("Tautan ini untuk koperasi lain. Buka tautan dari halaman pendaftaran.");
+        }
+        const result = await firebaseSignIn(req.body, resume, req.workspace?.tenantId ?? tenantId);
         if (result.next === "awaiting_payment") {
           clearRefreshCookie(res);
           setRegistrationCookie(res, result.tenantId);
