@@ -708,38 +708,6 @@ button:hover .lp-btn-arrow {
   background: #f1f6ff;
   border-color: #dbeafe;
 }
-.pricing-cycle-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  padding: 3px;
-  margin-bottom: 10px;
-  border-radius: 9px;
-  background: #e2e8f0;
-}
-.pricing-cycle-btn {
-  border: 0;
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #475569;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
-}
-.pricing-cycle-btn.is-active {
-  background: #ffffff;
-  color: #0b1b4f;
-  font-weight: 700;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
-}
-.pricing-cycle-spacer {
-  height: 34px;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-}
 .pricing-trial-pill {
   display: inline-flex;
   align-items: center;
@@ -865,53 +833,6 @@ button:hover .lp-btn-arrow {
   font-size: 12.5px;
   color: var(--muted-mint);
 }
-/* Global Billing Toggle (above paid cards) */
-.pricing-cycle-bar {
-  display: flex;
-  justify-content: center;
-  margin: -18px auto 32px;
-}
-.pricing-cycle-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.14);
-}
-.pricing-cycle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  border-radius: 999px;
-  padding: 9px 18px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #475569;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
-}
-.pricing-cycle-pill.is-active {
-  background: #0b1b4f;
-  color: #ffffff;
-  font-weight: 700;
-}
-.pricing-save-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.16);
-  color: #059669;
-  font-size: 11px;
-  font-weight: 700;
-}
-.pricing-cycle-pill.is-active .pricing-save-tag {
-  background: rgba(52, 211, 153, 0.22);
-  color: #6ee7b7;
-}
 .pricing-per-member {
   margin: 4px 0 0;
   font-size: 12px;
@@ -933,13 +854,6 @@ button:hover .lp-btn-arrow {
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #0b1b4f;
-}
-.lp-compare-rate {
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #0a6cff;
-  font-variant-numeric: tabular-nums;
 }
 .lp-compare-hint {
   display: none;
@@ -976,9 +890,6 @@ button:hover .lp-btn-arrow {
 }
 .lp-compare thead th[data-featured='true'] {
   background: #0a6cff;
-}
-.lp-compare thead th.compare-addon-col {
-  background: #1e293b;
 }
 .compare-pkg-name {
   display: block;

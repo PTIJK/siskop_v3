@@ -60,8 +60,11 @@ function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; o
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={isActive} onCheckedChange={(c) => setIsActive(c === true)} />
-            Tampilkan di halaman harga publik (Aktif)
+            Aktif di katalog (tampil di publik &amp; paket Custom)
           </label>
+          <p className="text-xs text-muted-foreground">
+            Menonaktifkan fitur akan menyembunyikannya dari halaman harga publik dan menonaktifkannya dari paket Custom setelah diterbitkan.
+          </p>
           <p className="text-xs text-muted-foreground">
             Induk: {feature.parentKey ?? "-"}. Syarat: {feature.requires.length > 0 ? feature.requires.join(", ") : "-"}. Diubah lewat impor berkas.
           </p>
@@ -89,13 +92,22 @@ export function MatrixTab() {
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const togglePublic = async (feature: PricingCatalogFeature, isActive: boolean) => {
+  const toggleActive = async (feature: PricingCatalogFeature, isActive: boolean) => {
     setError("");
+    if (!isActive && data) {
+      const dependents = data.catalog.features
+        .filter((f) => f.isActive && f.key !== feature.key && f.requires.includes(feature.key))
+        .map((f) => f.name);
+      if (dependents.length > 0) {
+        setError(`Nonaktifkan dulu fitur yang mensyaratkan ${feature.name}: ${dependents.join(", ")}.`);
+        return;
+      }
+    }
     setTogglingKey(feature.key);
     try {
       await apiPut(`/platform/pricing/features/${feature.key}`, { isActive });
       toast({
-        title: isActive ? `${feature.name} ditampilkan di draf publik` : `${feature.name} disembunyikan di draf publik`
+        title: isActive ? `${feature.name} diaktifkan di draf katalog` : `${feature.name} dinonaktifkan di draf katalog`
       });
       await refresh();
     } catch (err) {
@@ -196,7 +208,7 @@ export function MatrixTab() {
               ))}
               <TableHead>Harga Custom / bulan</TableHead>
               <TableHead>Syarat</TableHead>
-              <TableHead className="text-center">Tampil di publik</TableHead>
+              <TableHead className="text-center">Aktif di katalog</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -213,7 +225,7 @@ export function MatrixTab() {
                   )}
                   {!feature.isActive && (
                     <Badge variant="secondary" className="ml-2">
-                      Disembunyikan
+                      Nonaktif
                     </Badge>
                   )}
                 </TableCell>
@@ -230,10 +242,10 @@ export function MatrixTab() {
                 <TableCell className="text-xs text-muted-foreground">{feature.requires.join(", ") || "-"}</TableCell>
                 <TableCell className="text-center">
                   <Checkbox
-                    aria-label={`Tampilkan ${feature.name} di publik`}
+                    aria-label={`Aktifkan ${feature.name} di katalog`}
                     disabled={togglingKey === feature.key}
                     checked={feature.isActive}
-                    onCheckedChange={(c) => void togglePublic(feature, c === true)}
+                    onCheckedChange={(c) => void toggleActive(feature, c === true)}
                   />
                 </TableCell>
                 <TableCell className="text-right">

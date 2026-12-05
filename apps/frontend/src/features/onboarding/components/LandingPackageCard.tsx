@@ -164,12 +164,14 @@ export function LandingPackageCard({
             <strong key={selected}>{rupiah(activePrice)}</strong>
             <span>/{selected === "MONTHLY" ? "bulan" : "tahun"}</span>
           </div>
-          {perMemberYearly && perMemberMonthly ? (
+          {selected === "YEARLY" && perMemberYearly ? (
             <p className='pricing-per-member tabular'>
-              {selected === "YEARLY"
+              {perMemberMonthly
                 ? `${perMemberYearly}/anggota/tahun (${perMemberMonthly}/anggota/bulan)`
-                : `${perMemberMonthly}/anggota/bulan`}
+                : `${perMemberYearly}/anggota/tahun`}
             </p>
+          ) : selected === "MONTHLY" && perMemberMonthly ? (
+            <p className='pricing-per-member tabular'>{perMemberMonthly}/anggota/bulan</p>
           ) : null}
           {selected === "YEARLY" && cycles.includes("MONTHLY") && saving > 0 ? (
             <p className='pricing-saving-pill'>Hemat {rupiah(String(saving))} per tahun</p>

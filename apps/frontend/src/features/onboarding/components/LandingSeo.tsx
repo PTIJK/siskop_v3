@@ -29,7 +29,6 @@ interface MatrixRow {
   key: string;
   name: string;
   indent: boolean;
-  customPrice: string | null;
   requiresLabel: string | null;
   includedIn: (pkg: Pkg) => boolean;
 }
@@ -58,7 +57,6 @@ function buildFeatureRows(features: Feat[]): MatrixRow[] {
       key: feat.key,
       name: feat.key === "config_users" && feat.name === "Pengguna" ? "Pengguna (staf/pengurus)" : feat.name,
       indent,
-      customPrice: feat.customPrice,
       requiresLabel: reqNames.length > 0 ? reqNames.join(", ") : null,
       includedIn: (pkg) => pkg.features.includes(feat.key)
     });
@@ -69,7 +67,6 @@ function buildFeatureRows(features: Feat[]): MatrixRow[] {
         key: "__mobile_apps__",
         name: "Mobile Apps",
         indent: false,
-        customPrice: null,
         requiresLabel: null,
         includedIn: (pkg) => pkg.features.includes("member_portal")
       });
@@ -166,13 +163,17 @@ export function PricingTable({
                 const perMonth = perMemberRate(pkg.priceMonthly, pkg.limits.members);
                 return (
                   <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular'>
-                    {perYear && perMonth ? (
+                    {pkg.code === "free" ? (
+                      <span className='compare-rate-sub'>Gratis 3 hari</span>
+                    ) : perYear || perMonth ? (
                       <>
-                        <span className='compare-rate-main'>{perYear}/tahun</span>
-                        <span className='compare-rate-sub'>{perMonth}/bulan</span>
+                        {perYear ? <span className='compare-rate-main'>{perYear}/tahun</span> : null}
+                        {perMonth ? (
+                          <span className={perYear ? "compare-rate-sub" : "compare-rate-main"}>{perMonth}/bulan</span>
+                        ) : null}
                       </>
                     ) : (
-                      <span className='compare-rate-sub'>Gratis 3 hari</span>
+                      <span className='compare-rate-sub'>Tanpa batas anggota</span>
                     )}
                   </td>
                 );

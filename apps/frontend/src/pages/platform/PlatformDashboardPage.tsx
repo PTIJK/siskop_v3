@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Activity, ChevronDown, ChevronUp } from "lucide-react";
 import { DASHBOARD_RANGES, type DashboardRange, type PlatformDashboard } from "@siskop/types";
@@ -7,7 +7,6 @@ import { apiFetch } from "@/api/client";
 import { useAuth } from "@/stores/auth";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { FormError } from "@/components/shared/FormError";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,33 +17,23 @@ import { LinePanel } from "./dashboard/LinePanel";
 import { RegionPanel } from "./dashboard/RegionPanel";
 import { ReferralPanel } from "./dashboard/ReferralPanel";
 import { RevenuePanel } from "./dashboard/RevenuePanel";
-import { buildPlatformDemoDashboard } from "./dashboard/demoData";
 import { bucketLabel, hasTechnicalData, RANGE_LABEL, totalRequests } from "./dashboard/dashboardView";
 
 const C = (n: number) => `hsl(var(--chart-${n}))`;
 
-export function PlatformDashboardPage({ forceDemo = false }: { forceDemo?: boolean } = {}) {
+export function PlatformDashboardPage() {
   const role = useAuth((s) => s.user?.role);
-  const [searchParams] = useSearchParams();
-  const isDemo = import.meta.env.DEV && (forceDemo || searchParams.get("demo") === "1");
   const [range, setRange] = useState<DashboardRange>("30d");
   const [showItCharts, setShowItCharts] = useState<boolean | null>(null);
 
-  const query = useQuery({
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["platform", "dashboard", range],
     queryFn: () => apiFetch<PlatformDashboard>(`/platform/dashboard?range=${range}`),
     placeholderData: keepPreviousData,
-    enabled: !isDemo && role === "super_admin"
+    enabled: role === "super_admin"
   });
 
-  if (!isDemo && role !== "super_admin") return <Navigate to="/dashboard" replace />;
-
-  const data = isDemo ? buildPlatformDemoDashboard(range) : query.data;
-  const isPending = isDemo ? false : query.isPending;
-  const isFetching = isDemo ? false : query.isFetching;
-  const isError = isDemo ? false : query.isError;
-  const error = query.error;
-  const refetch = query.refetch;
+  if (role !== "super_admin") return <Navigate to="/dashboard" replace />;
 
   const header = (
     <PageHeader
@@ -52,7 +41,6 @@ export function PlatformDashboardPage({ forceDemo = false }: { forceDemo?: boole
       description="Ringkasan eksekutif bisnis, pertumbuhan koperasi, kontribusi mitra, dan kesehatan sistem"
       actions={
         <div className="flex items-center gap-2">
-          {isDemo ? <Badge variant="outline">Mode Demo Lokal</Badge> : null}
           <span aria-live="polite" className="text-xs text-muted-foreground">
             {isFetching && !isPending ? "Memperbarui…" : ""}
           </span>

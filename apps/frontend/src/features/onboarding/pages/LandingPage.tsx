@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
-import { DEMO_PUBLIC_PRICING } from "../demoPricing";
 import { formatTaxRate, recalledReferral, referralLink, rememberReferral } from "../registration";
 import "../landing.css";
 
@@ -94,11 +93,10 @@ export default function LandingPage() {
   const container = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const [search] = useSearchParams();
-  const isDemoPricing = import.meta.env.DEV && search.get("demo") === "1";
   const catalog = usePublicPricing();
-  const catalogData = isDemoPricing ? DEMO_PUBLIC_PRICING : catalog.data;
-  const catalogPending = isDemoPricing ? false : catalog.isPending;
-  const catalogError = isDemoPricing ? false : catalog.isError;
+  const catalogData = catalog.data;
+  const catalogPending = catalog.isPending;
+  const catalogError = catalog.isError;
   const taxRate = formatTaxRate(catalogData?.settings.taxRate ?? null);
   const enabledCycles = catalogData?.settings.enabledCycles ?? [];
   const yearlyBilling = enabledCycles.includes("YEARLY");
