@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowDown,
   ArrowUpRight,
   BookOpenCheck,
   FileBarChart2,
@@ -223,11 +222,6 @@ export default function LandingPage() {
               </span>
               <h2 id='pricing-title'>Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
               <p>Bandingkan biaya bulanan dan tahunan langsung di tiap kartu paket.</p>
-              {catalog.isSuccess && packages.length > 1 && (
-                <a className='pricing-compare-link' href='#bandingkan-paket'>
-                  Bandingkan fitur <ArrowDown aria-hidden='true' />
-                </a>
-              )}
             </div>
             {catalog.isPending ? (
               <div className='catalog-loading' role='status' aria-label='Memuat paket'>

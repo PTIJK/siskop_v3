@@ -1,6 +1,6 @@
 import { FAQS, LAST_UPDATED } from "@/seo/content";
 import type { PublicPricingCatalog } from "@siskop/types";
-import { Check, Minus } from "lucide-react";
+import { Check, ChevronDown, Minus } from "lucide-react";
 
 const limitRows = [
   ["members", "Jumlah anggota"],
@@ -25,11 +25,10 @@ export function PricingTable({ packages, features }: { packages: Catalog["packag
   const columns = packages.length + 1;
 
   return (
-    <section id='bandingkan-paket' className='lp-compare' aria-labelledby='compare-title'>
-      <div className='lp-compare-heading'>
-        <h3 id='compare-title'>Bandingkan paket</h3>
-        <p>Lihat kapasitas dan fitur yang termasuk dalam setiap paket.</p>
-      </div>
+    <details id='bandingkan-paket' className='lp-compare'>
+      <summary id='compare-title'>
+        Apa bedanya tiap paket? <ChevronDown aria-hidden='true' />
+      </summary>
       <p id='compare-scroll-hint' className='lp-compare-hint'>Geser tabel untuk melihat semua paket.</p>
       <div className='lp-compare-scroll' role='region' aria-labelledby='compare-title' aria-describedby='compare-scroll-hint' tabIndex={0}>
         <table aria-label='Kapasitas dan fitur setiap paket NexCoop'>
@@ -77,7 +76,7 @@ export function PricingTable({ packages, features }: { packages: Catalog["packag
           })}
         </table>
       </div>
-    </section>
+    </details>
   );
 }
 

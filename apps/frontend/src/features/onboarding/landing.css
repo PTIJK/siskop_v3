@@ -865,32 +865,34 @@ button:hover .lp-btn-arrow {
   font-size: 12.5px;
   color: var(--muted-mint);
 }
-.pricing-compare-link {
-  display: inline-flex;
+.lp-compare { margin-top: 8px; scroll-margin-top: 104px; }
+.lp-compare > summary {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: 8px;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
   color: var(--lime);
   font-size: 14px;
   font-weight: 700;
-  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
 }
-.pricing-compare-link svg { width: 1rem; height: 1rem; }
-.lp-compare { margin-top: 48px; scroll-margin-top: 104px; }
-.lp-compare-heading { margin-bottom: 18px; }
-.lp-compare-heading h3 {
-  font-size: clamp(24px, 3vw, 32px);
-  font-weight: 800;
-  line-height: 1.2;
-}
-.lp-compare-heading p,
+.lp-compare > summary::-webkit-details-marker { display: none; }
+.lp-compare > summary:hover { background: hsl(var(--accent)); }
+.lp-compare > summary svg { width: 1rem; height: 1rem; flex: none; }
+.lp-compare[open] > summary { margin-bottom: 12px; }
+.lp-compare[open] > summary svg { transform: rotate(180deg); }
 .lp-compare-hint {
-  margin-top: 5px;
+  display: none;
+  margin-bottom: 8px;
   color: var(--muted-mint);
   font-size: 14px;
 }
-.lp-compare-hint { display: none; }
 .lp-compare-scroll {
   overflow-x: auto;
   border: 1px solid var(--rule);
@@ -933,7 +935,7 @@ button:hover .lp-btn-arrow {
 .lp-compare td .compare-included { color: var(--lime); }
 .lp-compare tbody:last-child tr:last-child > * { border-bottom: 0; }
 @media (max-width: 760px) {
-  .lp-compare-hint { display: block; margin-bottom: 8px; }
+  .lp-compare-hint { display: block; }
   .lp-compare th,
   .lp-compare td { padding-inline: 10px; }
 }
