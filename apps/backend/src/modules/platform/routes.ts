@@ -141,12 +141,29 @@ export function platformRoutes(): Router {
   router.get(
     "/trials",
     handle(async (_req, res) => {
-      const data = await db.tenant.findMany({
+      const rows = await db.tenant.findMany({
         where: { trialRequestedAt: { not: null }, trialApprovedAt: null },
-        select: { id: true, name: true, trialRequestedAt: true, trialApprovedAt: true, trialEndsAt: true },
+        select: {
+          id: true,
+          name: true,
+          trialRequestedAt: true,
+          trialApprovedAt: true,
+          trialEndsAt: true,
+          users: {
+            where: { isPlatformAdmin: false },
+            select: { name: true, email: true },
+            orderBy: { createdAt: "asc" },
+            take: 1
+          }
+        },
         orderBy: { trialRequestedAt: "desc" },
         take: 100
       });
+      const data = rows.map(({ users, ...rest }) => ({
+        ...rest,
+        ownerName: users[0]?.name ?? null,
+        ownerEmail: users[0]?.email ?? null
+      }));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );

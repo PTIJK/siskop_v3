@@ -7,6 +7,8 @@ interface Trial {
   id: string;
   name: string;
   trialApprovedAt: string | null;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
 export function TrialApprovals() {
   const queryClient = useQueryClient();
@@ -25,7 +27,15 @@ export function TrialApprovals() {
     {trials.isLoading && <p>Memuat pendaftaran…</p>}
     {trials.isError && <Button variant="outline" onClick={() => void trials.refetch()}>Muat ulang pendaftaran trial</Button>}
     {pending.map((trial) => <div key={trial.id} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-      <span>{trial.name}</span><Button disabled={busy} onClick={() => void approve(trial.id)}>Setujui trial 3 hari</Button>
+      <div>
+        <div className="font-medium">{trial.name}</div>
+        {(trial.ownerName || trial.ownerEmail) && (
+          <div className="text-xs text-muted-foreground">
+            {[trial.ownerName, trial.ownerEmail].filter(Boolean).join(" · ")}
+          </div>
+        )}
+      </div>
+      <Button disabled={busy} onClick={() => void approve(trial.id)}>Setujui trial 3 hari</Button>
     </div>)}
     {trials.isSuccess && pending.length === 0 && <p className="text-sm text-muted-foreground">Tidak ada pengajuan yang menunggu persetujuan.</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}

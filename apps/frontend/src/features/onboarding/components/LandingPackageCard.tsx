@@ -59,14 +59,13 @@ export function LandingPackageCard({
   const featured = pkg.code === "medium";
   const name = trial ? "Trial" : pkg.name;
 
-  const saving =
-    pkg.priceMonthly !== null && pkg.priceYearly !== null
-      ? Number(pkg.priceMonthly) * 12 - Number(pkg.priceYearly)
-      : 0;
-
   const perMemberYearly =
     pkg.priceYearly && pkg.limits.members
       ? rupiah(String(Math.round(Number(pkg.priceYearly) / pkg.limits.members)))
+      : null;
+  const perMemberEffectiveMonthly =
+    pkg.priceYearly && pkg.limits.members
+      ? rupiah(String(Math.round(Number(pkg.priceYearly) / 12 / pkg.limits.members)))
       : null;
   const perMemberMonthly =
     pkg.priceMonthly && pkg.limits.members
@@ -196,18 +195,16 @@ export function LandingPackageCard({
               {priceUnit && <span>{priceUnit}</span>}
             </div>
             {selected === "YEARLY" && perMemberYearly ? (
-              <p className='pricing-per-member tabular'>
-                {perMemberMonthly && !choice
-                  ? `${perMemberYearly}/anggota/tahun (${perMemberMonthly}/anggota/bulan)`
-                  : `${perMemberYearly}/anggota/tahun`}
-              </p>
+              <div className='pricing-per-member tabular'>
+                <span>{perMemberYearly}/anggota/tahun</span>
+                {perMemberEffectiveMonthly && !choice ? (
+                  <span className='pricing-per-member-sub'>{perMemberEffectiveMonthly}/anggota/bulan</span>
+                ) : null}
+              </div>
             ) : selected === "MONTHLY" && perMemberMonthly ? (
-              <p className='pricing-per-member tabular'>{perMemberMonthly}/anggota/bulan</p>
-            ) : null}
-            {!choice && !trial && !pkg.isCustom && selected === "YEARLY" && cycles.includes("MONTHLY") && saving > 0 ? (
-              <p className='pricing-saving-pill'>Hemat {rupiah(String(saving))} per tahun</p>
-            ) : !choice && !trial && !pkg.isCustom ? (
-              <p className='pricing-price-note'>{selected === "YEARLY" ? "Dibayar sekali untuk 12 bulan." : "Tagihan fleksibel setiap bulan."}</p>
+              <div className='pricing-per-member tabular'>
+                <span>{perMemberMonthly}/anggota/bulan</span>
+              </div>
             ) : null}
           </div>
 

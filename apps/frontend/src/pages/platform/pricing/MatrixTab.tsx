@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { FormError } from "@/components/shared/FormError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -186,12 +187,15 @@ export function MatrixTab() {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Centang fitur yang termasuk di tiap paket. Memilih fitur otomatis ikut memilih induk dan syaratnya; melepas fitur melepas turunannya.
-        </p>
-        <div className="flex gap-2">
+    <Card>
+      <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle className="text-base">Matriks Fitur per Paket</CardTitle>
+          <CardDescription>
+            Centang fitur per paket (induk &amp; prasyarat otomatis ikut terpilih) atau atur status aktif di katalog.
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => void exportFile()}>
             Ekspor JSON
           </Button>
@@ -213,70 +217,82 @@ export function MatrixTab() {
             Simpan matriks
           </Button>
         </div>
-      </div>
-      <FormError error={error} />
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="min-w-[220px]">Fitur</TableHead>
-              {fixed.map((p) => (
-                <TableHead key={p.code} className="text-center">
-                  {p.name}
-                </TableHead>
-              ))}
-              <TableHead>Harga Custom / bulan</TableHead>
-              <TableHead>Syarat</TableHead>
-              <TableHead className="text-center">Aktif di katalog</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map(({ feature, depth }) => (
-              <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-55"}>
-                <TableCell style={{ paddingLeft: `${depth * 20 + 16}px` }}>
-                  <span className="font-medium">{feature.name}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">{feature.key}</span>
-                  {feature.priceGroup && (
-                    <Badge variant="outline" className="ml-2">
-                      grup: {feature.priceGroup}
-                    </Badge>
-                  )}
-                  {!feature.isActive && (
-                    <Badge variant="secondary" className="ml-2">
-                      Nonaktif
-                    </Badge>
-                  )}
-                </TableCell>
+      </CardHeader>
+      <CardContent className="p-0">
+        {error && (
+          <div className="border-t px-6 py-3">
+            <FormError error={error} />
+          </div>
+        )}
+        <div className="overflow-x-auto border-t">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30">
+                <TableHead className="min-w-[220px]">Fitur</TableHead>
                 {fixed.map((p) => (
-                  <TableCell key={p.code} className="text-center">
+                  <TableHead key={p.code} className="text-center">
+                    {p.name}
+                  </TableHead>
+                ))}
+                <TableHead className="text-right">Custom / bln</TableHead>
+                <TableHead>Syarat</TableHead>
+                <TableHead className="text-center">Aktif di katalog</TableHead>
+                <TableHead className="w-[72px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ feature, depth }) => (
+                <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-55"}>
+                  <TableCell style={{ paddingLeft: `${depth * 20 + 16}px` }}>
+                    <span className="font-medium">{feature.name}</span>
+                    <span className="ml-2 font-mono text-[11px] text-muted-foreground">{feature.key}</span>
+                    {feature.priceGroup && (
+                      <Badge variant="outline" className="ml-2">
+                        grup: {feature.priceGroup}
+                      </Badge>
+                    )}
+                    {!feature.isActive && (
+                      <Badge variant="secondary" className="ml-2">
+                        Nonaktif
+                      </Badge>
+                    )}
+                  </TableCell>
+                  {fixed.map((p) => (
+                    <TableCell key={p.code} className="text-center">
+                      <Checkbox
+                        aria-label={`${feature.name} di ${p.name}`}
+                        checked={keysOf(p.code).includes(feature.key)}
+                        onCheckedChange={(c) => toggle(p.code, feature.key, c === true)}
+                      />
+                    </TableCell>
+                  ))}
+                  <TableCell className="text-right tabular-nums">
+                    {Number(feature.customPrice) === 0 ? (
+                      <span className="text-muted-foreground">Gratis</span>
+                    ) : (
+                      formatRupiah(feature.customPrice)
+                    )}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{feature.requires.join(", ") || "-"}</TableCell>
+                  <TableCell className="text-center">
                     <Checkbox
-                      aria-label={`${feature.name} di ${p.name}`}
-                      checked={keysOf(p.code).includes(feature.key)}
-                      onCheckedChange={(c) => toggle(p.code, feature.key, c === true)}
+                      aria-label={`Aktifkan ${feature.name} di katalog`}
+                      disabled={togglingKey === feature.key}
+                      checked={feature.isActive}
+                      onCheckedChange={(c) => void toggleActive(feature, c === true)}
                     />
                   </TableCell>
-                ))}
-                <TableCell>{Number(feature.customPrice) === 0 ? <span className="text-muted-foreground">Gratis</span> : formatRupiah(feature.customPrice)}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{feature.requires.join(", ") || "-"}</TableCell>
-                <TableCell className="text-center">
-                  <Checkbox
-                    aria-label={`Aktifkan ${feature.name} di katalog`}
-                    disabled={togglingKey === feature.key}
-                    checked={feature.isActive}
-                    onCheckedChange={(c) => void toggleActive(feature, c === true)}
-                  />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(feature)}>
-                    Ubah
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                  <TableCell className="text-right">
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(feature)}>
+                      Ubah
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
       {editing && (
         <FeatureDialog
           key={editing.key}
@@ -285,6 +301,6 @@ export function MatrixTab() {
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </Card>
   );
 }

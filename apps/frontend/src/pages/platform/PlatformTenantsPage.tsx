@@ -1,12 +1,12 @@
 import { TrialApprovals } from "./TrialApprovals";
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { PROVINCES } from "@siskop/types";
-import type { CooperativeType, PlatformTenantSummary, SubscriptionPackage } from "@siskop/types";
+import type { CooperativeType, PlatformTenantSummary } from "@siskop/types";
 import { apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { useAuth } from "@/stores/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -71,22 +71,15 @@ export function PlatformTenantsPage() {
   const [managing, setManaging] = useState<PlatformTenantSummary | null>(null);
   const [subscribing, setSubscribing] = useState<PlatformTenantSummary | null>(null);
   const [assigning, setAssigning] = useState<PlatformTenantSummary | null>(null);
-  const [managePackageId, setManagePackageId] = useState("");
   const [manageIsActive, setManageIsActive] = useState(true);
   const [manageProvince, setManageProvince] = useState("");
   const [manageCity, setManageCity] = useState("");
-  const [manageNextBillingDate, setManageNextBillingDate] = useState("");
   const [manageError, setManageError] = useState("");
   const [manageSaving, setManageSaving] = useState(false);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["platform", "tenants"],
     queryFn: () => apiFetch<PlatformTenantSummary[]>("/platform/tenants")
-  });
-
-  const { data: packages } = useQuery({
-    queryKey: ["platform", "packages"],
-    queryFn: () => apiFetch<SubscriptionPackage[]>("/platform/packages")
   });
 
   const { data: numbering, isError: numberingFailed } = useQuery({
@@ -130,9 +123,7 @@ export function PlatformTenantsPage() {
   const openManage = (tenant: PlatformTenantSummary) => {
     setManageError("");
     setManaging(tenant);
-    setManagePackageId(tenant.packageId ?? "");
     setManageIsActive(tenant.isActive);
-    setManageNextBillingDate(tenant.nextBillingDate ? tenant.nextBillingDate.slice(0, 10) : "");
     setManageProvince(tenant.province ?? "");
     setManageCity(tenant.city ?? "");
   };
@@ -144,9 +135,7 @@ export function PlatformTenantsPage() {
     setManageSaving(true);
     try {
       await apiPut(`/platform/tenants/${managing.id}`, {
-        packageId: managePackageId || null,
         isActive: manageIsActive,
-        nextBillingDate: manageNextBillingDate || null,
         province: manageProvince || null,
         city: manageCity.trim() || null
       });
@@ -187,6 +176,19 @@ export function PlatformTenantsPage() {
 
   const columns: ColumnDef<PlatformTenantSummary>[] = [
     { header: "Nama Koperasi", accessorKey: "name" },
+    {
+      header: "Pendaftar",
+      cell: ({ row }) => {
+        const { ownerName, ownerEmail } = row.original;
+        if (!ownerName && !ownerEmail) return <span className="text-muted-foreground">-</span>;
+        return (
+          <div className="min-w-[160px] leading-tight">
+            {ownerName && <div className="text-sm font-medium">{ownerName}</div>}
+            {ownerEmail && <div className="text-xs text-muted-foreground">{ownerEmail}</div>}
+          </div>
+        );
+      }
+    },
     { header: "Subdomain", cell: ({ row }) => <span className="text-muted-foreground">{row.original.slug}</span> },
     { header: "Jenis", cell: ({ row }) => <Badge variant="outline">{row.original.type}</Badge> },
     { header: "Unit", cell: ({ row }) => row.original.unitCount },
@@ -197,11 +199,15 @@ export function PlatformTenantsPage() {
     },
     {
       header: "Status",
-      cell: ({ row }) => (
-        <Badge variant={row.original.isActive ? "default" : "secondary"}>
-          {row.original.isActive ? "Aktif" : "Nonaktif"}
-        </Badge>
-      )
+      cell: ({ row }) => {
+        const t = row.original;
+        if (t.isActive) return <Badge variant="default">Aktif</Badge>;
+        if (t.subscriptionStatus === "PENDING_PAYMENT" || t.hasOpenRegistrationInvoice) {
+          return <Badge variant="outline">Menunggu Pembayaran</Badge>;
+        }
+        if (t.trialPending) return <Badge variant="outline">Menunggu Trial</Badge>;
+        return <Badge variant="secondary">Nonaktif</Badge>;
+      }
     },
     {
       header: "",
@@ -387,6 +393,11 @@ export function PlatformTenantsPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Kelola {managing?.name}</DialogTitle>
+            {(managing?.ownerName || managing?.ownerEmail) && (
+              <p className="text-xs text-muted-foreground">
+                Pendaftar: {[managing.ownerName, managing.ownerEmail].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </DialogHeader>
           <section aria-label="Status penomoran rekening anggota" className="space-y-1 rounded-md border p-3 text-sm">
             <h3 className="font-semibold">Penomoran rekening anggota</h3>
@@ -404,25 +415,6 @@ export function PlatformTenantsPage() {
           </section>
           <form onSubmit={onManageSubmit} className="space-y-4">
             {manageError && <FormError error={manageError} />}
-
-            <div className="space-y-1.5">
-              <Label>Paket Langganan</Label>
-              <Select value={managePackageId || "none"} onValueChange={(v) => setManagePackageId(v === "none" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Tanpa paket</SelectItem>
-                  {(packages ?? [])
-                    .filter((p) => p.isActive)
-                    .map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -445,25 +437,45 @@ export function PlatformTenantsPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Tanggal Tagihan Berikutnya</Label>
-              <Input
-                type="date"
-                value={manageNextBillingDate}
-                onChange={(e) => setManageNextBillingDate(e.target.value)}
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="manageIsActive"
-                checked={manageIsActive}
-                onCheckedChange={(checked) => setManageIsActive(checked === true)}
-              />
-              <Label htmlFor="manageIsActive" className="cursor-pointer font-normal">
-                Koperasi aktif (nonaktifkan untuk memblokir login)
-              </Label>
-            </div>
+            {(() => {
+              const awaitingPayment = Boolean(
+                managing && !managing.isActive && (managing.subscriptionStatus === "PENDING_PAYMENT" || managing.hasOpenRegistrationInvoice)
+              );
+              const awaitingTrial = Boolean(managing && !managing.isActive && managing.trialPending);
+              const activationLocked = awaitingPayment || awaitingTrial;
+              return (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="manageIsActive"
+                      disabled={activationLocked}
+                      checked={manageIsActive}
+                      onCheckedChange={(checked) => setManageIsActive(checked === true)}
+                    />
+                    <Label
+                      htmlFor="manageIsActive"
+                      className={activationLocked ? "cursor-not-allowed font-normal text-muted-foreground" : "cursor-pointer font-normal"}
+                    >
+                      Koperasi aktif (nonaktifkan untuk memblokir login)
+                    </Label>
+                  </div>
+                  {awaitingPayment && (
+                    <p className="text-xs text-muted-foreground">
+                      Aktivasi terkunci hingga faktur pendaftaran ditandai lunas di menu{" "}
+                      <Link to="/platform/invoices" className="font-medium text-primary underline underline-offset-4" onClick={() => setManaging(null)}>
+                        Faktur
+                      </Link>
+                      .
+                    </p>
+                  )}
+                  {awaitingTrial && (
+                    <p className="text-xs text-muted-foreground">
+                      Setujui permintaan trial di panel Persetujuan Trial untuk mengaktifkan koperasi ini.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" onClick={() => setManaging(null)}>
