@@ -60,7 +60,7 @@ function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; o
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={isActive} onCheckedChange={(c) => setIsActive(c === true)} />
-            Aktif
+            Tampilkan di halaman harga publik (Aktif)
           </label>
           <p className="text-xs text-muted-foreground">
             Induk: {feature.parentKey ?? "-"}. Syarat: {feature.requires.length > 0 ? feature.requires.join(", ") : "-"}. Diubah lewat impor berkas.
@@ -86,7 +86,24 @@ export function MatrixTab() {
   /** Unsaved matrix edits: package code -> its feature keys. */
   const [pending, setPending] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState<PricingCatalogFeature | null>(null);
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  const togglePublic = async (feature: PricingCatalogFeature, isActive: boolean) => {
+    setError("");
+    setTogglingKey(feature.key);
+    try {
+      await apiPut(`/platform/pricing/features/${feature.key}`, { isActive });
+      toast({
+        title: isActive ? `${feature.name} ditampilkan di draf publik` : `${feature.name} disembunyikan di draf publik`
+      });
+      await refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setTogglingKey(null);
+    }
+  };
 
   const rows = useMemo(() => (data ? buildFeatureRows(data.catalog.features) : []), [data]);
 
@@ -179,18 +196,24 @@ export function MatrixTab() {
               ))}
               <TableHead>Harga Custom / bulan</TableHead>
               <TableHead>Syarat</TableHead>
+              <TableHead className="text-center">Tampil di publik</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map(({ feature, depth }) => (
-              <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-50"}>
+              <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-55"}>
                 <TableCell style={{ paddingLeft: `${depth * 20 + 16}px` }}>
                   <span className="font-medium">{feature.name}</span>
                   <span className="ml-2 text-xs text-muted-foreground">{feature.key}</span>
                   {feature.priceGroup && (
                     <Badge variant="outline" className="ml-2">
                       grup: {feature.priceGroup}
+                    </Badge>
+                  )}
+                  {!feature.isActive && (
+                    <Badge variant="secondary" className="ml-2">
+                      Disembunyikan
                     </Badge>
                   )}
                 </TableCell>
@@ -205,6 +228,14 @@ export function MatrixTab() {
                 ))}
                 <TableCell>{Number(feature.customPrice) === 0 ? <span className="text-muted-foreground">Gratis</span> : formatRupiah(feature.customPrice)}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{feature.requires.join(", ") || "-"}</TableCell>
+                <TableCell className="text-center">
+                  <Checkbox
+                    aria-label={`Tampilkan ${feature.name} di publik`}
+                    disabled={togglingKey === feature.key}
+                    checked={feature.isActive}
+                    onCheckedChange={(c) => void togglePublic(feature, c === true)}
+                  />
+                </TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(feature)}>
                     Ubah

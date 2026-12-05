@@ -1,82 +1,285 @@
 import { FAQS, LAST_UPDATED } from "@/seo/content";
 import type { PublicPricingCatalog } from "@siskop/types";
-import { Check, ChevronDown, Minus } from "lucide-react";
-
-const limitRows = [
-  ["members", "Jumlah anggota"],
-  ["users", "Pengguna backoffice"],
-  ["savingTypes", "Jenis simpanan"],
-  ["loanTypes", "Jenis pinjaman"]
-] as const;
-
-const featureGroups = [
-  { title: "Operasional dan pembukuan", keys: ["dashboard", "members", "unit_ksp", "accounting_book", "period_closing", "reports_financial", "reports_regulatory", "reports_consolidated"] },
-  { title: "Unit usaha dan akses", keys: ["unit_konsumen", "unit_pasar", "member_portal", "collector_access", "audit_trail", "whitelabel"] }
-];
+import { Check, Minus } from "lucide-react";
+import { rupiah } from "../api";
 
 type Catalog = PublicPricingCatalog;
+type Pkg = Catalog["packages"][number];
+type Feat = Catalog["features"][number];
+
+const limitRows = [
+  ["members", "Batas anggota"],
+  ["users", "Batas pengguna (staf/pengurus)"],
+  ["savingTypes", "Batas jenis simpanan"],
+  ["loanTypes", "Batas jenis pinjaman"]
+] as const;
+
 function formatLimit(value: number | null) {
   return value === null ? "Tanpa batas" : value.toLocaleString("id-ID");
 }
 
-export function PricingTable({ packages, features }: { packages: Catalog["packages"]; features: Catalog["features"] }) {
+function perMemberRate(price: string | null, members: number | null): string | null {
+  if (!price || !members || members <= 0) return null;
+  const amount = Math.round(Number(price) / members);
+  if (amount <= 0) return null;
+  return rupiah(String(amount));
+}
+
+interface MatrixRow {
+  key: string;
+  name: string;
+  indent: boolean;
+  customPrice: string | null;
+  requiresLabel: string | null;
+  includedIn: (pkg: Pkg) => boolean;
+}
+
+function buildFeatureRows(features: Feat[]): MatrixRow[] {
+  const byKey = new Map(features.map((f) => [f.key, f]));
+  const childrenMap = new Map<string, Feat[]>();
+  const roots: Feat[] = [];
+
+  for (const feat of features) {
+    if (feat.parentKey && byKey.has(feat.parentKey)) {
+      const list = childrenMap.get(feat.parentKey) ?? [];
+      list.push(feat);
+      childrenMap.set(feat.parentKey, list);
+    } else {
+      roots.push(feat);
+    }
+  }
+
+  const rows: MatrixRow[] = [];
+  const pushFeature = (feat: Feat, indent: boolean) => {
+    const reqNames = (feat.requires ?? [])
+      .map((k) => byKey.get(k)?.name ?? k)
+      .filter(Boolean);
+    rows.push({
+      key: feat.key,
+      name: feat.key === "config_users" && feat.name === "Pengguna" ? "Pengguna (staf/pengurus)" : feat.name,
+      indent,
+      customPrice: feat.customPrice,
+      requiresLabel: reqNames.length > 0 ? reqNames.join(", ") : null,
+      includedIn: (pkg) => pkg.features.includes(feat.key)
+    });
+
+    // Show Mobile Apps right under Akses anggota (included whenever member_portal is included)
+    if (feat.key === "member_portal") {
+      rows.push({
+        key: "__mobile_apps__",
+        name: "Mobile Apps",
+        indent: false,
+        customPrice: null,
+        requiresLabel: null,
+        includedIn: (pkg) => pkg.features.includes("member_portal")
+      });
+    }
+
+    const children = childrenMap.get(feat.key) ?? [];
+    for (const child of children) {
+      pushFeature(child, true);
+    }
+  };
+
+  for (const root of roots) {
+    pushFeature(root, false);
+  }
+  return rows;
+}
+
+export function PricingTable({
+  packages,
+  features
+}: {
+  packages: Catalog["packages"];
+  features: Catalog["features"];
+}) {
   if (packages.length < 2) return null;
-  const featureNames = new Map(features.map(({ key, name }) => [key, name]));
+
+  const featureRows = buildFeatureRows(features);
+  const diffRows = featureRows
+    .filter((row) => {
+      const count = packages.filter((pkg) => row.includedIn(pkg)).length;
+      return count > 0 && count < packages.length;
+    })
+    .sort((a, b) => {
+      const countA = packages.filter((pkg) => a.includedIn(pkg)).length;
+      const countB = packages.filter((pkg) => b.includedIn(pkg)).length;
+      return countB - countA;
+    });
+  const sharedRows = featureRows.filter((row) => packages.every((pkg) => row.includedIn(pkg)));
+  const addonRows = featureRows.filter((row) => packages.every((pkg) => !row.includedIn(pkg)));
   const columns = packages.length + 1;
 
   return (
-    <details id='bandingkan-paket' className='lp-compare'>
-      <summary id='compare-title'>
-        Apa bedanya tiap paket? <ChevronDown aria-hidden='true' />
-      </summary>
-      <p id='compare-scroll-hint' className='lp-compare-hint'>Geser tabel untuk melihat semua paket.</p>
-      <div className='lp-compare-scroll' role='region' aria-labelledby='compare-title' aria-describedby='compare-scroll-hint' tabIndex={0}>
-        <table aria-label='Kapasitas dan fitur setiap paket NexCoop'>
+    <section id='bandingkan-paket' className='lp-compare' aria-labelledby='compare-title'>
+      <div className='lp-compare-header'>
+        <h3 id='compare-title'>Perbandingan Fitur &amp; Kapasitas Paket</h3>
+        <p id='compare-scroll-hint' className='lp-compare-hint'>
+          Geser tabel ke samping pada layar kecil untuk melihat semua kolom.
+        </p>
+      </div>
+
+      <div
+        className='lp-compare-scroll'
+        role='region'
+        aria-labelledby='compare-title'
+        aria-describedby='compare-scroll-hint'
+        tabIndex={0}
+      >
+        <table aria-label='Perbandingan fitur dan kapasitas paket NexCoop'>
           <thead>
             <tr>
-              <th scope='col' className='compare-label'>Fitur dan kapasitas</th>
+              <th scope='col' className='compare-label'>
+                Fitur &amp; Kapasitas
+              </th>
               {packages.map((pkg) => (
-                <th key={pkg.code} scope='col' data-featured={pkg.code === "medium"}>{pkg.code === "free" ? "Trial" : pkg.name}</th>
+                <th key={pkg.code} scope='col' data-featured={pkg.code === "medium"}>
+                  <span className='compare-pkg-name'>{pkg.code === "free" ? "Free / Trial" : pkg.name}</span>
+                </th>
               ))}
             </tr>
           </thead>
+
           <tbody>
-            <tr className='compare-group'><th scope='rowgroup' colSpan={columns}>Kapasitas paket</th></tr>
+            <tr className='compare-group'>
+              <th scope='rowgroup' colSpan={columns}>
+                Harga &amp; Kapasitas
+              </th>
+            </tr>
+            <tr>
+              <th scope='row' className='compare-label'>
+                Harga per tahun
+              </th>
+              {packages.map((pkg) => (
+                <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular font-semibold'>
+                  {pkg.priceYearly === null ? "Rp 0" : rupiah(pkg.priceYearly)}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th scope='row' className='compare-label'>
+                Biaya per anggota
+              </th>
+              {packages.map((pkg) => {
+                const perYear = perMemberRate(pkg.priceYearly, pkg.limits.members);
+                const perMonth = perMemberRate(pkg.priceMonthly, pkg.limits.members);
+                return (
+                  <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular'>
+                    {perYear && perMonth ? (
+                      <>
+                        <span className='compare-rate-main'>{perYear}/tahun</span>
+                        <span className='compare-rate-sub'>{perMonth}/bulan</span>
+                      </>
+                    ) : (
+                      <span className='compare-rate-sub'>Gratis 3 hari</span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
             {limitRows.map(([key, label]) => (
               <tr key={key}>
-                <th scope='row' className='compare-label'>{label}</th>
+                <th scope='row' className='compare-label'>
+                  {label}
+                </th>
                 {packages.map((pkg) => (
-                  <td key={pkg.code}>{formatLimit(key === "users" && pkg.code === "free" ? 1 : pkg.limits[key])}</td>
+                  <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular'>
+                    {formatLimit(key === "users" && pkg.code === "free" ? 1 : pkg.limits[key])}
+                  </td>
                 ))}
               </tr>
             ))}
           </tbody>
-          {featureGroups.map(({ title, keys }) => {
-            const rows = keys.filter((key) => featureNames.has(key) && packages.some((pkg) => pkg.features.includes(key)));
-            if (!rows.length) return null;
-            return (
-              <tbody key={title}>
-                <tr className='compare-group'><th scope='rowgroup' colSpan={columns}>{title}</th></tr>
-                {rows.map((key) => (
-                  <tr key={key}>
-                    <th scope='row' className='compare-label'>{featureNames.get(key)}</th>
-                    {packages.map((pkg) => {
-                      const included = pkg.features.includes(key);
-                      return (
-                        <td key={pkg.code}>
-                          {included ? <Check className='compare-included' aria-hidden='true' /> : <Minus aria-hidden='true' />}
-                          <span className='sr-only'>{included ? "Termasuk" : "Tidak termasuk"}</span>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            );
-          })}
+
+          {diffRows.length > 0 ? (
+            <tbody>
+              <tr className='compare-group'>
+                <th scope='rowgroup' colSpan={columns}>
+                  Perbedaan Fitur Antar Paket
+                </th>
+              </tr>
+              {diffRows.map((row) => (
+                <tr key={row.key}>
+                  <th scope='row' className='compare-label'>
+                    <span>{row.name}</span>
+                    {row.requiresLabel ? (
+                      <small className='compare-requires'>Prasyarat: {row.requiresLabel}</small>
+                    ) : null}
+                  </th>
+                  {packages.map((pkg) => {
+                    const included = row.includedIn(pkg);
+                    return (
+                      <td key={pkg.code} data-featured={pkg.code === "medium"}>
+                        {included ? (
+                          <span className='compare-check-circle' aria-hidden='true'>
+                            <Check strokeWidth={2.75} />
+                          </span>
+                        ) : (
+                          <Minus className='compare-excluded' aria-hidden='true' />
+                        )}
+                        <span className='sr-only'>{included ? "Termasuk" : "Tidak termasuk"}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          ) : null}
+
+          {sharedRows.length > 0 ? (
+            <tbody>
+              <tr className='compare-group'>
+                <th scope='rowgroup' colSpan={columns}>
+                  Termasuk di Semua Paket
+                </th>
+              </tr>
+              {sharedRows.map((row) => (
+                <tr key={row.key}>
+                  <th scope='row' className={`compare-label${row.indent ? " compare-indent" : ""}`}>
+                    <span>{row.name}</span>
+                    {row.requiresLabel ? (
+                      <small className='compare-requires'>Prasyarat: {row.requiresLabel}</small>
+                    ) : null}
+                  </th>
+                  <td colSpan={packages.length} className='compare-shared-cell'>
+                    <span className='compare-shared-pill'>
+                      <span className='compare-check-circle' aria-hidden='true'>
+                        <Check strokeWidth={2.75} />
+                      </span>
+                      <span>Termasuk di semua paket</span>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ) : null}
+
+          {addonRows.length > 0 ? (
+            <tbody>
+              <tr className='compare-group'>
+                <th scope='rowgroup' colSpan={columns}>
+                  Tersedia sebagai Add-on
+                </th>
+              </tr>
+              {addonRows.map((row) => (
+                <tr key={row.key}>
+                  <th scope='row' className={`compare-label${row.indent ? " compare-indent" : ""}`}>
+                    <span>{row.name}</span>
+                    {row.requiresLabel ? (
+                      <small className='compare-requires'>Prasyarat: {row.requiresLabel}</small>
+                    ) : null}
+                  </th>
+                  <td colSpan={packages.length} className='compare-addon-cell'>
+                    Tersedia sebagai add-on
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ) : null}
         </table>
       </div>
-    </details>
+    </section>
   );
 }
 
@@ -97,7 +300,12 @@ export function Faq() {
   );
 }
 
-const updated = new Date(`${LAST_UPDATED}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const updated = new Date(`${LAST_UPDATED}T00:00:00Z`).toLocaleDateString("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC"
+});
 
 export function LastUpdated() {
   return (

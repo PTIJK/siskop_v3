@@ -11,8 +11,8 @@ import { priceOf, referralLink } from "../registration";
 const descriptions: Record<string, string> = {
   free: "Coba langsung alur kerja koperasi Anda sebelum berlangganan.",
   small: "Untuk operasional simpan pinjam yang tertata rapi.",
-  medium: "Untuk koperasi yang memperluas operasionalnya.",
-  enterprise: "Untuk koperasi skala besar."
+  medium: "Untuk koperasi aktif dengan kebutuhan layanan lebih luas.",
+  enterprise: "Untuk koperasi skala besar dengan whitelabel dan audit penuh."
 };
 
 const featurePriority = [
@@ -41,13 +41,14 @@ function countLimit(value: number | null, noun: string) {
 export function LandingPackageCard({
   pkg,
   catalog,
+  cycle,
   referralCode
 }: {
   pkg: PublicPricingCatalog["packages"][number];
   catalog: PublicPricingCatalog;
+  cycle: BillingCycle;
   referralCode: string | null;
 }) {
-  const [cycle, setCycle] = useState<BillingCycle>("YEARLY");
   const [detailOpen, setDetailOpen] = useState(false);
 
   const cycles = catalog.settings.enabledCycles;
@@ -61,7 +62,18 @@ export function LandingPackageCard({
       ? Number(pkg.priceMonthly) * 12 - Number(pkg.priceYearly)
       : 0;
 
-  const includedFeatures = new Map(catalog.features.filter(({ key }) => pkg.features.includes(key)).map(({ key, name }) => [key, name]));
+  const perMemberYearly =
+    pkg.priceYearly && pkg.limits.members
+      ? rupiah(String(Math.round(Number(pkg.priceYearly) / pkg.limits.members)))
+      : null;
+  const perMemberMonthly =
+    pkg.priceMonthly && pkg.limits.members
+      ? rupiah(String(Math.round(Number(pkg.priceMonthly) / pkg.limits.members)))
+      : null;
+
+  const includedFeatures = new Map(
+    catalog.features.filter(({ key }) => pkg.features.includes(key)).map(({ key, name: featName }) => [key, featName])
+  );
   const highlights = featurePriority
     .filter((key) => includedFeatures.has(key))
     .slice(0, 3)
@@ -76,11 +88,10 @@ export function LandingPackageCard({
 
   const cardFeatures = [
     countLimit(pkg.limits.members, "anggota"),
-    countLimit(trial ? 1 : pkg.limits.users, "pengguna backoffice"),
+    countLimit(trial ? 1 : pkg.limits.users, "pengguna (staf/pengurus)"),
     ...highlights
   ];
 
-  // Dynamically group all backend-published features included in this package
   const { featureGroups, totalFeatureCount } = useMemo(() => {
     const includedSet = new Set(pkg.features);
     const parentKeys = new Set(
@@ -92,13 +103,16 @@ export function LandingPackageCard({
     let total = 0;
     for (const feat of catalog.features) {
       if (!includedSet.has(feat.key)) continue;
-      // Skip pure container headings that have children (unit_business, reports, config)
       if (feat.parentKey === null && parentKeys.has(feat.key)) continue;
 
       let groupKey = "__core__";
       if (feat.parentKey === "unit_business") groupKey = "unit_business";
       else if (feat.parentKey === "reports" || feat.key === "reports_consolidated") groupKey = "reports";
-      else if (feat.parentKey === "config" || feat.parentKey === "config_coa" || feat.parentKey === "config_account_mapping") {
+      else if (
+        feat.parentKey === "config" ||
+        feat.parentKey === "config_coa" ||
+        feat.parentKey === "config_account_mapping"
+      ) {
         groupKey = "config";
       }
 
@@ -122,7 +136,7 @@ export function LandingPackageCard({
 
   const modalLimits = [
     countLimit(pkg.limits.members, "anggota"),
-    countLimit(trial ? 1 : pkg.limits.users, "pengguna backoffice"),
+    countLimit(trial ? 1 : pkg.limits.users, "pengguna (staf/pengurus)"),
     countLimit(pkg.limits.savingTypes, "jenis simpanan"),
     countLimit(pkg.limits.loanTypes, "jenis pinjaman")
   ];
@@ -146,54 +160,21 @@ export function LandingPackageCard({
         </div>
 
         <div className='pricing-price-block'>
-          {trial ? (
-            <>
-              <div className='pricing-cycle-spacer'>
-                <span className='pricing-trial-pill'>Gratis 3 Hari</span>
-              </div>
-              <span className='pricing-price-label'>Biaya Uji Coba</span>
-              <div className='pricing-price-row'>
-                <strong>Gratis</strong>
-                <span>/ 3 hari</span>
-              </div>
-              <p className='pricing-price-note'>Aktif setelah disetujui admin.</p>
-            </>
+          <div className='pricing-price-row'>
+            <strong key={selected}>{rupiah(activePrice)}</strong>
+            <span>/{selected === "MONTHLY" ? "bulan" : "tahun"}</span>
+          </div>
+          {perMemberYearly && perMemberMonthly ? (
+            <p className='pricing-per-member tabular'>
+              {selected === "YEARLY"
+                ? `${perMemberYearly}/anggota/tahun (${perMemberMonthly}/anggota/bulan)`
+                : `${perMemberMonthly}/anggota/bulan`}
+            </p>
+          ) : null}
+          {selected === "YEARLY" && cycles.includes("MONTHLY") && saving > 0 ? (
+            <p className='pricing-saving-pill'>Hemat {rupiah(String(saving))} per tahun</p>
           ) : (
-            <>
-              {cycles.length > 1 && (
-                <div
-                  className='pricing-cycle-toggle'
-                  role='radiogroup'
-                  aria-label={`Periode tagihan NexCoop ${name}`}
-                >
-                  {cycles.map((option) => (
-                    <button
-                      key={option}
-                      type='button'
-                      role='radio'
-                      aria-checked={selected === option}
-                      onClick={() => setCycle(option)}
-                      className={selected === option ? "pricing-cycle-btn is-active" : "pricing-cycle-btn"}
-                    >
-                      {option === "MONTHLY" ? "Bulanan" : "Tahunan"}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <span className='pricing-price-label'>
-                Harga Langganan ({selected === "MONTHLY" ? "Bulanan" : "Tahunan"})
-              </span>
-              <div className='pricing-price-row'>
-                <strong key={selected}>{rupiah(activePrice)}</strong>
-                <span>/{selected === "MONTHLY" ? "bulan" : "tahun"}</span>
-              </div>
-              {selected === "YEARLY" && cycles.includes("MONTHLY") && saving > 0 ? (
-                <p className='pricing-saving-pill'>Hemat {rupiah(String(saving))} per tahun</p>
-              ) : (
-                <p className='pricing-price-note'>{selected === "YEARLY" ? "Ditagih setiap tahun." : "Ditagih setiap bulan."}</p>
-              )}
-            </>
+            <p className='pricing-price-note'>Tagihan fleksibel setiap bulan.</p>
           )}
         </div>
 
@@ -227,7 +208,7 @@ export function LandingPackageCard({
                 })
               }
             >
-              {trial ? "Mulai Trial Gratis" : "Pilih Paket"}
+              Pilih Paket
             </Link>
           </Button>
         </div>
@@ -270,8 +251,8 @@ export function LandingPackageCard({
 
           <div className='pkg-modal-footer'>
             <div className='pkg-modal-price'>
-              <strong>{trial ? "Gratis" : rupiah(activePrice)}</strong>
-              <span>{trial ? "/ 3 hari" : selected === "MONTHLY" ? "/ bulan" : "/ tahun"}</span>
+              <strong>{rupiah(activePrice)}</strong>
+              <span>{selected === "MONTHLY" ? "/ bulan" : "/ tahun"}</span>
             </div>
             <Button asChild className='pkg-modal-cta'>
               <Link
@@ -286,7 +267,7 @@ export function LandingPackageCard({
                   });
                 }}
               >
-                {trial ? "Mulai Trial Gratis" : "Pilih Paket"}
+                Pilih Paket
               </Link>
             </Button>
           </div>

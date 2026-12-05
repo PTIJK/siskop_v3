@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import type { BillingCycle } from "@siskop/types";
 import {
   ArrowUpRight,
   BookOpenCheck,
@@ -19,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
-import { formatTaxRate, recalledReferral, rememberReferral } from "../registration";
+import { DEMO_PUBLIC_PRICING } from "../demoPricing";
+import { formatTaxRate, recalledReferral, referralLink, rememberReferral } from "../registration";
 import "../landing.css";
 
 const valuePillars = [
@@ -91,11 +93,21 @@ const onboardingSteps = [
 export default function LandingPage() {
   const container = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
-  const catalog = usePublicPricing();
-  const taxRate = formatTaxRate(catalog.data?.settings.taxRate ?? null);
-  const yearlyBilling = catalog.data?.settings.enabledCycles.includes("YEARLY");
-  const packages = catalog.data?.packages.filter((pkg) => !pkg.isCustom) ?? [];
   const [search] = useSearchParams();
+  const isDemoPricing = import.meta.env.DEV && search.get("demo") === "1";
+  const catalog = usePublicPricing();
+  const catalogData = isDemoPricing ? DEMO_PUBLIC_PRICING : catalog.data;
+  const catalogPending = isDemoPricing ? false : catalog.isPending;
+  const catalogError = isDemoPricing ? false : catalog.isError;
+  const taxRate = formatTaxRate(catalogData?.settings.taxRate ?? null);
+  const enabledCycles = catalogData?.settings.enabledCycles ?? [];
+  const yearlyBilling = enabledCycles.includes("YEARLY");
+  const packages = catalogData?.packages.filter((pkg) => !pkg.isCustom) ?? [];
+  const paidPackages = packages.filter((pkg) => pkg.code !== "free");
+  const trialPackage = packages.find((pkg) => pkg.code === "free") ?? null;
+  const activeCycle: BillingCycle = enabledCycles.includes("YEARLY")
+    ? "YEARLY"
+    : (enabledCycles[0] ?? "MONTHLY");
   const linkedRef = search.get("ref")?.trim() || null;
 
   // Read in an effect, not during render: the prerendered HTML has no URL or localStorage to read from.
@@ -221,13 +233,15 @@ export default function LandingPage() {
                 <i aria-hidden='true' /> HARGA
               </span>
               <h2 id='pricing-title'>Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
-              <p>Bandingkan biaya bulanan dan tahunan langsung di tiap kartu paket.</p>
+              <p>
+                Tersedia pilihan tagihan bulanan maupun tahunan. Pembayaran tahunan hanya 10× biaya bulanan (hemat 2 bulan).
+              </p>
             </div>
-            {catalog.isPending ? (
+            {catalogPending ? (
               <div className='catalog-loading' role='status' aria-label='Memuat paket'>
                 <Skeleton className='h-64 w-full rounded-2xl' />
               </div>
-            ) : catalog.isError ? (
+            ) : catalogError ? (
               <div className='catalog-empty' role='alert'>
                 <h3>Paket belum dapat dimuat.</h3>
                 <p>{errorMessage(catalog.error)}</p>
@@ -235,23 +249,27 @@ export default function LandingPage() {
                   <RefreshCw /> Coba lagi
                 </Button>
               </div>
-            ) : packages.length === 0 ? (
+            ) : packages.length === 0 || !catalogData ? (
               <div className='catalog-empty'>
                 <h3>Paket sedang disiapkan.</h3>
                 <p>Silakan kunjungi kembali untuk melihat paket yang tersedia.</p>
               </div>
             ) : (
               <>
-                <div className='pricing-grid'>
-                  {packages.map((pkg) => (
-                    <LandingPackageCard
-                      key={pkg.code}
-                      pkg={pkg}
-                      catalog={catalog.data}
-                      referralCode={referralCode}
-                    />
-                  ))}
-                </div>
+                {paidPackages.length > 0 && (
+                  <div className='pricing-grid'>
+                    {paidPackages.map((pkg) => (
+                      <LandingPackageCard
+                        key={pkg.code}
+                        pkg={pkg}
+                        catalog={catalogData}
+                        cycle={activeCycle}
+                        referralCode={referralCode}
+                      />
+                    ))}
+                  </div>
+                )}
+
                 {(taxRate || yearlyBilling) && (
                   <div className='pricing-tax-note'>
                     <span>{taxRate ? "Harga belum termasuk PPN" : "Rincian tagihan"}</span>
@@ -261,7 +279,37 @@ export default function LandingPage() {
                     </HelpHint>
                   </div>
                 )}
-                <PricingTable packages={packages} features={catalog.data.features} />
+
+                <PricingTable packages={packages} features={catalogData.features} />
+
+                {trialPackage && (
+                  <div className='pricing-trial-banner'>
+                    <div className='pricing-trial-copy'>
+                      <h3>Coba NexCoop gratis selama 3 hari.</h3>
+                      <p>
+                        {(trialPackage.limits.members ?? 50).toLocaleString("id-ID")} anggota · 1 pengguna (staf/pengurus) ·{" "}
+                        {(trialPackage.limits.savingTypes ?? 2).toLocaleString("id-ID")} jenis simpanan dan{" "}
+                        {(trialPackage.limits.loanTypes ?? 2).toLocaleString("id-ID")} jenis pinjaman. Uji coba gratis 3
+                        hari setelah pendaftaran uji coba atau demo disetujui.
+                      </p>
+                    </div>
+                    <Button asChild size='lg' className='pricing-trial-cta'>
+                      <Link
+                        to={referralLink(`/register?package=${encodeURIComponent(trialPackage.code)}&cycle=${activeCycle.toLowerCase()}`, referralCode)}
+                        onClick={() =>
+                          track("cta_signup_click", {
+                            location: "pricing_trial_banner",
+                            label: "mulai_trial_gratis",
+                            package: trialPackage.code,
+                            cycle: activeCycle
+                          })
+                        }
+                      >
+                        Mulai trial gratis
+                      </Link>
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </div>
