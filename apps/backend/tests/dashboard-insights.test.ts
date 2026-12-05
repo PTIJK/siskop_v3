@@ -133,6 +133,9 @@ describe("GET /api/dashboard/loan-quality", () => {
       { category: "MACET", count: 1, outstanding: "1000000" }
     ]);
     expect(body.nplRatio).toBe("50.00");
+    expect(body.nplBreakdown).toEqual([
+      { dimension: "product", id: config, name: "KUR", outstanding: "2000000.00" }
+    ]);
     const portfolio = await request(app()).get("/api/reports/portfolio/par").auth(admin.accessToken, { type: "bearer" }).expect(200);
     expect(Number(portfolio.body.data.nplRatio)).toBe(Number(body.nplRatio));
     expect(body.ldr).toBe("100.00");
@@ -146,6 +149,25 @@ describe("GET /api/dashboard/loan-quality", () => {
     const res = await get(admin.accessToken, "/loan-quality");
 
     expect(res.body.data).toMatchObject({ totalOutstanding: "0", nplRatio: null, ldr: null, topOverdue: [] });
+  });
+});
+
+describe("GET /api/dashboard/finances", () => {
+  it("returns ledger cash and risk reserve for the selected unit", async () => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const entryDate = new Date();
+    await postEquity(tenantId, "CADANGAN_RISIKO", "125.55", { entryDate, unitId: unit.id });
+    await postEquity(tenantId, "CADANGAN_RISIKO", 1000, { entryDate });
+
+    const res = await get(admin.accessToken, "/finances", { unitId: unit.id });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      cashBalance: "125.55", yearToDateSurplus: "0", yearToDateIncome: "0",
+      yearToDateExpenses: "0", riskReserve: "125.55"
+    });
   });
 });
 

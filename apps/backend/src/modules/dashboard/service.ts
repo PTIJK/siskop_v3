@@ -4,6 +4,7 @@ import type {
   BmppBorrower,
   CapitalDashboard,
   ChartPoint,
+  DashboardFinances,
   DashboardSummary,
   GrowthPoint,
   LoanQualityDashboard,
@@ -11,9 +12,10 @@ import type {
 } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { activeLoansSql, outstandingPrincipalSql } from "../../lib/loan-portfolio.js";
-import { businessDate } from "../../lib/operating-calendar.js";
+import { businessDate, endOfBusinessDay, startOfBusinessDay } from "../../lib/operating-calendar.js";
 import { MODAL_DISETOR_AUDIT_THRESHOLD_RP, REGULATORY_CAPS, classifyKsp } from "../../lib/regulatory-config.js";
 import { getModalSendiri, getTotalAset, komposisiModalSendiri } from "../reports/capital-service.js";
+import { getCashEquivalentBalance, getLaporanHasilUsaha } from "../reports/regulatory-service.js";
 
 const ZERO = new Prisma.Decimal(0);
 const EQUITY_SAVING_TYPES = ["POKOK", "WAJIB", "POKOK_WAJIB"] as const;
@@ -46,7 +48,20 @@ export async function getDashboardSummary(tenantId: string, unitId?: string): Pr
   const s = scope(unitId);
   const now = new Date();
   const lastMonth = subMonths(now, 1);
-  const [totalSavings, savingsEquity, totalActiveLoans, memberCount, monthlyPayments, overdueCount, previousMembers, lastMonthPayments, tenant] =
+  const currentStart = new Date(startOfBusinessDay(now).getTime() - 29 * 86_400_000);
+  const previousStart = new Date(currentStart.getTime() - 30 * 86_400_000);
+  const countTransactingMembers = (gte: Date, lt: Date) => db.member.count({
+    where: { tenantId, isActive: true, ...s.member, OR: [
+      { savings: { some: { tenantId, ...s.saving, transactions: { some: {
+        tenantId, type: { in: ["DEPOSIT", "WITHDRAWAL"] }, createdAt: { gte, lt }
+      } } } } },
+      { loans: { some: { tenantId, ...s.loan, OR: [
+        { disbursedAt: { gte, lt } },
+        { payments: { some: { tenantId, paidAt: { gte, lt } } } }
+      ] } } }
+    ] }
+  });
+  const [totalSavings, savingsEquity, totalActiveLoans, memberCount, monthlyPayments, overdueCount, previousMembers, lastMonthPayments, tenant, currentActivity, previousActivity] =
     await Promise.all([
       db.saving.aggregate({ where: { tenantId, isActive: true, ...s.saving }, _sum: { balance: true } }),
       db.saving.aggregate({
@@ -73,7 +88,9 @@ export async function getDashboardSummary(tenantId: string, unitId?: string): Pr
         },
         _sum: { amount: true }
       }),
-      db.tenant.findUnique({ where: { id: tenantId }, select: { odsVerifiedAt: true, jatimVerifiedAt: true } })
+      db.tenant.findUnique({ where: { id: tenantId }, select: { odsVerifiedAt: true, jatimVerifiedAt: true } }),
+      countTransactingMembers(currentStart, now),
+      countTransactingMembers(previousStart, currentStart)
     ]);
 
   const total = totalSavings._sum.balance ?? ZERO;
@@ -86,9 +103,28 @@ export async function getDashboardSummary(tenantId: string, unitId?: string): Pr
     savingsLiability: total.sub(equity).toString(),
     totalActiveLoans: (totalActiveLoans._sum.remainingAmount ?? 0).toString(),
     memberCount,
+    memberActivity: { current: currentActivity, previous: previousActivity },
     monthlyPayments: (monthlyPayments._sum.amount ?? 0).toString(),
     overdueCount,
     previous: { memberCount: previousMembers, monthlyPayments: (lastMonthPayments._sum.amount ?? 0).toString() }
+  };
+}
+
+export async function getDashboardFinances(tenantId: string, unitId?: string): Promise<DashboardFinances> {
+  const now = new Date();
+  const throughToday = endOfBusinessDay(now);
+  const yearStart = startOfBusinessDay(new Date(Date.UTC(businessDate(now).getUTCFullYear(), 0, 1)));
+  const [cashBalance, income, capital] = await Promise.all([
+    getCashEquivalentBalance(tenantId, throughToday, unitId),
+    getLaporanHasilUsaha(tenantId, yearStart, throughToday, unitId),
+    getModalSendiri(tenantId, throughToday, unitId)
+  ]);
+  return {
+    cashBalance,
+    yearToDateSurplus: income.shuBerjalan,
+    yearToDateIncome: income.pendapatan.total,
+    yearToDateExpenses: income.beban.total,
+    riskReserve: capital.byClass.CADANGAN_RISIKO.toString()
   };
 }
 
@@ -228,7 +264,7 @@ export async function getLoanQualityDashboard(tenantId: string, unitId?: string)
   const s = scope(unitId);
   const outstanding = outstandingPrincipalSql(tenantId);
   const loanScope = activeLoansSql(tenantId, unitId);
-  const [byKolRows, liability, topOverdue] = await Promise.all([
+  const [byKolRows, liability, topOverdue, products] = await Promise.all([
     db.$queryRaw<{ kolCategory: string; count: number; outstanding: Prisma.Decimal }[]>`
       SELECT l."kolCategory"::text, COUNT(*)::int AS count, SUM(${outstanding}) AS outstanding
       FROM "Loan" l WHERE ${loanScope} GROUP BY l."kolCategory"
@@ -248,6 +284,12 @@ export async function getLoanQualityDashboard(tenantId: string, unitId?: string)
       WHERE ${loanScope} AND l."kolCategory" <> 'LANCAR'
       ORDER BY outstanding DESC, l."id"
       LIMIT ${TOP_N}
+    `,
+    db.$queryRaw<{ id: string; name: string; outstanding: Prisma.Decimal }[]>`
+      SELECT c.id, c.name, SUM(${outstanding}) AS outstanding
+      FROM "Loan" l JOIN "LoanConfig" c ON c.id = l."loanConfigId" AND c."tenantId" = l."tenantId"
+      WHERE ${loanScope} AND l."kolCategory" IN ('KURANG_LANCAR', 'DIRAGUKAN', 'MACET')
+      GROUP BY c.id ORDER BY outstanding DESC, c.id LIMIT ${TOP_N}
     `
   ]);
 
@@ -263,6 +305,7 @@ export async function getLoanQualityDashboard(tenantId: string, unitId?: string)
     totalOutstanding: totalOutstanding.toDecimalPlaces(2).toString(),
     byKol,
     nplRatio: pct(npl, totalOutstanding),
+    nplBreakdown: products.map(({ id, name, outstanding }) => ({ dimension: "product", id, name, outstanding: outstanding.toFixed(2) })),
     ldr: pct(totalOutstanding, liability._sum.balance ?? ZERO),
     topOverdue: topOverdue.map((l) => ({
       loanId: l.id,

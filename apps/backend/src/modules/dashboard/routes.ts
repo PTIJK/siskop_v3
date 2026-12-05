@@ -6,6 +6,7 @@ import { requirePasarEntitlement } from "../../middleware/entitlement.js";
 import { chartQuerySchema, dashboardUnitQuerySchema } from "./schema.js";
 import {
   getCapitalDashboard,
+  getDashboardFinances,
   getDashboardSummary,
   getGrowthDashboard,
   getLoanChart,
@@ -42,6 +43,16 @@ export function dashboardRoutes(): Router {
     requirePermission("dashboard", "read"),
     handle(async (req, res) => {
       const data = await getDashboardSummary(authClaims(req).tenantId, await dashboardUnit(req));
+      res.json({ success: true, data, meta: res.locals.meta });
+    })
+  );
+
+  router.get(
+    "/finances",
+    requirePermission("dashboard", "read"),
+    requirePermission("reports", "read"),
+    handle(async (req, res) => {
+      const data = await getDashboardFinances(authClaims(req).tenantId, await dashboardUnit(req));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );

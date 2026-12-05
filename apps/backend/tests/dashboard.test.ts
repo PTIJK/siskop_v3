@@ -28,6 +28,7 @@ describe("GET /api/dashboard/summary", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.memberCount).toBe(1);
+    expect(res.body.data.memberActivity).toEqual({ current: 1, previous: 0 });
     expect(res.body.data.totalSavings).toBe("500000");
     expect(res.body.data.overdueCount).toBe(0);
   });
