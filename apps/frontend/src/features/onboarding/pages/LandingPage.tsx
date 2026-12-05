@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  ArrowDown,
   ArrowUpRight,
   BookOpenCheck,
   FileBarChart2,
@@ -14,7 +15,7 @@ import { track } from "@/lib/analytics";
 import { MarketingShell } from "../components/MarketingShell";
 import { LandingHeroShowcase } from "../components/LandingHeroShowcase";
 import { LandingPackageCard } from "../components/LandingPackageCard";
-import { Faq, LastUpdated } from "../components/LandingSeo";
+import { Faq, LastUpdated, PricingTable } from "../components/LandingSeo";
 import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -222,6 +223,11 @@ export default function LandingPage() {
               </span>
               <h2 id='pricing-title'>Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
               <p>Bandingkan biaya bulanan dan tahunan langsung di tiap kartu paket.</p>
+              {catalog.isSuccess && packages.length > 1 && (
+                <a className='pricing-compare-link' href='#bandingkan-paket'>
+                  Bandingkan fitur <ArrowDown aria-hidden='true' />
+                </a>
+              )}
             </div>
             {catalog.isPending ? (
               <div className='catalog-loading' role='status' aria-label='Memuat paket'>
@@ -261,6 +267,7 @@ export default function LandingPage() {
                     </HelpHint>
                   </div>
                 )}
+                <PricingTable packages={packages} features={catalog.data.features} />
               </>
             )}
           </div>
