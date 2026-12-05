@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type {
@@ -24,6 +24,7 @@ import { FormError } from "@/components/shared/FormError";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -781,10 +782,19 @@ export function MarketPage() {
               </div>
               <div className="col-span-2 space-y-1.5">
                 <Label>Nilai Sewa (Rp) *</Label>
-                <Input type="number" placeholder="500000" {...contractForm.register("rentAmount")} />
-                {contractForm.formState.errors.rentAmount && (
-                  <p className="text-xs text-destructive">{contractForm.formState.errors.rentAmount.message}</p>
-                )}
+                <Controller
+                  name="rentAmount"
+                  control={contractForm.control}
+                  render={({ field }) => (
+                    <CurrencyInput
+                      allowDecimal={false}
+                      placeholder="500.000"
+                      value={field.value ? String(field.value) : ""}
+                      onValueChange={(v) => field.onChange(v === "" ? 0 : Number(v))}
+                      error={contractForm.formState.errors.rentAmount?.message}
+                    />
+                  )}
+                />
               </div>
             </div>
             <div className="flex justify-end gap-3 pt-2">
@@ -841,10 +851,19 @@ export function MarketPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label>Nominal (Rp) *</Label>
-                <Input type="number" placeholder="5000" {...levyRateForm.register("amount")} />
-                {levyRateForm.formState.errors.amount && (
-                  <p className="text-xs text-destructive">{levyRateForm.formState.errors.amount.message}</p>
-                )}
+                <Controller
+                  name="amount"
+                  control={levyRateForm.control}
+                  render={({ field }) => (
+                    <CurrencyInput
+                      allowDecimal={false}
+                      placeholder="5.000"
+                      value={field.value ? String(field.value) : ""}
+                      onValueChange={(v) => field.onChange(v === "" ? 0 : Number(v))}
+                      error={levyRateForm.formState.errors.amount?.message}
+                    />
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Periode *</Label>
@@ -897,10 +916,18 @@ export function MarketPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>Nominal Bayar (Rp) *</Label>
-                <Input type="number" {...payChargeForm.register("amount")} />
-                {payChargeForm.formState.errors.amount && (
-                  <p className="text-xs text-destructive">{payChargeForm.formState.errors.amount.message}</p>
-                )}
+                <Controller
+                  name="amount"
+                  control={payChargeForm.control}
+                  render={({ field }) => (
+                    <CurrencyInput
+                      allowDecimal={false}
+                      value={field.value ? String(field.value) : ""}
+                      onValueChange={(v) => field.onChange(v === "" ? 0 : Number(v))}
+                      error={payChargeForm.formState.errors.amount?.message}
+                    />
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Catatan</Label>

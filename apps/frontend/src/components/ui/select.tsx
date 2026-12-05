@@ -3,6 +3,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { controlSelectTriggerClass, type ControlSize } from "@/components/ui/control-styles"
 
 const Select = SelectPrimitive.Root
 
@@ -10,25 +11,59 @@ const SelectGroup = SelectPrimitive.Group
 
 const SelectValue = SelectPrimitive.Value
 
+export interface SelectTriggerProps
+  extends React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> {
+  controlSize?: ControlSize
+}
+
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+  SelectTriggerProps
+>(({ className, controlSize = "default", children, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
-    className={cn(
-      "flex h-[42px] w-full items-center justify-between rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 aria-[invalid=true]:border-destructive [&>span]:line-clamp-1",
-      className
-    )}
+    className={controlSelectTriggerClass(controlSize, className)}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ))
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName
+
+export interface NativeSelectProps
+  extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+  controlSize?: ControlSize
+  wrapperClassName?: string
+}
+
+/**
+ * Standard styled native <select> matching Radix SelectTrigger pixel-for-pixel.
+ * Use when native option lists or uncontrolled form selects are preferred.
+ */
+const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
+  ({ className, wrapperClassName, controlSize = "default", children, ...props }, ref) => (
+    <div className={cn("relative w-full", wrapperClassName)}>
+      <select
+        ref={ref}
+        className={cn(
+          controlSelectTriggerClass(controlSize, "appearance-none pr-9"),
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60"
+        aria-hidden="true"
+      />
+    </div>
+  )
+)
+NativeSelect.displayName = "NativeSelect"
 
 const SelectScrollUpButton = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.ScrollUpButton>,
@@ -155,4 +190,5 @@ export {
   SelectSeparator,
   SelectScrollUpButton,
   SelectScrollDownButton,
+  NativeSelect,
 }

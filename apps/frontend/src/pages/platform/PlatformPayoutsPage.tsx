@@ -12,7 +12,9 @@ import { FormError } from "@/components/shared/FormError";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createPayoutBody, markPaidBody } from "./partners/helpers";
@@ -58,14 +60,14 @@ function CreatePayoutDialog({ onClose, onSaved }: { onClose: () => void; onSaved
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="po-partner">Mitra *</Label>
-            <select id="po-partner" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+            <NativeSelect id="po-partner" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
               <option value="">{partners.isPending ? "Memuat…" : eligible.length === 0 ? "Tidak ada komisi terhutang" : "Pilih mitra"}</option>
               {eligible.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · terhutang {rupiah(p.commissionOutstanding)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="po-end">Sampai tanggal *</Label>
@@ -130,7 +132,12 @@ function MarkPaidDialog({ payout, onClose, onSaved }: { payout: ReferralPayoutRo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mp-tax">Pajak dipotong (PPh)</Label>
-            <Input id="mp-tax" inputMode="decimal" placeholder="0" value={form.taxWithheld} onChange={(e) => setForm({ ...form, taxWithheld: e.target.value })} />
+            <CurrencyInput
+              id="mp-tax"
+              placeholder="0"
+              value={form.taxWithheld}
+              onValueChange={(v) => setForm({ ...form, taxWithheld: v })}
+            />
           </div>
           <p className="col-span-2 text-sm">
             Ditransfer bersih: <strong>{rupiah(String(Math.max(0, Number(payout.grossAmount) - tax)))}</strong>

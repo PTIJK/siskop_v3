@@ -7,6 +7,7 @@ import { FormError } from "@/components/shared/FormError";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select";
 import { RupiahInput } from "@/components/ui/rupiah-input";
 import { useAccessibleUnits } from "@/hooks/useAccessibleUnits";
 import { formatRupiahRinci, formatTanggalJamWib } from "@/lib/format";
@@ -45,8 +46,9 @@ export function TellerCashPage() {
       <PageHeader title="Kas teller" description="Buka sesi per unit. Setoran, penarikan, dan angsuran yang ditandai tunai masuk ke saldo sesi." />
       <div className="max-w-md space-y-2">
         <Label htmlFor="teller-unit">Unit</Label>
-        <select
-          id="teller-unit" className="w-full rounded-md border bg-background p-2 text-sm" value={unitId}
+        <NativeSelect
+          id="teller-unit"
+          value={unitId}
           disabled={units.isPending || mutation.isPending}
           onChange={event => {
             setSelectedUnit(event.target.value);
@@ -56,7 +58,7 @@ export function TellerCashPage() {
         >
           {!unitId && <option value="">Pilih unit</option>}
           {available.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
-        </select>
+        </NativeSelect>
       </div>
       {units.error && <FormError error={units.error.message} />}
       {overview.error && <FormError error={overview.error.message} />}

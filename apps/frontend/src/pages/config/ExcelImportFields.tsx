@@ -1,16 +1,14 @@
 import type { ComponentProps } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-export function ExcelSelect({ className, children, ...props }: ComponentProps<"select">) {
+export function ExcelSelect({ className, children, ...props }: ComponentProps<typeof NativeSelect>) {
   return (
-    <span className="relative block">
-      <select {...props} className={cn("min-h-11 w-full cursor-pointer appearance-none rounded-md border border-input bg-card py-2 pl-3 pr-10 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60", className)}>
-        {children}
-      </select>
-      <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-    </span>
+    <NativeSelect {...props} className={className}>
+      {children}
+    </NativeSelect>
   );
 }
 
