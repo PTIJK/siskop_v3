@@ -858,11 +858,12 @@ button:hover .lp-btn-arrow {
   background: #0057d9;
 }
 .pricing-tax-note {
-  margin-top: 26px;
-  text-align: center;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--muted-mint);
 }
 .pricing-catalog .catalog-empty {
   color: #0b1b4f;
