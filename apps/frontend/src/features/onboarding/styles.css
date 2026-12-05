@@ -402,39 +402,6 @@
   font-size: 23px;
   color: var(--mint);
 }
-:where(.marketing) .how-section {
-  padding-top: 80px;
-  padding-bottom: 85px;
-  scroll-margin-top: 30px;
-}
-:where(.marketing) .how-section ol {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 35px;
-  margin-top: 42px;
-}
-:where(.marketing) .how-section li {
-  border-top: 1px solid #cfd4e3;
-  padding-top: 13px;
-}
-:where(.marketing) .step-number {
-  font-size: 55px;
-  font-weight: 500;
-  letter-spacing: -0.05em;
-  color: #b3bad0;
-}
-:where(.marketing) .how-section h3 {
-  font-size: 23px;
-  font-weight: 500;
-  margin: 9px 0 12px;
-  letter-spacing: -0.03em;
-}
-:where(.marketing) .how-section p {
-  font-size: 16px;
-  line-height: 1.8;
-  color: var(--muted-mint);
-  max-width: 340px;
-}
 :where(.marketing) .marketing-footer {
   display: flex;
   justify-content: space-between;
@@ -962,31 +929,6 @@
   }
   :where(.marketing) .package-action > span {
     text-align: center;
-  }
-  :where(.marketing) .how-section {
-    padding: 45px 0 55px;
-  }
-  :where(.marketing) .how-section ol {
-    grid-template-columns: 1fr;
-    gap: 30px;
-    margin-top: 32px;
-  }
-  :where(.marketing) .how-section li {
-    display: grid;
-    grid-template-columns: 57px 1fr;
-    column-gap: 18px;
-    padding-top: 20px;
-  }
-  :where(.marketing) .step-number {
-    font-size: 43px;
-    grid-row: span 2;
-  }
-  :where(.marketing) .how-section h3 {
-    font-size: 21px;
-    margin: 4px 0 10px;
-  }
-  :where(.marketing) .how-section p {
-    font-size: 14px;
   }
   :where(.marketing) .marketing-footer {
     flex-wrap: wrap;

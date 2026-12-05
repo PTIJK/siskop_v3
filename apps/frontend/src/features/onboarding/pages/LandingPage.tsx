@@ -14,8 +14,9 @@ import { track } from "@/lib/analytics";
 import { MarketingShell } from "../components/MarketingShell";
 import { LandingHeroShowcase } from "../components/LandingHeroShowcase";
 import { LandingPackageCard } from "../components/LandingPackageCard";
-import { Definition, Faq, LastUpdated } from "../components/LandingSeo";
+import { Faq, LastUpdated, PricingTable } from "../components/LandingSeo";
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
 import { formatTaxRate, recalledReferral, rememberReferral } from "../registration";
@@ -91,6 +92,8 @@ export default function LandingPage() {
   const container = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const catalog = usePublicPricing();
+  const taxRate = formatTaxRate(catalog.data?.settings.taxRate ?? null);
+  const yearlyBilling = catalog.data?.settings.enabledCycles.includes("YEARLY");
   const packages = catalog.data?.packages.filter((pkg) => !pkg.isCustom) ?? [];
   const [search] = useSearchParams();
   const linkedRef = search.get("ref")?.trim() || null;
@@ -249,14 +252,16 @@ export default function LandingPage() {
                     />
                   ))}
                 </div>
-                <p className='pricing-tax-note'>
-                  {formatTaxRate(catalog.data.settings.taxRate)
-                    ? `Harga belum termasuk PPN ${formatTaxRate(catalog.data.settings.taxRate)}.`
-                    : "Harga belum termasuk PPN."}
-                  {catalog.data.settings.enabledCycles.includes("YEARLY")
-                    ? " Paket tahunan dibayar sekaligus untuk 12 bulan."
-                    : null}
-                </p>
+                {(taxRate || yearlyBilling) && (
+                  <div className='pricing-tax-note'>
+                    <span>{taxRate ? "Harga belum termasuk PPN" : "Rincian tagihan"}</span>
+                    <HelpHint label='Rincian PPN dan tagihan' className='min-h-11 min-w-11'>
+                      {taxRate && <p>PPN {taxRate} ditambahkan pada tagihan.</p>}
+                      {yearlyBilling && <p>Paket tahunan dibayar sekali untuk 12 bulan.</p>}
+                    </HelpHint>
+                  </div>
+                )}
+                <PricingTable packages={packages} features={catalog.data.features} />
               </>
             )}
           </div>
@@ -305,7 +310,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <Definition />
         <Faq />
 
         {/* Final Obsidian CTA Banner */}

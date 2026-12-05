@@ -21,7 +21,7 @@ const FAQ = [
   ["Berapa komisinya?", "Komisi standar 20% dari nilai tagihan (sebelum PPN) yang dibayar koperasi, selama 12 bulan sejak koperasi mendaftar. Ketentuan tiap mitra tercantum di email persetujuan."],
   ["Kapan komisi dibayar?", "Komisi dihitung otomatis saat tagihan dibayar dan ditransfer ke rekening Anda dalam satu periode pembayaran bulanan."],
   ["Apakah perlu punya badan usaha?", "Tidak. Perorangan maupun lembaga dapat menjadi mitra."],
-  ["Data apa yang diperlukan?", "NIK dan rekening bank untuk pembayaran komisi. Data hanya dapat dilihat oleh tim SISKOP."]
+  ["Data apa yang diperlukan?", "NIK dan rekening bank untuk pembayaran komisi. Data hanya dapat dilihat oleh tim NexCoop."]
 ] as const;
 
 export function PartnerProgramPage() {
@@ -34,7 +34,7 @@ export function PartnerProgramPage() {
           terima komisi berulang.
         </h1>
         <p className='page-intro'>
-          Program mitra SISKOP untuk agen, konsultan, dan siapa pun yang dekat dengan koperasi. Satu kode mitra, komisi 20% selama 12 bulan.
+          Program mitra NexCoop untuk agen, konsultan, dan siapa pun yang dekat dengan koperasi. Satu kode mitra, komisi 20% selama 12 bulan.
         </p>
         <Button asChild size='lg'>
           <Link to='/mitra/daftar'>
@@ -119,8 +119,8 @@ export function PartnerApplyPage() {
           </div>
         ) : (
           <>
-            <h1>Daftar jadi mitra SISKOP</h1>
-            <p className='page-intro'>Lengkapi data berikut. NIK dan rekening dipakai untuk pembayaran komisi dan hanya dilihat tim SISKOP.</p>
+            <h1>Daftar jadi mitra NexCoop</h1>
+            <p className='page-intro'>Lengkapi data berikut. NIK dan rekening dipakai untuk pembayaran komisi dan hanya dilihat tim NexCoop.</p>
             <form onSubmit={submit} className='registration-form' noValidate>
               <fieldset disabled={pending} className='form-fieldset'>
                 <legend className='sr-only'>Formulir mitra</legend>
@@ -136,7 +136,7 @@ export function PartnerApplyPage() {
                   {text("bankAccountNo", "Nomor rekening", { max: 25 })}
                   {text("bankAccountName", "Nama pemilik rekening")}
                   <div className='field field-wide'>
-                    <Label htmlFor='salesPlan'>Bagaimana Anda akan memperkenalkan SISKOP? (opsional)</Label>
+                    <Label htmlFor='salesPlan'>Bagaimana Anda akan memperkenalkan NexCoop? (opsional)</Label>
                     <Textarea id='salesPlan' rows={3} value={form.salesPlan} maxLength={1000} onChange={(e) => set("salesPlan", e.target.value)} />
                   </div>
                   {/* Honeypot: invisible to people and to assistive tech; bots fill it. */}
@@ -146,7 +146,7 @@ export function PartnerApplyPage() {
                   </div>
                   <div className='field field-wide'>
                     <label className='form-note' htmlFor='acceptTerms'>
-                      <input id='acceptTerms' type='checkbox' checked={form.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} /> Saya menyetujui syarat dan ketentuan program mitra SISKOP dan pemrosesan data pribadi saya untuk pembayaran komisi.
+                      <input id='acceptTerms' type='checkbox' checked={form.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} /> Saya menyetujui syarat dan ketentuan program mitra NexCoop dan pemrosesan data pribadi saya untuk pembayaran komisi.
                     </label>
                   </div>
                 </div>

@@ -618,10 +618,17 @@ button:hover .lp-btn-arrow {
   margin-inline: auto;
 }
 .pricing-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  --pricing-columns: 4;
+  --pricing-gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pricing-gap);
   align-items: stretch;
+}
+.pricing-grid > .pricing-card-shell {
+  flex: 0 0 calc((100% + var(--pricing-gap)) / var(--pricing-columns) - var(--pricing-gap));
+  min-width: 0;
 }
 .pricing-card-shell {
   display: flex;
@@ -851,11 +858,86 @@ button:hover .lp-btn-arrow {
   background: #0057d9;
 }
 .pricing-tax-note {
-  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--muted-mint);
+}
+.lp-compare { margin-top: 8px; scroll-margin-top: 104px; }
+.lp-compare > summary {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--lime);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.lp-compare > summary::-webkit-details-marker { display: none; }
+.lp-compare > summary:hover { background: hsl(var(--accent)); }
+.lp-compare > summary svg { width: 1rem; height: 1rem; flex: none; }
+.lp-compare[open] > summary { margin-bottom: 12px; }
+.lp-compare[open] > summary svg { transform: rotate(180deg); }
+.lp-compare-hint {
+  display: none;
+  margin-bottom: 8px;
+  color: var(--muted-mint);
+  font-size: 14px;
+}
+.lp-compare-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: hsl(var(--card));
+}
+.lp-compare table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+.lp-compare th,
+.lp-compare td {
+  min-width: 105px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--rule);
   text-align: center;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #475569;
+}
+.lp-compare thead th {
+  color: hsl(var(--primary-foreground));
+  background: var(--mint);
+}
+.lp-compare thead th[data-featured='true'] { background: var(--lime); }
+.lp-compare .compare-label,
+.lp-compare .compare-group th {
+  text-align: left;
+}
+.lp-compare .compare-label {
+  position: sticky;
+  left: 0;
+  width: 34%;
+  min-width: 145px;
+  border-right: 1px solid var(--rule);
+  font-weight: 600;
+}
+.lp-compare tbody .compare-label { background: hsl(var(--card)); }
+.lp-compare .compare-group th { background: hsl(var(--accent)); }
+.lp-compare td svg { width: 1rem; height: 1rem; display: inline-block; vertical-align: middle; color: var(--muted-mint); }
+.lp-compare td .compare-included { color: var(--lime); }
+.lp-compare tbody:last-child tr:last-child > * { border-bottom: 0; }
+@media (max-width: 760px) {
+  .lp-compare-hint { display: block; }
+  .lp-compare th,
+  .lp-compare td { padding-inline: 10px; }
 }
 .pricing-catalog .catalog-empty {
   color: #0b1b4f;
@@ -997,7 +1079,12 @@ button:hover .lp-btn-arrow {
 
 /* How to Start */
 .how-section {
-  padding: 76px 0;
+  padding-block: clamp(48px, 6vw, 76px);
+  scroll-margin-top: 104px;
+}
+.how-section .lp-heading p {
+  max-width: 50ch;
+  margin-inline: auto;
 }
 .lp-steps-grid {
   display: grid;
@@ -1075,25 +1162,17 @@ button:hover .lp-btn-arrow {
   color: #475569;
 }
 
-/* SEO Definition & FAQ */
-.lp-definition,
+/* FAQ */
 .lp-faq {
   padding: 40px 0;
   border-top: 1px solid #e2e8f0;
 }
-.lp-definition h2,
 .lp-faq h2 {
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #0b1b4f;
   margin-bottom: 12px;
-}
-.lp-definition p {
-  max-width: 760px;
-  font-size: 14.5px;
-  line-height: 1.7;
-  color: #475569;
 }
 .lp-faq > div {
   display: grid;
@@ -1175,7 +1254,7 @@ button:hover .lp-btn-arrow {
 /* Responsive */
 @media (max-width: 1120px) {
   .pricing-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --pricing-columns: 2;
   }
   .bento-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1211,7 +1290,9 @@ button:hover .lp-btn-arrow {
   .pricing-catalog {
     padding: 56px 20px;
   }
-  .pricing-grid,
+  .pricing-grid {
+    --pricing-columns: 1;
+  }
   .bento-grid {
     grid-template-columns: 1fr;
   }
