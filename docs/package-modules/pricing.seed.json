@@ -42,8 +42,8 @@
 
     { "key": "unit_business", "name": "Unit Usaha", "parentKey": null, "requires": [], "customPrice": 0, "includedIn": ["free", "small", "medium", "enterprise"] },
     { "key": "unit_ksp", "name": "KSP", "parentKey": "unit_business", "requires": [], "customPrice": 0, "includedIn": ["free", "small", "medium", "enterprise"] },
-    { "key": "unit_konsumen", "name": "Konsumen", "parentKey": "unit_business", "requires": [], "customPrice": 150000, "isActive": false, "includedIn": ["medium", "enterprise"] },
-    { "key": "unit_pasar", "name": "Pasar", "parentKey": "unit_business", "requires": [], "customPrice": 150000, "isActive": false, "includedIn": ["medium", "enterprise"] },
+    { "key": "unit_konsumen", "name": "Konsumen", "parentKey": "unit_business", "requires": [], "customPrice": 150000, "includedIn": ["medium", "enterprise"] },
+    { "key": "unit_pasar", "name": "Pasar", "parentKey": "unit_business", "requires": [], "customPrice": 150000, "includedIn": ["medium", "enterprise"] },
 
     { "key": "reports", "name": "Laporan", "parentKey": null, "requires": [], "customPrice": 0, "includedIn": ["free", "small", "medium", "enterprise"] },
     { "key": "reports_financial", "name": "Laporan keuangan", "parentKey": "reports", "requires": [], "customPrice": 0, "includedIn": ["free", "small", "medium", "enterprise"] },
@@ -75,9 +75,9 @@
     { "key": "audit_trail", "name": "Jejak Audit", "parentKey": "config", "requires": [], "customPrice": 100000, "includedIn": ["enterprise"] },
 
     { "key": "member_portal", "name": "Akses anggota", "parentKey": null, "requires": [], "customPrice": 200000, "includedIn": ["medium", "enterprise"] },
-    { "key": "collector_access", "name": "Akses kolektor", "parentKey": null, "requires": [], "customPrice": 200000, "isActive": false, "includedIn": ["medium", "enterprise"] },
-    { "key": "ai_chatbot", "name": "AI Chatbot", "parentKey": null, "requires": [], "customPrice": 2000000, "isActive": false, "includedIn": ["enterprise"] },
-    { "key": "ocr", "name": "OCR", "parentKey": null, "requires": [], "customPrice": 1000000, "isActive": false, "includedIn": ["enterprise"] }
+    { "key": "collector_access", "name": "Akses kolektor", "parentKey": null, "requires": [], "customPrice": 200000, "includedIn": ["medium", "enterprise"] },
+    { "key": "ai_chatbot", "name": "AI Chatbot", "parentKey": null, "requires": [], "customPrice": 2000000, "includedIn": ["enterprise"] },
+    { "key": "ocr", "name": "OCR", "parentKey": null, "requires": [], "customPrice": 1000000, "includedIn": ["enterprise"] }
   ],
   "_priceGroupNote": "Features sharing a priceGroup are charged once for the group (whitelabel + workspace_address = 1,000,000 total).",
   "volumeAddons": [
