@@ -11,8 +11,8 @@ import { priceOf, referralLink } from "../registration";
 const descriptions: Record<string, string> = {
   free: "Coba langsung alur kerja koperasi Anda sebelum berlangganan.",
   small: "Untuk operasional simpan pinjam yang tertata rapi.",
-  medium: "Untuk koperasi aktif dengan beberapa unit usaha dan kolektor.",
-  enterprise: "Untuk koperasi skala besar dengan whitelabel dan audit penuh."
+  medium: "Untuk koperasi yang memperluas operasionalnya.",
+  enterprise: "Untuk koperasi skala besar."
 };
 
 const featurePriority = [
@@ -61,21 +61,22 @@ export function LandingPackageCard({
       ? Number(pkg.priceMonthly) * 12 - Number(pkg.priceYearly)
       : 0;
 
+  const includedFeatures = new Map(catalog.features.filter(({ key }) => pkg.features.includes(key)).map(({ key, name }) => [key, name]));
   const highlights = featurePriority
-    .filter((key) => pkg.features.includes(key))
+    .filter((key) => includedFeatures.has(key))
     .slice(0, 3)
     .map((key) => {
       if (key === "unit_ksp") return "Simpanan dan pinjaman";
-      if (key === "member_portal" && pkg.features.includes("collector_access")) {
+      if (key === "member_portal" && includedFeatures.has("collector_access")) {
         return "Akses portal anggota dan kolektor";
       }
-      return catalog.features.find((feature) => feature.key === key)?.name;
+      return includedFeatures.get(key);
     })
     .filter((label): label is string => Boolean(label));
 
   const cardFeatures = [
     countLimit(pkg.limits.members, "anggota"),
-    countLimit(trial ? 1 : pkg.limits.users, "pengguna"),
+    countLimit(trial ? 1 : pkg.limits.users, "pengguna backoffice"),
     ...highlights
   ];
 
@@ -121,7 +122,7 @@ export function LandingPackageCard({
 
   const modalLimits = [
     countLimit(pkg.limits.members, "anggota"),
-    countLimit(trial ? 1 : pkg.limits.users, "pengguna"),
+    countLimit(trial ? 1 : pkg.limits.users, "pengguna backoffice"),
     countLimit(pkg.limits.savingTypes, "jenis simpanan"),
     countLimit(pkg.limits.loanTypes, "jenis pinjaman")
   ];
@@ -190,7 +191,7 @@ export function LandingPackageCard({
               {selected === "YEARLY" && cycles.includes("MONTHLY") && saving > 0 ? (
                 <p className='pricing-saving-pill'>Hemat {rupiah(String(saving))} per tahun</p>
               ) : (
-                <p className='pricing-price-note'>Tagihan fleksibel setiap bulan.</p>
+                <p className='pricing-price-note'>{selected === "YEARLY" ? "Ditagih setiap tahun." : "Ditagih setiap bulan."}</p>
               )}
             </>
           )}

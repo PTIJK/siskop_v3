@@ -22,7 +22,7 @@ export function WorkspaceBoundary({ children }: { children: ReactNode }) {
   if (query.isError) return <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8">
     <h1 className="text-2xl font-semibold">Workspace tidak tersedia</h1>
     <p role="alert">{query.error.message}</p>
-    <a href={import.meta.env.VITE_PUBLIC_APP_URL ?? "https://siskop-d0f8c.web.app"}>Kembali ke SISKOP</a>
+    <a href={import.meta.env.VITE_PUBLIC_APP_URL ?? "https://siskop-d0f8c.web.app"}>Kembali ke NexCoop</a>
   </main>;
   return <Context.Provider value={query.data ?? null}>{children}</Context.Provider>;
 }

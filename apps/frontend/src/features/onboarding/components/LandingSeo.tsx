@@ -4,14 +4,14 @@ import { Check, ChevronDown, Minus } from "lucide-react";
 
 const limitRows = [
   ["members", "Jumlah anggota"],
-  ["users", "Pengguna"],
+  ["users", "Pengguna backoffice"],
   ["savingTypes", "Jenis simpanan"],
   ["loanTypes", "Jenis pinjaman"]
 ] as const;
 
 const featureGroups = [
-  { title: "Operasional dan pembukuan", keys: ["members", "unit_ksp", "accounting_book", "period_closing", "reports_financial", "reports_regulatory", "reports_consolidated"] },
-  { title: "Unit usaha dan akses", keys: ["unit_konsumen", "unit_pasar", "member_portal", "collector_access", "audit_trail"] }
+  { title: "Operasional dan pembukuan", keys: ["dashboard", "members", "unit_ksp", "accounting_book", "period_closing", "reports_financial", "reports_regulatory", "reports_consolidated"] },
+  { title: "Unit usaha dan akses", keys: ["unit_konsumen", "unit_pasar", "member_portal", "collector_access", "audit_trail", "whitelabel"] }
 ];
 
 type Catalog = PublicPricingCatalog;

@@ -67,7 +67,7 @@ export function pricingMd(site: Site, catalog: Catalog | null): string {
         if (pkg.priceYearly !== null) out.push(`- Harga tahunan: ${rp(pkg.priceYearly)} per tahun`);
       }
       out.push(
-        `- Batas: ${amount(limits.members, "anggota")}, ${amount(limits.users, "pengguna")}, ${amount(limits.savingTypes, "jenis simpanan")}, ${amount(limits.loanTypes, "jenis pinjaman")}`
+        `- Batas: ${amount(limits.members, "anggota")}, ${amount(limits.users, "pengguna backoffice")}, ${amount(limits.savingTypes, "jenis simpanan")}, ${amount(limits.loanTypes, "jenis pinjaman")}`
       );
       const names = pkg.isCustom ? [] : catalog.features.filter((f) => pkg.features.includes(f.key)).map((f) => f.name);
       if (names.length > 0) out.push(`- Fitur: ${names.join(", ")}`);
@@ -122,7 +122,7 @@ export function headTags(site: Site): string {
       `<meta property="og:image" content="${site.url}/og-image.png" />`,
       `<meta property="og:image:width" content="1200" />`,
       `<meta property="og:image:height" content="630" />`,
-      `<meta property="og:image:alt" content="SISKOP, aplikasi koperasi untuk anggota, simpanan, dan pinjaman" />`,
+      `<meta property="og:image:alt" content="${SITE_NAME}, aplikasi koperasi untuk anggota, simpanan, dan pinjaman" />`,
       `<meta name="twitter:image" content="${site.url}/og-image.png" />`
     );
   }

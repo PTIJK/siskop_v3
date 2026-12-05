@@ -13,7 +13,7 @@ export function PackageFeatures({ pkg, catalog, max = 4 }: { pkg: PublicPricingC
   const items = [
     pkg.isCustom ? "Pilih fitur sesuai kebutuhan" : "Simpanan & pinjaman",
     count(limits.members, "anggota"),
-    count(limits.users, "pengguna"),
+    count(limits.users, "pengguna backoffice"),
     `${count(limits.savingTypes, "jenis simpanan")} · ${count(limits.loanTypes, "jenis pinjaman")}`,
     ...standout.slice(0, max),
     ...(standout.length > max ? [`+${standout.length - max} fitur lainnya`] : [])

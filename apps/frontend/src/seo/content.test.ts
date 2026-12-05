@@ -9,7 +9,7 @@ describe("landing SEO content", () => {
     expect(PAGE_DESCRIPTION.length).toBeGreaterThanOrEqual(150);
     expect(PAGE_DESCRIPTION.length).toBeLessThanOrEqual(160);
   });
-  it("answers 'what is SISKOP' in 40-60 words", () => {
+  it("answers 'what is NexCoop' in 40-60 words", () => {
     expect(words(DEFINITION)).toBeGreaterThanOrEqual(40);
     expect(words(DEFINITION)).toBeLessThanOrEqual(60);
   });
