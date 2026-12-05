@@ -168,8 +168,10 @@ describe("PUT /api/platform/tenants/:id", () => {
         packageId: storedPendingPay.packageId!,
         pricingVersion: 1,
         billingCycle: "MONTHLY",
+        selectedFeatureKeys: [],
         amountPerCycle: 1000000,
         status: "PENDING_PAYMENT",
+        startsAt: new Date(),
         createdVia: "REGISTRATION",
         snapshot: {}
       }
