@@ -14,7 +14,21 @@ import { formatRupiah } from "@/lib/format";
 import { buildFeatureRows, toggleFeature } from "./pricingAdmin";
 import { errorMessage, MoneyInput, usePricingDraft, useRefreshPricing } from "./pricingUi";
 
-function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; onClose: () => void }) {
+function activeDependents(feature: PricingCatalogFeature, allFeatures: PricingCatalogFeature[]): string[] {
+  return allFeatures
+    .filter((f) => f.isActive && f.key !== feature.key && f.requires.includes(feature.key))
+    .map((f) => f.name);
+}
+
+function FeatureDialog({
+  feature,
+  allFeatures,
+  onClose
+}: {
+  feature: PricingCatalogFeature;
+  allFeatures: PricingCatalogFeature[];
+  onClose: () => void;
+}) {
   const { toast } = useToast();
   const refresh = useRefreshPricing();
   const [name, setName] = useState(feature.name);
@@ -27,6 +41,13 @@ function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; o
     if (price === null) {
       setError("Harga Custom tidak valid. Isi 0 jika gratis.");
       return;
+    }
+    if (!isActive) {
+      const dependents = activeDependents(feature, allFeatures);
+      if (dependents.length > 0) {
+        setError(`Nonaktifkan dulu fitur yang mensyaratkan ${feature.name}: ${dependents.join(", ")}.`);
+        return;
+      }
     }
     try {
       await apiPut(`/platform/pricing/features/${feature.key}`, { name, customPrice: price, priceGroup: group.trim() === "" ? null : group.trim(), isActive });
@@ -95,9 +116,7 @@ export function MatrixTab() {
   const toggleActive = async (feature: PricingCatalogFeature, isActive: boolean) => {
     setError("");
     if (!isActive && data) {
-      const dependents = data.catalog.features
-        .filter((f) => f.isActive && f.key !== feature.key && f.requires.includes(feature.key))
-        .map((f) => f.name);
+      const dependents = activeDependents(feature, data.catalog.features);
       if (dependents.length > 0) {
         setError(`Nonaktifkan dulu fitur yang mensyaratkan ${feature.name}: ${dependents.join(", ")}.`);
         return;
@@ -258,7 +277,14 @@ export function MatrixTab() {
           </TableBody>
         </Table>
       </div>
-      {editing && <FeatureDialog key={editing.key} feature={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <FeatureDialog
+          key={editing.key}
+          feature={editing}
+          allFeatures={data.catalog.features}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

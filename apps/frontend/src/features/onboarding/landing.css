@@ -708,21 +708,6 @@ button:hover .lp-btn-arrow {
   background: #f1f6ff;
   border-color: #dbeafe;
 }
-.pricing-trial-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  background: transparent;
-  color: #0a6cff;
-  font-size: 12px;
-  font-weight: 700;
-}
-.pricing-price-label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #64748b;
-}
 .pricing-price-row {
   margin-top: 3px;
   display: flex;
