@@ -618,10 +618,17 @@ button:hover .lp-btn-arrow {
   margin-inline: auto;
 }
 .pricing-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  --pricing-columns: 4;
+  --pricing-gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pricing-gap);
   align-items: stretch;
+}
+.pricing-grid > .pricing-card-shell {
+  flex: 0 0 calc((100% + var(--pricing-gap)) / var(--pricing-columns) - var(--pricing-gap));
+  min-width: 0;
 }
 .pricing-card-shell {
   display: flex;
@@ -997,7 +1004,12 @@ button:hover .lp-btn-arrow {
 
 /* How to Start */
 .how-section {
-  padding: 76px 0;
+  padding-block: clamp(48px, 6vw, 76px);
+  scroll-margin-top: 104px;
+}
+.how-section .lp-heading p {
+  max-width: 50ch;
+  margin-inline: auto;
 }
 .lp-steps-grid {
   display: grid;
@@ -1075,25 +1087,17 @@ button:hover .lp-btn-arrow {
   color: #475569;
 }
 
-/* SEO Definition & FAQ */
-.lp-definition,
+/* FAQ */
 .lp-faq {
   padding: 40px 0;
   border-top: 1px solid #e2e8f0;
 }
-.lp-definition h2,
 .lp-faq h2 {
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #0b1b4f;
   margin-bottom: 12px;
-}
-.lp-definition p {
-  max-width: 760px;
-  font-size: 14.5px;
-  line-height: 1.7;
-  color: #475569;
 }
 .lp-faq > div {
   display: grid;
@@ -1175,7 +1179,7 @@ button:hover .lp-btn-arrow {
 /* Responsive */
 @media (max-width: 1120px) {
   .pricing-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --pricing-columns: 2;
   }
   .bento-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1211,7 +1215,9 @@ button:hover .lp-btn-arrow {
   .pricing-catalog {
     padding: 56px 20px;
   }
-  .pricing-grid,
+  .pricing-grid {
+    --pricing-columns: 1;
+  }
   .bento-grid {
     grid-template-columns: 1fr;
   }

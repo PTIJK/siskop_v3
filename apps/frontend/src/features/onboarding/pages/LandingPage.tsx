@@ -14,7 +14,7 @@ import { track } from "@/lib/analytics";
 import { MarketingShell } from "../components/MarketingShell";
 import { LandingHeroShowcase } from "../components/LandingHeroShowcase";
 import { LandingPackageCard } from "../components/LandingPackageCard";
-import { Definition, Faq, LastUpdated } from "../components/LandingSeo";
+import { Faq, LastUpdated } from "../components/LandingSeo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
@@ -305,7 +305,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <Definition />
         <Faq />
 
         {/* Final Obsidian CTA Banner */}

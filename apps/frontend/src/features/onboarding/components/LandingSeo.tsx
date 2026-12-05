@@ -1,19 +1,9 @@
-import { DEFINITION, FAQS, LAST_UPDATED } from "@/seo/content";
+import { FAQS, LAST_UPDATED } from "@/seo/content";
 import type { PublicPricingCatalog } from "@siskop/types";
 import { rupiah, usePublicPricing } from "../api";
 
 type Limits = PublicPricingCatalog["packages"][number]["limits"];
 const limit = (n: number | null) => (n === null ? "Tanpa batas" : n.toLocaleString("id-ID"));
-
-/** The answer to "what is SISKOP", placed before any marketing copy so it can be quoted as written. */
-export function Definition() {
-  return (
-    <section id='apa-itu-siskop' className='lp-definition content-width' aria-labelledby='definition-title'>
-      <h2 id='definition-title'>Apa itu SISKOP?</h2>
-      <p>{DEFINITION}</p>
-    </section>
-  );
-}
 
 /** Plain table of the published catalog: the same numbers as /pricing.md and the Offer JSON-LD. */
 export function PricingTable() {
