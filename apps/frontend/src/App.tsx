@@ -301,6 +301,30 @@ export default function App() {
               <Route path='/platform/admins' element={<PlatformAdminsPage />} />
             </Route>
 
+            {import.meta.env.DEV ? (
+              <>
+                <Route
+                  path='/dev/platform-demo'
+                  element={
+                    <div className='min-h-screen'>
+                      <div className='mx-auto max-w-[1360px] p-6'>
+                        <PlatformDashboardPage forceDemo />
+                      </div>
+                    </div>
+                  }
+                />
+                <Route
+                  path='/dev/tenant-demo'
+                  element={
+                    <div className='min-h-screen'>
+                      <div className='mx-auto max-w-[1360px] p-6'>
+                        <DashboardPage forceDemo />
+                      </div>
+                    </div>
+                  }
+                />
+              </>
+            ) : null}
             <Route path='*' element={<Navigate to='/' replace />} />
           </Routes>
         </Suspense>
