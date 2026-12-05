@@ -21,7 +21,6 @@ import {
   Info,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   TrendingUp
 } from "lucide-react";
 import {
@@ -228,6 +227,7 @@ export function DashboardPage() {
   }));
   const displayedGrowth = growth.slice(-months);
   const capitalTrend = (capital?.trend ?? []).map((p) => ({ month: p.month, value: parseFloat(p.value) })).slice(-months);
+  const selectedTrend = secondaryTab === "capital" ? capitalQuery : growthQuery;
   const hasLoanActivity = displayedGrowth.some((row) => row.disbursement || row.repayment);
 
   const suggestionsLoading = summaryQuery.isPending || growthQuery.isPending;
@@ -310,141 +310,239 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* GRUP 1: RISIKO & PRIORITAS UTAMA */}
-      <section className="space-y-2.5" aria-label="Risiko dan prioritas utama">
-        <SectionLabel title="Risiko & Prioritas Utama" icon={ShieldAlert} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <AttentionPanel
-              items={attentionItems}
-              isLoading={summaryQuery.isPending}
-              isError={summaryQuery.isError}
-              onRetry={refreshDashboard}
-            />
+      <section className={`${GLASS} space-y-3`} aria-labelledby="loan-quality-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="loan-quality-heading" className="text-sm font-bold text-foreground">Kualitas Pinjaman (KOL)</h2>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
+              NPL:{" "}
+              <span style={{ color: nplNum !== null && nplNum > NPL_MAX ? STATUS.critical : STATUS.good }}>
+                {percent(quality?.nplRatio)}
+              </span>
+            </span>
+            <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
+              LDR: {percent(quality?.ldr)}
+            </span>
+            {finances && (
+              <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
+                Cadangan: {formatRupiahRingkas(finances.riskReserve)} ({reserveCoverage})
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate("/loans/overdue")}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-primary hover:underline"
+            >
+              Tunggakan
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
+        </div>
 
-          <div className={`${GLASS} flex flex-col justify-between space-y-3 lg:col-span-7`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-foreground">Kualitas Pinjaman (KOL)</h3>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
-                  NPL:{" "}
-                  <span style={{ color: nplNum !== null && nplNum > NPL_MAX ? STATUS.critical : STATUS.good }}>
-                    {percent(quality?.nplRatio)}
-                  </span>
-                </span>
-                <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
-                  LDR: {percent(quality?.ldr)}
-                </span>
-                {finances && (
-                  <span className="rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 font-semibold tabular-nums dark:border-white/10">
-                    Cadangan: {formatRupiahRingkas(finances.riskReserve)} ({reserveCoverage})
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate("/loans/overdue")}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-primary hover:underline"
-                >
-                  Tunggakan
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
+        {qualityQuery.isPending ? (
+          <Skeleton className="h-44 w-full rounded-xl" />
+        ) : totalKolCount === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Belum ada pinjaman aktif.</p>
+        ) : (
+          <>
+            <div role="img" aria-label="Sebaran KOL pinjaman aktif" className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+              {kolRows
+                .filter((r) => r.count > 0)
+                .map((r) => (
+                  <div
+                    key={r.category}
+                    style={{ flexGrow: Math.max(1, Number(r.outstanding)), backgroundColor: KOL_COLORS[r.category] }}
+                    title={`${kolText(r.category)}: ${r.count} pinjaman (${formatRupiahRingkas(r.outstanding)})`}
+                  />
+                ))}
             </div>
 
-            {qualityQuery.isPending ? (
-              <Skeleton className="h-44 w-full rounded-xl" />
-            ) : totalKolCount === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Belum ada pinjaman aktif.</p>
-            ) : (
-              <>
-                <div role="img" aria-label="Sebaran KOL pinjaman aktif" className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
-                  {kolRows
-                    .filter((r) => r.count > 0)
-                    .map((r) => (
-                      <div
-                        key={r.category}
-                        style={{ flexGrow: Math.max(1, Number(r.outstanding)), backgroundColor: KOL_COLORS[r.category] }}
-                        title={`${kolText(r.category)}: ${r.count} pinjaman (${formatRupiahRingkas(r.outstanding)})`}
-                      />
-                    ))}
-                </div>
-
-                <Table aria-label="Tabel kolektibilitas pinjaman">
-                  <TableHeader>
-                    <TableRow className="border-border/60">
-                      <TableHead className="h-8 text-xs">Kolektibilitas</TableHead>
-                      <TableHead className="h-8 text-right text-xs">Pinjaman</TableHead>
-                      <TableHead className="h-8 text-right text-xs">Baki Debet</TableHead>
-                      <TableHead className="h-8 text-right text-xs">Porsi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {kolRows.map((r) => {
-                      const share = totalKolOutstanding > 0 ? (Number(r.outstanding) / totalKolOutstanding) * 100 : 0;
-                      return (
-                        <TableRow key={r.category} className="border-border/50">
-                          <TableCell className="py-1.5 text-xs font-medium">
-                            <span className="inline-flex items-center gap-2">
-                              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: KOL_COLORS[r.category] }} aria-hidden="true" />
+            <Table aria-label="Tabel kolektibilitas pinjaman">
+              <TableHeader>
+                <TableRow className="border-border/60">
+                  <TableHead className="h-8 text-xs">Kolektibilitas</TableHead>
+                  <TableHead className="h-8 text-right text-xs">Pinjaman</TableHead>
+                  <TableHead className="h-8 text-right text-xs">Baki Debet</TableHead>
+                  <TableHead className="h-8 text-right text-xs">Porsi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {kolRows.map((r) => {
+                  const share = totalKolOutstanding > 0 ? (Number(r.outstanding) / totalKolOutstanding) * 100 : 0;
+                  const filter = new URLSearchParams({ kolCategory: r.category });
+                  if (unitId !== ALL_UNITS) filter.set("unitId", unitId);
+                  const canOpenLoans = can("loans", "read");
+                  return (
+                    <TableRow key={r.category} className="relative border-border/50">
+                      <TableCell className="py-1.5 text-xs font-medium">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: KOL_COLORS[r.category] }} aria-hidden="true" />
+                          {canOpenLoans ? (
+                            <Link to={`/loans?${filter}`}
+                              className="text-primary underline underline-offset-2 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
                               {kolText(r.category)}
-                            </span>
-                          </TableCell>
-                          <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.count}</TableCell>
-                          <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">
-                            {formatRupiahRingkas(r.outstanding)}
-                          </TableCell>
-                          <TableCell className="py-1.5 text-right text-xs tabular-nums text-muted-foreground">
-                            {share.toFixed(1)}%
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                            </Link>
+                          ) : kolText(r.category)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="py-1.5 text-right text-xs tabular-nums">{r.count}</TableCell>
+                      <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">
+                        {formatRupiahRingkas(r.outstanding)}
+                      </TableCell>
+                      <TableCell className="py-1.5 text-right text-xs tabular-nums text-muted-foreground">
+                        {share.toFixed(1)}%
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
 
-                <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-2.5 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-1 text-xs font-semibold text-muted-foreground">Eksposur KOL 3–5 per Produk</p>
-                    <div className="space-y-1 text-xs">
-                      {(quality?.nplBreakdown?.filter((r) => r.dimension === "product") ?? []).slice(0, 3).map((row) => (
-                        <div key={row.id} className="flex justify-between gap-2">
-                          <span className="truncate">{row.name}</span>
-                          <span className="shrink-0 font-semibold tabular-nums">{formatRupiahRingkas(row.outstanding)}</span>
-                        </div>
-                      ))}
-                      {!(quality?.nplBreakdown?.some((r) => r.dimension === "product")) && (
-                        <p className="text-muted-foreground">Tidak ada eksposur KOL 3–5.</p>
-                      )}
+            <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-2.5 sm:grid-cols-2">
+              <div>
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">Eksposur KOL 3–5 per Produk</p>
+                <div className="space-y-1 text-xs">
+                  {(quality?.nplBreakdown?.filter((r) => r.dimension === "product") ?? []).slice(0, 3).map((row) => (
+                    <div key={row.id} className="flex justify-between gap-2">
+                      <span className="truncate">{row.name}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{formatRupiahRingkas(row.outstanding)}</span>
                     </div>
-                  </div>
-                  <div>
-                    <p className="mb-1 text-xs font-semibold text-muted-foreground">Tunggakan Terbesar</p>
-                    <div className="space-y-1 text-xs">
-                      {(quality?.topOverdue ?? []).slice(0, 3).map((l) => (
-                        <button
-                          key={l.loanId}
-                          type="button"
-                          onClick={() => navigate(`/loans/${l.loanId}`)}
-                          className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted"
-                        >
-                          <span className="truncate font-medium text-foreground">{l.memberName}</span>
-                          <span className="shrink-0 font-bold tabular-nums text-destructive">
-                            {formatRupiahRingkas(l.outstanding)}
-                          </span>
-                        </button>
-                      ))}
-                      {!(quality?.topOverdue?.length) && <p className="text-muted-foreground">Tidak ada tunggakan.</p>}
-                    </div>
-                  </div>
+                  ))}
+                  {!(quality?.nplBreakdown?.some((r) => r.dimension === "product")) && (
+                    <p className="text-muted-foreground">Tidak ada eksposur KOL 3–5.</p>
+                  )}
                 </div>
-              </>
-            )}
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">Tunggakan Terbesar</p>
+                <div className="space-y-1 text-xs">
+                  {(quality?.topOverdue ?? []).slice(0, 3).map((l) => (
+                    <button
+                      key={l.loanId}
+                      type="button"
+                      onClick={() => navigate(`/loans/${l.loanId}`)}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted"
+                    >
+                      <span className="truncate font-medium text-foreground">{l.memberName}</span>
+                      <span className="shrink-0 font-bold tabular-nums text-destructive">
+                        {formatRupiahRingkas(l.outstanding)}
+                      </span>
+                    </button>
+                  ))}
+                  {!(quality?.topOverdue?.length) && <p className="text-muted-foreground">Tidak ada tunggakan.</p>}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="space-y-2.5" aria-label="Tren modal, simpanan, dan anggota">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionLabel title="Tren Modal, Simpanan & Anggota" icon={TrendingUp} />
+          <div role="group" aria-label="Periode tren" className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-xs dark:border-white/10">
+            {[3, 6, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={months === m}
+                onClick={() => setMonths(m)}
+                className={`rounded-md px-2 py-0.5 font-semibold transition-colors ${
+                  months === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {m} bln
+              </button>
+            ))}
           </div>
+        </div>
+        <div className={GLASS}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-foreground">
+              {secondaryTab === "capital"
+                ? "Modal Sendiri"
+                : secondaryTab === "savings"
+                  ? "Arus Bersih Simpanan"
+                  : "Anggota Baru"}
+            </h3>
+            <div role="group" aria-label="Indikator tren" className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-xs dark:border-white/10">
+              {(
+                [
+                  ["capital", "Modal"],
+                  ["savings", "Simpanan"],
+                  ["members", "Anggota"]
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={secondaryTab === key}
+                  onClick={() => setSecondaryTab(key)}
+                  className={`rounded-md px-2.5 py-0.5 font-semibold transition-colors ${
+                    secondaryTab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedTrend.isPending ? (
+            <Skeleton className="h-[230px] w-full" />
+          ) : selectedTrend.isError ? (
+            <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Grafik belum bisa dimuat.</p>
+          ) : secondaryTab === "capital" ? (
+            <ResponsiveContainer width="100%" height={230}>
+              <AreaChart data={capitalTrend} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="capFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={SERIES.primary} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={SERIES.primary} stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
+                <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={58} tickLine={false} axisLine={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  name="Modal Sendiri"
+                  stroke={SERIES.primary}
+                  strokeWidth={2.5}
+                  fill="url(#capFill)"
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : secondaryTab === "savings" ? (
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={displayedGrowth} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
+                <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={58} tickLine={false} axisLine={false} />
+                <Tooltip content={<ChartTooltip />} cursor={{ fillOpacity: 0.15 }} />
+                <ReferenceLine y={0} className="stroke-muted-foreground" />
+                <Bar dataKey="savingsNetFlow" name="Arus bersih" fill={SERIES.primary} radius={[5, 5, 0, 0]} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={displayedGrowth} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={36} tickLine={false} axisLine={false} />
+                <Tooltip content={<ChartTooltip format="count" />} cursor={{ fillOpacity: 0.15 }} />
+                <Bar dataKey="newMembers" name="Anggota baru" fill={SERIES.secondary} radius={[5, 5, 0, 0]} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </section>
 
-      {/* GRUP 2: POSISI KEUANGAN & PERMODALAN (TABEL KOMPAK) */}
       <section className="space-y-2.5" aria-label="Posisi keuangan dan permodalan">
         <SectionLabel title="Posisi Keuangan & Permodalan" icon={TrendingUp} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -626,147 +724,52 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* GRUP 3: TREN TRANSAKSI & PERTUMBUHAN */}
-      <section className="space-y-2.5" aria-label="Tren transaksi dan pertumbuhan">
-        <SectionLabel title="Tren Transaksi & Pertumbuhan" icon={TrendingUp} />
+      {hasLoanActivity && (
+        <TrendChart
+          title={loanTrendTitle(growth)}
+          description="Nilai pokok yang dicairkan dan pembayaran angsuran yang tercatat per bulan."
+          data={displayedGrowth}
+          height={230}
+          series={[
+            { key: "disbursement", name: "Pencairan", color: SERIES.primary },
+            { key: "repayment", name: "Angsuran", color: SERIES.secondary, dashed: true }
+          ]}
+        />
+      )}
+
+      <section className="space-y-2.5" aria-label="Risiko dan prioritas utama">
+        <SectionLabel title="Risiko & Prioritas Utama" icon={ShieldAlert} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <TrendChart
-              title={loanTrendTitle(growth)}
-              data={hasLoanActivity ? displayedGrowth : []}
-              isLoading={growthQuery.isPending}
-              isError={growthQuery.isError}
-              height={230}
-              series={[
-                { key: "disbursement", name: "Pencairan", color: SERIES.primary },
-                { key: "repayment", name: "Angsuran", color: SERIES.secondary, dashed: true }
-              ]}
-              filter={
-                <div className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-xs dark:border-white/10">
-                  {[3, 6, 12].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMonths(m)}
-                      className={`rounded-md px-2 py-0.5 font-semibold transition-colors ${
-                        months === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {m} bln
-                    </button>
-                  ))}
-                </div>
-              }
+          <div className="lg:col-span-5">
+            <AttentionPanel
+              items={attentionItems}
+              isLoading={summaryQuery.isPending}
+              isError={summaryQuery.isError}
+              onRetry={refreshDashboard}
             />
           </div>
-
-          <div className={`${GLASS} lg:col-span-5`}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-foreground">
-                {secondaryTab === "capital"
-                  ? "Modal Sendiri"
-                  : secondaryTab === "savings"
-                    ? "Arus Bersih Simpanan"
-                    : "Anggota Baru"}
-              </h3>
-              <div className="inline-flex rounded-lg border border-border/70 bg-background/60 p-0.5 text-xs dark:border-white/10">
-                {(
-                  [
-                    ["capital", "Modal"],
-                    ["savings", "Simpanan"],
-                    ["members", "Anggota"]
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSecondaryTab(key)}
-                    className={`rounded-md px-2.5 py-0.5 font-semibold transition-colors ${
-                      secondaryTab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+          <div className={`${GLASS} lg:col-span-7`}>
+            <h3 className="mb-3 text-sm font-bold text-foreground">Rekomendasi &amp; Tindak Lanjut</h3>
+            {suggestionsLoading ? (
+              <div className="space-y-2.5">
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-10 w-full rounded-lg" />
               </div>
-            </div>
-
-            {secondaryTab === "capital" ? (
-              <ResponsiveContainer width="100%" height={230}>
-                <AreaChart data={capitalTrend} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="capFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={SERIES.primary} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={SERIES.primary} stopOpacity={0.01} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
-                  <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={58} tickLine={false} axisLine={false} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="value"
-                    name="Modal Sendiri"
-                    stroke={SERIES.primary}
-                    strokeWidth={2.5}
-                    fill="url(#capFill)"
-                    dot={{ r: 3 }}
-                    activeDot={{ r: 5 }}
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : secondaryTab === "savings" ? (
-              <ResponsiveContainer width="100%" height={230}>
-                <BarChart data={displayedGrowth} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
-                  <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={58} tickLine={false} axisLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fillOpacity: 0.15 }} />
-                  <ReferenceLine y={0} className="stroke-muted-foreground" />
-                  <Bar dataKey="savingsNetFlow" name="Arus bersih" fill={SERIES.primary} radius={[5, 5, 0, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
             ) : (
-              <ResponsiveContainer width="100%" height={230}>
-                <BarChart data={displayedGrowth} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={36} tickLine={false} axisLine={false} />
-                  <Tooltip content={<ChartTooltip format="count" />} cursor={{ fillOpacity: 0.15 }} />
-                  <Bar dataKey="newMembers" name="Anggota baru" fill={SERIES.secondary} radius={[5, 5, 0, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
+              <ul className="divide-y divide-border/60">
+                {suggestions.map((s) => {
+                  const Icon = SUGGESTION_ICONS[s.tone];
+                  return (
+                    <li key={s.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${SUGGESTION_COLORS[s.tone]}`} aria-hidden="true" />
+                      <span className="text-sm leading-relaxed text-foreground">{s.text}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         </div>
-      </section>
-
-      {/* GRUP 4: SARAN STRATEGIS */}
-      <section className={GLASS} aria-label="Saran strategis">
-        <div className="mb-3 flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-foreground">Rekomendasi &amp; Tindak Lanjut</h2>
-        </div>
-        {suggestionsLoading ? (
-          <div className="space-y-2.5">
-            <Skeleton className="h-10 w-full rounded-lg" />
-            <Skeleton className="h-10 w-full rounded-lg" />
-          </div>
-        ) : (
-          <ul className="divide-y divide-border/60">
-            {suggestions.map((s) => {
-              const Icon = SUGGESTION_ICONS[s.tone];
-              return (
-                <li key={s.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${SUGGESTION_COLORS[s.tone]}`} aria-hidden="true" />
-                  <span className="text-sm leading-relaxed text-foreground">{s.text}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
     </div>
   );

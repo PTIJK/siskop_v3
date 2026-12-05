@@ -91,7 +91,7 @@ export async function updateLoanConfig(tenantId: string, id: string, data: Updat
 
 // ── Loans ─────────────────────────────────────────────────────────────────
 
-export async function listLoans(tenantId: string, query: ListLoansQueryInput) {
+export async function listLoans(tenantId: string, query: ListLoansQueryInput, unitId?: string) {
   const { page, limit, search, status, kolCategory, memberId, loanConfigId } = query;
   const skip = (page - 1) * limit;
 
@@ -99,6 +99,7 @@ export async function listLoans(tenantId: string, query: ListLoansQueryInput) {
     tenantId,
     ...(status ? { status } : {}),
     ...(kolCategory ? { kolCategory } : {}),
+    ...(unitId ? { unitId } : {}),
     ...(memberId ? { memberId } : {}),
     ...(loanConfigId ? { loanConfigId } : {}),
     ...(search
