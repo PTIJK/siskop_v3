@@ -160,7 +160,9 @@ export function PricingTable({
               </th>
               {packages.map((pkg) => {
                 const perYear = perMemberRate(pkg.priceYearly, pkg.limits.members);
-                const perMonth = perMemberRate(pkg.priceMonthly, pkg.limits.members);
+                const perMonth = pkg.priceYearly && pkg.limits.members
+                  ? perMemberRate(String(Number(pkg.priceYearly) / 12), pkg.limits.members)
+                  : perMemberRate(pkg.priceMonthly, pkg.limits.members);
                 return (
                   <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular'>
                     {pkg.code === "free" ? (

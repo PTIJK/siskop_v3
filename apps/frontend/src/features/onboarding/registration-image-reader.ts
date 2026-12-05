@@ -90,7 +90,11 @@ export async function readRegistrationPhoto(file: File, kind: Parameters<typeof 
         await setMode(PSM.SINGLE_BLOCK);
         const rows = await recognize(table, "checking_table");
         const fields = readCooperativeCertificate(rows, header);
-        if (completeCertificate(fields)) return fields;
+        if (completeCertificate(fields)) {
+          if (fields.province && fields.city) return fields;
+          await setMode(PSM.SPARSE_TEXT);
+          return { ...readCooperativeCertificate(rows, await recognize(canvas, "reading")), cooperativeNik: headerNik };
+        }
         await setMode(PSM.SPARSE_TEXT);
       }
     }
@@ -103,7 +107,8 @@ export async function readRegistrationPhoto(file: File, kind: Parameters<typeof 
     let fields = isCertificate ? readCooperativeCertificate(first) : firstFields;
     if (headerNik) fields.cooperativeNik = headerNik;
     const complete = () => kind === "ktp" ? Boolean(fields.adminName && fields.nik)
-      : isCertificate ? completeCertificate(fields) : Boolean(fields.tenantName && fields.registrationNo && fields.address);
+      : Boolean(fields.tenantName && fields.registrationNo && fields.address && fields.province && fields.city
+        && (!isCertificate || fields.cooperativeNik));
     if (complete()) return fields;
     if (isCertificate) {
       // The certificate's center table excludes decorative borders, seals and the QR code.
@@ -127,7 +132,9 @@ export async function readRegistrationPhoto(file: File, kind: Parameters<typeof 
       cooperativeNik: fields.cooperativeNik ?? fallback.cooperativeNik,
       tenantName: fields.tenantName ?? fallback.tenantName,
       registrationNo: fields.registrationNo ?? fallback.registrationNo,
-      address: fields.address ?? fallback.address
+      address: fields.address ?? fallback.address,
+      province: fields.province ?? fallback.province,
+      city: fields.city ?? fallback.city
     };
   } finally {
     signal.removeEventListener("abort", abort);

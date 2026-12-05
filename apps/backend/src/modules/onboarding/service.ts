@@ -97,6 +97,8 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
         isActive: free && data.subscription.packageCode !== "free",
         ...(data.subscription.packageCode === "free" ? { trialRequestedAt: new Date() } : {}),
         setupStep: data.firstUnit ? "CAPITAL" : "UNIT",
+        province: data.province,
+        city: data.city,
         packageId: pkg.id,
         ...(registryVerified ? registryMatch.source === "JATIM"
           ? { jatimVerifiedAt: new Date(), jatimCooperativeNik: data.cooperativeNik }

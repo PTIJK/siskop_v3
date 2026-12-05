@@ -66,11 +66,12 @@ describe("PricingTable", () => {
     expect(html.match(/Gratis 3 hari/g)).toHaveLength(1);
     // Paid package with unlimited members (Enterprise) shows Tanpa batas anggota
     expect(html).toContain("Tanpa batas anggota");
-    // Yearly-only package (Starter) still renders its yearly per-member rate
+    // Yearly-only package (Starter) renders both yearly and effective monthly (/12) per-member rates
     expect(html).toContain("Rp 20.000/tahun");
-    // Dual-cycle package (Pro) renders both yearly and monthly per-member rates
+    expect(html).toContain("Rp 1.667/bulan");
+    // Dual-cycle package (Pro) renders yearly and effective monthly (/12) per-member rates
     expect(html).toContain("Rp 10.000/tahun");
-    expect(html).toContain("Rp 1.000/bulan");
+    expect(html).toContain("Rp 833/bulan");
   });
 
   it("groups differentiating, shared, and add-on rows inside the table and clarifies Pengguna", () => {

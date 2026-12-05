@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CooperativeType } from "@siskop/types";
 import { slugSchema } from "../tenants/provision.js";
 import { quoteRequestSchema } from "../pricing/schema.js";
+import { citySchema, provinceCodeSchema } from "../platform/schema.js";
 
 import { cooperativeNikSchema } from "./ods.js";
 
@@ -21,6 +22,8 @@ export const registrationSchema = z
     registrationNo: z.string().trim().min(1, "Nomor badan hukum wajib diisi").max(100, "Nomor badan hukum maksimal 100 karakter"),
     cooperativeNik: cooperativeNikSchema.optional(),
     address: z.string().trim().min(5, "Alamat koperasi minimal 5 karakter").max(500, "Alamat koperasi maksimal 500 karakter"),
+    province: provinceCodeSchema.optional(),
+    city: citySchema.optional(),
     type: z.enum(["SYARIAH", "KONVENSIONAL"]),
     adminName: z.string().trim().min(2, "Nama pengurus minimal 2 karakter").max(100, "Nama pengurus maksimal 100 karakter"),
     idToken: z.string().min(1, "Sesi verifikasi akun tidak valid. Silakan ulangi.").max(10000),

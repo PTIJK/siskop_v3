@@ -51,6 +51,7 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
   const location = useLocation();
   useOnboardingMetadata(location.pathname);
   const [search] = useSearchParams();
+  const resumeTenantId = resume ? search.get("registration") : null;
   async function logout() {
     if (busy.current) return;
     busy.current = true;
@@ -69,19 +70,16 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
     if (busy.current || configUnavailable) return;
     busy.current = true;
     const password = String(new FormData(event.currentTarget).get("password") ?? "");
-    const enrollIntent = !resume && (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "enroll";
-    setOperation(enrollIntent ? "enroll" : "signin");
+    setOperation("signin");
     setRecovery(null); setError(""); setNoAccess(false); setSetupRequired(false); setSetupNotice("");
     let keepIdentityForSetup = false;
     try {
       const idToken = await authenticator.token(method, email.trim(), password);
-      if (enrollIntent) {
-        await prepareAuthenticator();
-        return;
-      }
       const result: OnboardingSignInResponse | StaffLoginResult = centralEntry && accessConfig.data?.enabled
         ? await accessApi<StaffLoginResult>("/login", { idToken })
-        : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", { idToken });
+        : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", {
+          idToken, ...(resumeTenantId ? { tenantId: resumeTenantId } : {})
+        });
       if (result.next === "tenant_redirect") { useAuth.getState().clear(); enterTenant(result); return; }
       if (result.next === "no_access") { setNoAccess(true); useAuth.getState().clear(); return; }
       if (result.next === "dashboard") {
@@ -89,15 +87,17 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
         navigate("/dashboard", { replace: true });
       } else {
         useAuth.getState().clear();
-        navigate("/checkout", { replace: true });
+        navigate("/checkout", { replace: true, state: { tenantId: result.status.tenantId } });
       }
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === ErrorCode.MFA_REQUIRED) {
         keepIdentityForSetup = true;
         setSetupRequired(true);
       } else if (!(err instanceof AuthenticatorCancelled)) {
-        const guidance = err instanceof ApiRequestError ? denialGuidance.get(err.message) ?? (enrollIntent ? err.message : undefined) : firebaseError(err);
-        setError(guidance ?? "Belum dapat masuk. Coba lagi.");
+        const guidance = err instanceof ApiRequestError ? denialGuidance.get(err.message) : firebaseError(err);
+        setError(guidance ?? (resumeTenantId && err instanceof ApiRequestError && [401, 403].includes(err.status)
+          ? "Masuk dengan akun yang digunakan untuk pendaftaran pada tautan ini."
+          : "Belum dapat masuk. Coba lagi."));
       }
     } finally {
       try { if (!keepIdentityForSetup) await clearFirebaseIdentity(); }
@@ -249,11 +249,6 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
             <Button type="submit" size="lg" className="w-full" disabled={pending || configUnavailable} loading={operation === "signin"}>
               {operation === "signin" ? <span role="status">Memeriksa…</span> : <>{method === "google" ? "Lanjutkan dengan Google" : "Masuk"} <ArrowUpRight aria-hidden="true" /></>}
             </Button>
-            {!resume && !setupRequired && (
-              <Button type="submit" value="enroll" variant="outline" className="w-full" disabled={pending || configUnavailable}>
-                Siapkan autentikator
-              </Button>
-            )}
           </form>
 
           <p className="mt-6 text-[13px] text-muted-foreground">

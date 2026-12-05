@@ -11,6 +11,11 @@ export interface PlatformTenantSummary extends Tenant {
   nextBillingDate: string | null;
   province: string | null;
   city: string | null;
+  subscriptionStatus?: "PENDING_PAYMENT" | "ACTIVE" | "PAST_DUE" | "CANCELLED" | null;
+  hasOpenRegistrationInvoice?: boolean;
+  trialPending?: boolean;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
 
 /**

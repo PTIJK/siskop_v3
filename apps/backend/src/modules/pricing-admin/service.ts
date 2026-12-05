@@ -418,6 +418,14 @@ export async function setTenantSubscription(actorId: string, tenantId: string, i
 
     const include = { package: true, supportPlan: true } as const;
     const existing = await withoutTenantScope(async () => tx.tenantSubscription.findUnique({ where: { tenantId }, include }));
+    if (existing?.status === "PENDING_PAYMENT" && status === "ACTIVE") {
+      const openRegInvoice = await withoutTenantScope(async () =>
+        tx.invoice.findFirst({ where: { tenantId, type: "REGISTRATION", status: "OPEN" }, select: { id: true } })
+      );
+      if (openRegInvoice) {
+        throw conflict("Langganan menunggu pembayaran faktur pendaftaran. Tandai lunas di menu Faktur untuk mengaktifkan.");
+      }
+    }
     const free = new Prisma.Decimal(priced.amountPerCycle).isZero();
     const next = free
       ? null

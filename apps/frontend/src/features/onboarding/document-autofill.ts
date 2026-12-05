@@ -1,3 +1,5 @@
+import { PROVINCES } from "@siskop/types";
+
 type DocumentKind = "ktp" | "cooperative";
 
 type RegistrationDocumentFields = {
@@ -7,6 +9,8 @@ type RegistrationDocumentFields = {
   tenantName?: string;
   registrationNo?: string;
   address?: string;
+  province?: string;
+  city?: string;
 };
 
 function labeledValue(text: string, label: string): string | undefined {
@@ -37,6 +41,11 @@ export function readRegistrationFields(kind: DocumentKind, text: string, alterna
       nik
     };
   }
+  const province = [text, alternate].map((page) => {
+    const name = labeledValue(page, "Provinsi")?.toLowerCase().replace(/\s+/g, " ").replace(/[.,]$/, "");
+    return PROVINCES.find((item) => item.name.toLowerCase() === name)?.code;
+  }).find(Boolean);
+  const city = value("Kabupaten[ \\t]*/[ \\t]*Kota|Kota[ \\t]*/[ \\t]*Kabupaten|Kabupaten|Kota")?.slice(0, 100);
   const decreeHeading = (page: string) => page.match(/^[ \t]*(?:NOMOR|NO\.?)[ \t]*:?[ \t]*(?:\r?\n[ \t]*)?(AHU[ \t]*-[ \t]*\d+(?:[ \t]*\.[ \t]*[A-Z0-9]+)*(?:[ \t.]+TAHUN[ \t]+\d{4})?)[ \t]*$/im)?.[1]?.replace(/[ \t]*([.-])[ \t]*/g, "$1");
   const decreeName = (page: string) => page.match(/^[ \t]*(?:TENTANG[ \t]+)?PENGESAHAN\s+PENDIRIAN\s+BADAN\s+HUKUM\s+(KOPERASI[ \t]+[^\r\n]+)$/im)?.[1]?.trim();
   const cooperativeNik = [text, alternate]
@@ -44,6 +53,8 @@ export function readRegistrationFields(kind: DocumentKind, text: string, alterna
     .find(Boolean);
   return {
     ...(cooperativeNik ? { cooperativeNik } : {}),
+    ...(province ? { province } : {}),
+    ...(city ? { city } : {}),
     tenantName: (value("Nama[ \\t]+(?:lengkap[ \\t]+)?koperasi") ?? decreeName(text) ?? decreeName(alternate))?.slice(0, 150),
     registrationNo: (value("(?:Nomor|No\\.?)\\s+(?:badan[ \\t]+hukum|(?:SK[ \\t]+)?pengesahan)") ?? decreeHeading(text) ?? decreeHeading(alternate))?.slice(0, 100),
     address: value("Alamat(?:[ \\t]+koperasi)?")?.slice(0, 500)

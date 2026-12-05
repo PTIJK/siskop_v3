@@ -4,6 +4,7 @@ import { apiFetch, ApiRequestError } from "@/api/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import type { ControlSize } from "@/components/ui/control-styles";
 import { Label } from "@/components/ui/label";
 import { normaliseIdr } from "./pricingAdmin";
 
@@ -41,18 +42,20 @@ export function MoneyInput({
   onChange,
   id,
   disabled,
-  placeholder
+  placeholder,
+  controlSize = "sm"
 }: {
   value: string | null;
   onChange: (next: string | null) => void;
   id?: string;
   disabled?: boolean;
   placeholder?: string;
+  controlSize?: ControlSize;
 }) {
   return (
     <CurrencyInput
       id={id}
-      controlSize="sm"
+      controlSize={controlSize}
       disabled={disabled}
       placeholder={placeholder ?? "0"}
       value={value ?? ""}
@@ -68,26 +71,30 @@ export function LimitInput({
   label,
   value,
   onChange,
-  disabled
+  disabled,
+  controlSize = "default"
 }: {
   label: string;
   value: number | null;
   onChange: (next: number | null) => void;
   disabled?: boolean;
+  controlSize?: ControlSize;
 }) {
   const id = `limit-${label}`;
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         type="number"
         min={0}
+        controlSize={controlSize}
+        className="tabular-nums"
         disabled={disabled || value === null}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value === "" ? 0 : Math.max(0, Math.floor(Number(e.target.value))))}
       />
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
         <Checkbox checked={value === null} disabled={disabled} onCheckedChange={(c) => onChange(c === true ? null : 0)} />
         Tanpa batas
       </label>

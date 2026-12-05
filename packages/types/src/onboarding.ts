@@ -18,6 +18,8 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   /** Optional partner code; the server rejects one that is unknown or inactive. */
   referralCode?: string;
   cooperativeNik?: string;
+  province?: string;
+  city?: string;
 };
 
 export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;

@@ -38,21 +38,52 @@ function toPublicTenant(tenant: DbTenant): Tenant {
 }
 
 export async function listTenants(): Promise<PlatformTenantSummary[]> {
-  const tenants = await db.tenant.findMany({
-    include: { _count: { select: { units: true, users: true } }, package: true },
-    orderBy: { createdAt: "desc" }
-  });
+  const [tenants, subscriptions, openRegInvoices, staffUsers] = await Promise.all([
+    db.tenant.findMany({
+      include: { _count: { select: { units: true, users: true } }, package: true },
+      orderBy: { createdAt: "desc" }
+    }),
+    withoutTenantScope(() =>
+      db.tenantSubscription.findMany({ select: { tenantId: true, status: true } })
+    ),
+    withoutTenantScope(() =>
+      db.invoice.findMany({
+        where: { type: "REGISTRATION", status: "OPEN" },
+        select: { tenantId: true }
+      })
+    ),
+    withoutTenantScope(() =>
+      db.user.findMany({
+        where: { isPlatformAdmin: false },
+        select: { tenantId: true, name: true, email: true },
+        distinct: ["tenantId"],
+        orderBy: [{ tenantId: "asc" }, { createdAt: "asc" }]
+      })
+    )
+  ]);
 
-  return tenants.map((t) => ({
-    ...toPublicTenant(t),
-    unitCount: t._count.units,
-    userCount: t._count.users,
-    packageId: t.packageId,
-    packageName: t.package?.name ?? null,
-    nextBillingDate: t.nextBillingDate?.toISOString() ?? null,
-    province: t.province,
-    city: t.city
-  }));
+  const subStatusByTenant = new Map(subscriptions.map((s) => [s.tenantId, s.status]));
+  const openRegByTenant = new Set(openRegInvoices.map((i) => i.tenantId));
+  const ownerByTenant = new Map(staffUsers.map((u) => [u.tenantId, { name: u.name, email: u.email }]));
+
+  return tenants.map((t) => {
+    const owner = ownerByTenant.get(t.id);
+    return {
+      ...toPublicTenant(t),
+      unitCount: t._count.units,
+      userCount: t._count.users,
+      packageId: t.packageId,
+      packageName: t.package?.name ?? null,
+      nextBillingDate: t.nextBillingDate?.toISOString() ?? null,
+      province: t.province,
+      city: t.city,
+      subscriptionStatus: subStatusByTenant.get(t.id) ?? null,
+      hasOpenRegistrationInvoice: openRegByTenant.has(t.id),
+      trialPending: Boolean(t.trialRequestedAt && !t.trialApprovedAt),
+      ownerName: owner?.name ?? null,
+      ownerEmail: owner?.email ?? null
+    };
+  });
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -108,6 +139,21 @@ export async function createTenant(input: CreateTenantInput): Promise<Tenant> {
 export async function updateTenantStatus(tenantId: string, data: UpdateTenantStatusInput): Promise<Tenant> {
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw notFound("Koperasi tidak ditemukan");
+
+  if (data.isActive === true && !tenant.isActive) {
+    if (tenant.trialRequestedAt && !tenant.trialApprovedAt) {
+      throw conflict("Setujui permintaan trial terlebih dahulu di panel Persetujuan Trial.");
+    }
+    const [sub, openRegInvoice] = await withoutTenantScope(() =>
+      Promise.all([
+        db.tenantSubscription.findUnique({ where: { tenantId }, select: { status: true } }),
+        db.invoice.findFirst({ where: { tenantId, type: "REGISTRATION", status: "OPEN" }, select: { id: true } })
+      ])
+    );
+    if (sub?.status === "PENDING_PAYMENT" || openRegInvoice) {
+      throw conflict("Koperasi belum dapat diaktifkan karena faktur pendaftaran belum lunas. Tandai lunas di menu Faktur.");
+    }
+  }
 
   if (data.packageId) {
     const pkg = await db.subscriptionPackage.findUnique({ where: { id: data.packageId } });

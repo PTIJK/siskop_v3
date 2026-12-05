@@ -142,6 +142,48 @@ describe("PUT /api/platform/tenants/:id", () => {
     expect(res.status).toBe(403);
   });
 
+  it("blocks activating a tenant whose trial is unapproved or whose registration payment is pending", async () => {
+    const platformAdmin = await createPlatformAdminSession();
+    const pendingTrial = await setupTenant({ slug: "pending-trial", registrationNo: "KOP-PTRIAL" }, { entitled: false });
+    await db.tenant.update({
+      where: { id: pendingTrial.user.tenantId },
+      data: { isActive: false, trialRequestedAt: new Date(), trialApprovedAt: null }
+    });
+
+    const trialRes = await request(app())
+      .put(`/api/platform/tenants/${pendingTrial.user.tenantId}`)
+      .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
+      .send({ isActive: true });
+    expect(trialRes.status).toBe(409);
+
+    const pendingPay = await setupTenant({ slug: "pending-pay", registrationNo: "KOP-PPAY" });
+    const storedPendingPay = await db.tenant.update({
+      where: { id: pendingPay.user.tenantId },
+      data: { isActive: false },
+      select: { packageId: true }
+    });
+    await db.tenantSubscription.create({
+      data: {
+        tenantId: pendingPay.user.tenantId,
+        packageId: storedPendingPay.packageId!,
+        pricingVersion: 1,
+        billingCycle: "MONTHLY",
+        selectedFeatureKeys: [],
+        amountPerCycle: 1000000,
+        status: "PENDING_PAYMENT",
+        startsAt: new Date(),
+        createdVia: "REGISTRATION",
+        snapshot: {}
+      }
+    });
+
+    const payRes = await request(app())
+      .put(`/api/platform/tenants/${pendingPay.user.tenantId}`)
+      .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
+      .send({ isActive: true });
+    expect(payRes.status).toBe(409);
+  });
+
   it("404s for an unknown tenant", async () => {
     const platformAdmin = await createPlatformAdminSession();
     const res = await request(app())

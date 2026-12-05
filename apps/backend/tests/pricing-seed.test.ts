@@ -40,9 +40,15 @@ describe("loadPricingSeed", () => {
     expect(free.isPublic).toBe(true);
 
     const small = pkgs[1]!;
+    expect(small.name).toBe("Starter");
     expect(small.priceMonthly).toBeInstanceOf(Prisma.Decimal);
-    expect(small.priceMonthly!.toString()).toBe("500000");
-    expect(small.priceYearly!.toString()).toBe("5000000");
+    expect(small.priceMonthly!.toString()).toBe("1000000");
+    expect(small.priceYearly!.toString()).toBe("10000000");
+
+    const medium = pkgs[2]!;
+    expect(medium.name).toBe("Pro");
+    expect(medium.priceMonthly!.toString()).toBe("2000000");
+    expect(medium.priceYearly!.toString()).toBe("20000000");
 
     const enterprise = pkgs[3]!;
     expect(enterprise.priceYearly!.toString()).toBe("23500000");
@@ -75,9 +81,11 @@ describe("loadPricingSeed", () => {
 
     const free = await keysOf("free");
     expect(free).toContain("config_coa");
-    expect(free).not.toContain("accounting_book");
-    expect(await keysOf("small")).toContain("period_closing");
-    expect(await keysOf("small")).not.toContain("manual_journal");
+    expect(free).toContain("accounting_book");
+    expect(free).not.toContain("period_closing");
+    expect(await keysOf("small")).toContain("audit_trail");
+    expect(await keysOf("small")).not.toContain("period_closing");
+    expect(await keysOf("medium")).toContain("period_closing");
     expect(await keysOf("enterprise")).toContain("ocr");
     expect(await keysOf("custom")).toEqual([]);
   });
@@ -87,7 +95,7 @@ describe("loadPricingSeed", () => {
 
     const medium = await db.packageFeature.findMany({ where: { package: { code: "medium" } }, include: { feature: true } });
     const mediumOneByOne = medium.reduce((sum, pf) => sum.plus(pf.feature.customPrice), new Prisma.Decimal(0));
-    expect(mediumOneByOne.toString()).toBe("1700000");
+    expect(mediumOneByOne.toString()).toBe("1600000");
 
     const all = await db.feature.findMany();
     const grouped = new Map<string, Prisma.Decimal>();
@@ -108,7 +116,7 @@ describe("loadPricingSeed", () => {
     expect(setting.taxRate?.toString()).toBe("0.11");
     const v = await db.pricingVersion.findUniqueOrThrow({ where: { version: 1 } });
     const q = quote({ packageCode: "small", billingCycle: "MONTHLY" }, { version: 1, snapshot: v.snapshot as unknown as CatalogSnapshot });
-    expect([q.taxRate, q.amountPerCycle, q.taxAmount, q.total]).toEqual(["0.1100", "500000.00", "55000.00", "555000.00"]);
+    expect([q.taxRate, q.amountPerCycle, q.taxAmount, q.total]).toEqual(["0.1100", "1000000.00", "110000.00", "1110000.00"]);
   });
 
   it("stores settings with the remaining owner inputs left null", async () => {
@@ -147,9 +155,9 @@ describe("loadPricingSeed", () => {
       supportPlans: { code: string }[];
       settings: { taxRate: string | null };
     };
-    expect(snap.packages.find((p) => p.code === "small")?.priceMonthly).toBe("500000");
+    expect(snap.packages.find((p) => p.code === "small")?.priceMonthly).toBe("1000000");
     expect(snap.packages.find((p) => p.code === "free")?.priceMonthly).toBeNull();
-    expect(snap.packages.find((p) => p.code === "small")?.features).toContain("period_closing");
+    expect(snap.packages.find((p) => p.code === "medium")?.features).toContain("period_closing");
     expect(snap.features.find((f) => f.key === "ocr")?.customPrice).toBe("1000000");
     expect(snap.volumeAddons).toHaveLength(4);
     expect(snap.supportPlans.map((s) => s.code)).toEqual(["SP0", "SP1", "SP2"]);
@@ -210,16 +218,16 @@ describe("parsePricingSeed", () => {
     const bad = mutate((s) => {
       const f = s.features.find((x: { key: string }) => x.key === "period_closing");
       f.includedIn = [...f.includedIn];
-      s.features.find((x: { key: string }) => x.key === "accounting_book").includedIn = ["medium", "enterprise"];
+      s.features.find((x: { key: string }) => x.key === "accounting_book").includedIn = ["free", "small", "enterprise"];
     });
-    expect(() => parsePricingSeed(bad)).toThrow(/small.*period_closing.*accounting_book/);
+    expect(() => parsePricingSeed(bad)).toThrow(/medium.*period_closing.*accounting_book/);
   });
 
   it("rejects a package that includes a feature without its parent", () => {
     const bad = mutate((s) => {
       s.features.find((x: { key: string }) => x.key === "reports").includedIn = ["free", "medium", "enterprise"];
     });
-    expect(() => parsePricingSeed(bad)).toThrow(/small.*reports_regulatory.*reports/);
+    expect(() => parsePricingSeed(bad)).toThrow(/small.*reports/);
   });
 
   it("rejects a fixed package priced monthly without a yearly price", () => {

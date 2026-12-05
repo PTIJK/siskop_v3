@@ -12,6 +12,7 @@ import {
   requiredCustomFeatures,
   startingSelection,
   stepProblems,
+  registrationPasswordMeetsMinimum,
   typeFromCooperativeName,
   unitAllowed,
   yearlySaving,
@@ -65,12 +66,14 @@ const form = (over: Partial<RegistrationForm> = {}): RegistrationForm => ({
   registrationNo: "123/BH/2026",
   type: "KONVENSIONAL",
   address: "Jl. Merdeka No. 1",
+  province: "35",
+  city: " Surabaya ",
   unitType: "KSP",
   adminName: "Budi Santoso",
   method: "password",
   email: "budi@koperasi.id",
-  password: "rahasia123",
-  confirmPassword: "rahasia123",
+  password: "rumput awan layar",
+  confirmPassword: "rumput awan layar",
   referralCode: "",
   ...over
 });
@@ -113,14 +116,14 @@ describe("priceOf and yearlySaving", () => {
 describe("parseDeepLink", () => {
   const q = (s: string) => new URLSearchParams(s);
 
-  it("reads a known package and cycle", () => {
-    expect(parseDeepLink(q("package=small&cycle=yearly"), catalog)).toEqual({ packageCode: "small", cycle: "YEARLY", referralCode: null });
+  it("reads a known package from an existing annual link", () => {
+    expect(parseDeepLink(q("package=small&cycle=yearly"), catalog)).toEqual({ packageCode: "small", referralCode: null });
   });
 
-  it("ignores an unknown package or a cycle the owner has not enabled", () => {
-    expect(parseDeepLink(q("package=platinum&cycle=weekly"), catalog)).toEqual({ packageCode: null, cycle: null, referralCode: null });
+  it("ignores an unknown package and legacy cycle parameters", () => {
+    expect(parseDeepLink(q("package=platinum&cycle=weekly"), catalog)).toEqual({ packageCode: null, referralCode: null });
     const monthlyOnly = { ...catalog, settings: { ...catalog.settings, enabledCycles: ["MONTHLY"] } } as PublicPricingCatalog;
-    expect(parseDeepLink(q("package=small&cycle=yearly"), monthlyOnly)).toEqual({ packageCode: "small", cycle: null, referralCode: null });
+    expect(parseDeepLink(q("package=small&cycle=yearly"), monthlyOnly)).toEqual({ packageCode: "small", referralCode: null });
   });
 
   it("ignores Custom when the owner has switched it off", () => {
@@ -178,15 +181,15 @@ describe("referral capture", () => {
   });
 
   it("sends referralCode only when the form has one", () => {
-    const sel = { packageCode: "free", billingCycle: "MONTHLY" as const };
+    const sel = { packageCode: "free", billingCycle: "YEARLY" as const };
     expect(buildRegistration(form({ referralCode: "  nex-abc123 " }), sel, "t").referralCode).toBe("nex-abc123");
     expect("referralCode" in buildRegistration(form(), sel, "t")).toBe(false);
   });
 });
 
 describe("startingSelection", () => {
-  it("starts on the deep-linked package and cycle", () => {
-    expect(startingSelection(catalog, { packageCode: "medium", cycle: "YEARLY" })).toEqual({
+  it("uses annual billing even when a legacy link requests monthly", () => {
+    expect(startingSelection(catalog, parseDeepLink(new URLSearchParams("package=medium&cycle=monthly"), catalog))).toEqual({
       packageCode: "medium",
       billingCycle: "YEARLY",
       featureKeys: [],
@@ -194,19 +197,22 @@ describe("startingSelection", () => {
     });
   });
 
-  it("falls back to the default package and the first enabled cycle", () => {
-    expect(startingSelection(catalog, { packageCode: null, cycle: null })).toMatchObject({ packageCode: "free", billingCycle: "MONTHLY" });
+  it("falls back to the default package with annual billing", () => {
+    expect(startingSelection(catalog, { packageCode: null })).toMatchObject({ packageCode: "free", billingCycle: "YEARLY" });
   });
 });
 
 describe("stepProblems", () => {
   const ok = { effectiveFeatures: ["unit_ksp"] };
 
-  it("step 1 needs a name, registration number and address", () => {
+  it("step 1 needs identity and location details", () => {
     expect(stepProblems(1, form(), ok)).toEqual([]);
     expect(stepProblems(1, form({ tenantName: " " }), ok)).toContain("Nama koperasi wajib diisi (minimal 2 karakter).");
     expect(stepProblems(1, form({ registrationNo: "" }), ok)).toContain("Nomor badan hukum wajib diisi.");
     expect(stepProblems(1, form({ address: "Jl." }), ok)).toContain("Alamat koperasi minimal 5 karakter.");
+    expect(stepProblems(1, form({ province: "", city: " " }), ok)).toEqual([
+      "Pilih provinsi koperasi.", "Kota/kabupaten koperasi wajib diisi."
+    ]);
   });
 
   it("step 3 rejects a business type the chosen package does not include", () => {
@@ -216,10 +222,15 @@ describe("stepProblems", () => {
     expect(stepProblems(3, form({ unitType: "KONSUMEN" }), { effectiveFeatures: ["unit_konsumen"] })).toEqual([]);
   });
 
+  it("counts Unicode characters and accepts a passphrase without character-class rules", () => {
+    expect(registrationPasswordMeetsMinimum("a".repeat(13) + "🌱")).toBe(false);
+    expect(registrationPasswordMeetsMinimum("teh buku payung")).toBe(true);
+  });
+
   it("step 4 checks the account for password sign-up only", () => {
     expect(stepProblems(4, form(), ok)).toEqual([]);
     expect(stepProblems(4, form({ email: "bukan-email" }), ok)).toContain("Email pengelola tidak valid.");
-    expect(stepProblems(4, form({ password: "pendek", confirmPassword: "pendek" }), ok)).toContain("Kata sandi minimal 8 karakter.");
+    expect(stepProblems(4, form({ password: "pendek", confirmPassword: "pendek" }), ok)).toContain("Kata sandi minimal 15 karakter.");
     expect(stepProblems(4, form({ confirmPassword: "lain-lain-123" }), ok)).toContain("Konfirmasi kata sandi belum cocok.");
     expect(stepProblems(4, form({ method: "google", email: "", password: "", confirmPassword: "" }), ok)).toEqual([]);
   });
@@ -238,6 +249,8 @@ describe("buildRegistration", () => {
       tenantName: "Koperasi Sejahtera",
       registrationNo: "123/BH/2026",
       address: "Jl. Merdeka No. 1",
+      province: "35",
+      city: "Surabaya",
       type: "KONVENSIONAL",
       adminName: "Budi Santoso",
       firstUnit: { type: "KONSUMEN", name: "Konsumen" },
@@ -247,7 +260,7 @@ describe("buildRegistration", () => {
   });
 
   it("names the first unit after the business type", () => {
-    const sel = { packageCode: "free", billingCycle: "MONTHLY" as const };
+    const sel = { packageCode: "free", billingCycle: "YEARLY" as const };
     expect(buildRegistration(form({ unitType: "KSP" }), sel, "t").firstUnit).toEqual({ type: "KSP", name: "Simpan pinjam" });
     expect(buildRegistration(form({ unitType: "JASA" }), sel, "t").firstUnit).toEqual({ type: "JASA", name: "Pengelola pasar" });
   });

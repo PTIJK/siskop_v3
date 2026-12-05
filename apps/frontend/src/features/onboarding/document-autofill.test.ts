@@ -10,17 +10,24 @@ describe("readRegistrationFields", () => {
       "NOMOR BADAN HUKUM 123/BH/II/93",
       "ALAMAT JALAN CONTOH",
       "KECAMATAN KECAMATAN CONTOH",
-      "KABUPATEN/KOTA KOTA CONTOH",
-      "PROVINSI PROVINSI CONTOH"
+      "KABUPATEN/KOTA KOTA SURABAYA",
+      "PROVINSI JAWA TIMUR"
     ].join("\n"))).toEqual({
       cooperativeNik: "0000000000000", tenantName: "KOPERASI CONTOH", registrationNo: "123/BH/II/93",
-      address: "JALAN CONTOH, KECAMATAN CONTOH, KOTA CONTOH, PROVINSI CONTOH"
+      address: "JALAN CONTOH, KECAMATAN CONTOH, KOTA SURABAYA, JAWA TIMUR",
+      province: "35", city: "KOTA SURABAYA"
     });
   });
   it("reads the certificate NIK from the full photo when OCR crops the table", () => {
     expect(readCooperativeCertificate("NAMA KOPERASI KOPERASI CONTOH", "NIK – : 0000 0000 00000\r\n"))
       .toMatchObject({ tenantName: "KOPERASI CONTOH", cooperativeNik: "0000000000000" });
     expect(readCooperativeCertificate("NIK: 0000000000000000").cooperativeNik).toBeUndefined();
+  });
+
+  it("uses a recognized province from the alternate pass and reads a standalone district", () => {
+    expect(readCooperativeCertificate("Provinsi: JAWA T1MUR", "Kabupaten: Malang\nProvinsi: Jawa  Timur"))
+      .toMatchObject({ province: "35", city: "Malang" });
+    expect(readRegistrationFields("cooperative", "Provinsi: Tidak terbaca").province).toBeUndefined();
   });
 
   it("reads the decree heading without guessing an address", () => {
@@ -31,7 +38,7 @@ describe("readRegistrationFields", () => {
     expect(readRegistrationFields("cooperative", "Lampiran memuat AHU-0000123.AH.01.26").registrationNo).toBeUndefined();
   });
   it("reads the labeled KTP fields and ignores unlabeled numbers", () => {
-    expect(readRegistrationFields("ktp", "NIK : 0000 0000 0000 0000\nNama : PENGURUS CONTOH\nAlamat: Contoh"))
+    expect(readRegistrationFields("ktp", "NIK : 0000 0000 0000 0000\nNama : PENGURUS CONTOH\nAlamat: Contoh\nKota: Surabaya\nProvinsi: Jawa Timur"))
       .toEqual({ nik: "0000000000000000", adminName: "PENGURUS CONTOH" });
     expect(readRegistrationFields("ktp", "NIK: 123\nNomor lain: 0123456789012345").nik).toBeUndefined();
     expect(readRegistrationFields("ktp", "NIK – : 0000000000000000").nik).toBe("0000000000000000");
