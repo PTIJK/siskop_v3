@@ -2,6 +2,8 @@ import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { describe, expect, it } from "vitest";
 import { MoneyInput } from "@/components/ui/money-input";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { NativeSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { KOLBadge } from "@/components/shared/KOLBadge";
@@ -42,6 +44,38 @@ describe("Button", () => {
     const html = renderToString(<Button loading>Posting</Button>);
     expect(html).toContain("disabled");
     expect(html).toContain('aria-busy="true"');
+  });
+});
+
+describe("CurrencyInput", () => {
+  it("formats rupiah with thousand separators, Rp prefix, and decimals", () => {
+    const html = renderToString(<CurrencyInput value="1250000.50" onValueChange={() => {}} aria-label="Jumlah" />);
+    expect(html).toContain(">Rp<");
+    expect(html).toContain('value="1.250.000,50"');
+    expect(html).toContain('inputMode="decimal"');
+  });
+
+  it("supports integer-only mode and inline error", () => {
+    const html = renderToString(
+      <CurrencyInput value="500000" allowDecimal={false} error="Nominal wajib diisi" onValueChange={() => {}} />
+    );
+    expect(html).toContain('value="500.000"');
+    expect(html).toContain('inputMode="numeric"');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Nominal wajib diisi");
+  });
+});
+
+describe("NativeSelect", () => {
+  it("renders styled native select with shared control classes and chevron", () => {
+    const html = renderToString(
+      <NativeSelect aria-label="Unit" defaultValue="u1">
+        <option value="u1">Unit KSP</option>
+      </NativeSelect>
+    );
+    expect(html).toContain("<select");
+    expect(html).toContain("Unit KSP");
+    expect(html).toContain("var(--control-height-md)");
   });
 });
 

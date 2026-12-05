@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PricingCatalog, PricingDraft, PricingLimits } from "@siskop/types";
 import { apiFetch, ApiRequestError } from "@/api/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { normaliseIdr } from "./pricingAdmin";
 
@@ -35,7 +35,7 @@ export const LIMIT_FIELDS: { key: keyof PricingLimits; label: string }[] = [
   { key: "loanTypes", label: "Jenis pinjaman" }
 ];
 
-/** A rupiah amount typed by hand. Holds the raw text, reports the clean value (or null while invalid). */
+/** A rupiah amount typed by hand. Formats live with thousand separators and reports the clean canonical value (or null when blank). */
 export function MoneyInput({
   value,
   onChange,
@@ -49,20 +49,15 @@ export function MoneyInput({
   disabled?: boolean;
   placeholder?: string;
 }) {
-  const [text, setText] = useState(value ?? "");
-  const invalid = text.trim() !== "" && normaliseIdr(text) === null;
   return (
-    <Input
+    <CurrencyInput
       id={id}
-      inputMode="decimal"
+      controlSize="sm"
       disabled={disabled}
       placeholder={placeholder ?? "0"}
-      value={text}
-      aria-invalid={invalid}
-      className={invalid ? "border-destructive" : undefined}
-      onChange={(e) => {
-        setText(e.target.value);
-        onChange(normaliseIdr(e.target.value));
+      value={value ?? ""}
+      onValueChange={(next) => {
+        onChange(next.trim() === "" ? null : normaliseIdr(next));
       }}
     />
   );

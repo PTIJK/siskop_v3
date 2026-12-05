@@ -116,7 +116,7 @@ describe("GET /api/dashboard/loan-quality", () => {
     await loanWith(admin, a.id, config, { principal: 1_000_000, remaining: 800_000, kol: "LANCAR" });
     await loanWith(admin, a.id, config, { principal: 1_000_000, remaining: 600_000, kol: "DALAM_PERHATIAN" });
     await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 400_000, kol: "KURANG_LANCAR" });
-    await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 200_000, kol: "MACET" });
+    const macetId = await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 200_000, kol: "MACET" });
 
     // A scheduled loan's outstanding principal follows its allocations, even
     // when the remaining payable amount also includes future interest.
@@ -141,6 +141,20 @@ describe("GET /api/dashboard/loan-quality", () => {
     expect(body.ldr).toBe("100.00");
     expect(body.topOverdue.map((l: { outstanding: string }) => l.outstanding)).toEqual(["1000000", "1000000", "1000000"]);
     expect(body.topOverdue).toContainEqual(expect.objectContaining({ memberName: "Siti Aminah", kolCategory: "KURANG_LANCAR" }));
+
+    const { tenantId } = admin.user;
+    const { unitId } = await db.loan.findUniqueOrThrow({ where: { id: macetId, tenantId } });
+    const otherUnit = await db.cooperativeUnit.create({ data: { tenantId, name: "Unit lain", type: "KSP" } });
+    const list = (id: string) => request(app()).get("/api/loans").query({
+      status: "ACTIVE", kolCategory: "MACET", unitId: id
+    }).auth(admin.accessToken, { type: "bearer" }).expect(200);
+
+    const matching = await list(unitId);
+    expect(matching.body.data.map((loan: { id: string }) => loan.id)).toEqual([macetId]);
+    expect(matching.body.meta.total).toBe(1);
+    const excluded = await list(otherUnit.id);
+    expect(excluded.body.data).toEqual([]);
+    expect(excluded.body.meta.total).toBe(0);
   });
 
   it("returns null ratios when there is nothing to divide by", async () => {

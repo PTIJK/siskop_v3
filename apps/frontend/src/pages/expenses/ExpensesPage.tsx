@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { Account, CooperativeUnit, ExpenseAccountsResponse, ExpenseEntry } from "@siskop/types";
@@ -14,6 +14,7 @@ import { FormError } from "@/components/shared/FormError";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,6 +54,7 @@ export function ExpensesPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setValue,
@@ -161,8 +163,18 @@ export function ExpensesPage() {
 
             <div className="space-y-1.5">
               <Label>Jumlah (Rp) *</Label>
-              <Input type="number" step="1" {...register("amount")} />
-              {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
+              <Controller
+                name="amount"
+                control={control}
+                render={({ field }) => (
+                  <CurrencyInput
+                    allowDecimal={false}
+                    value={field.value ? String(field.value) : ""}
+                    onValueChange={(v) => field.onChange(v === "" ? 0 : Number(v))}
+                    error={errors.amount?.message}
+                  />
+                )}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

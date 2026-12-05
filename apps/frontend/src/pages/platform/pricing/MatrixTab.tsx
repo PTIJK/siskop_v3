@@ -14,7 +14,21 @@ import { formatRupiah } from "@/lib/format";
 import { buildFeatureRows, toggleFeature } from "./pricingAdmin";
 import { errorMessage, MoneyInput, usePricingDraft, useRefreshPricing } from "./pricingUi";
 
-function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; onClose: () => void }) {
+function activeDependents(feature: PricingCatalogFeature, allFeatures: PricingCatalogFeature[]): string[] {
+  return allFeatures
+    .filter((f) => f.isActive && f.key !== feature.key && f.requires.includes(feature.key))
+    .map((f) => f.name);
+}
+
+function FeatureDialog({
+  feature,
+  allFeatures,
+  onClose
+}: {
+  feature: PricingCatalogFeature;
+  allFeatures: PricingCatalogFeature[];
+  onClose: () => void;
+}) {
   const { toast } = useToast();
   const refresh = useRefreshPricing();
   const [name, setName] = useState(feature.name);
@@ -27,6 +41,13 @@ function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; o
     if (price === null) {
       setError("Harga Custom tidak valid. Isi 0 jika gratis.");
       return;
+    }
+    if (!isActive) {
+      const dependents = activeDependents(feature, allFeatures);
+      if (dependents.length > 0) {
+        setError(`Nonaktifkan dulu fitur yang mensyaratkan ${feature.name}: ${dependents.join(", ")}.`);
+        return;
+      }
     }
     try {
       await apiPut(`/platform/pricing/features/${feature.key}`, { name, customPrice: price, priceGroup: group.trim() === "" ? null : group.trim(), isActive });
@@ -60,8 +81,11 @@ function FeatureDialog({ feature, onClose }: { feature: PricingCatalogFeature; o
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={isActive} onCheckedChange={(c) => setIsActive(c === true)} />
-            Aktif
+            Aktif di katalog (tampil di publik &amp; paket Custom)
           </label>
+          <p className="text-xs text-muted-foreground">
+            Menonaktifkan fitur akan menyembunyikannya dari halaman harga publik dan menonaktifkannya dari paket Custom setelah diterbitkan.
+          </p>
           <p className="text-xs text-muted-foreground">
             Induk: {feature.parentKey ?? "-"}. Syarat: {feature.requires.length > 0 ? feature.requires.join(", ") : "-"}. Diubah lewat impor berkas.
           </p>
@@ -86,7 +110,31 @@ export function MatrixTab() {
   /** Unsaved matrix edits: package code -> its feature keys. */
   const [pending, setPending] = useState<Record<string, string[]>>({});
   const [editing, setEditing] = useState<PricingCatalogFeature | null>(null);
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  const toggleActive = async (feature: PricingCatalogFeature, isActive: boolean) => {
+    setError("");
+    if (!isActive && data) {
+      const dependents = activeDependents(feature, data.catalog.features);
+      if (dependents.length > 0) {
+        setError(`Nonaktifkan dulu fitur yang mensyaratkan ${feature.name}: ${dependents.join(", ")}.`);
+        return;
+      }
+    }
+    setTogglingKey(feature.key);
+    try {
+      await apiPut(`/platform/pricing/features/${feature.key}`, { isActive });
+      toast({
+        title: isActive ? `${feature.name} diaktifkan di draf katalog` : `${feature.name} dinonaktifkan di draf katalog`
+      });
+      await refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setTogglingKey(null);
+    }
+  };
 
   const rows = useMemo(() => (data ? buildFeatureRows(data.catalog.features) : []), [data]);
 
@@ -179,18 +227,24 @@ export function MatrixTab() {
               ))}
               <TableHead>Harga Custom / bulan</TableHead>
               <TableHead>Syarat</TableHead>
+              <TableHead className="text-center">Aktif di katalog</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map(({ feature, depth }) => (
-              <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-50"}>
+              <TableRow key={feature.key} className={feature.isActive ? undefined : "opacity-55"}>
                 <TableCell style={{ paddingLeft: `${depth * 20 + 16}px` }}>
                   <span className="font-medium">{feature.name}</span>
                   <span className="ml-2 text-xs text-muted-foreground">{feature.key}</span>
                   {feature.priceGroup && (
                     <Badge variant="outline" className="ml-2">
                       grup: {feature.priceGroup}
+                    </Badge>
+                  )}
+                  {!feature.isActive && (
+                    <Badge variant="secondary" className="ml-2">
+                      Nonaktif
                     </Badge>
                   )}
                 </TableCell>
@@ -205,6 +259,14 @@ export function MatrixTab() {
                 ))}
                 <TableCell>{Number(feature.customPrice) === 0 ? <span className="text-muted-foreground">Gratis</span> : formatRupiah(feature.customPrice)}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{feature.requires.join(", ") || "-"}</TableCell>
+                <TableCell className="text-center">
+                  <Checkbox
+                    aria-label={`Aktifkan ${feature.name} di katalog`}
+                    disabled={togglingKey === feature.key}
+                    checked={feature.isActive}
+                    onCheckedChange={(c) => void toggleActive(feature, c === true)}
+                  />
+                </TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(feature)}>
                     Ubah
@@ -215,7 +277,14 @@ export function MatrixTab() {
           </TableBody>
         </Table>
       </div>
-      {editing && <FeatureDialog key={editing.key} feature={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <FeatureDialog
+          key={editing.key}
+          feature={editing}
+          allFeatures={data.catalog.features}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

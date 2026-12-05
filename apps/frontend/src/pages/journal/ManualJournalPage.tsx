@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -196,19 +197,19 @@ export function ManualJournalPage() {
                   </TableCell>
                   <TableCell>
                     {/* Typing on one side clears the other: a line has exactly one side. */}
-                    <Input
-                      inputMode="decimal"
-                      className="text-right tabular-nums"
+                    <CurrencyInput
+                      controlSize="sm"
+                      prefix=""
                       value={l.debit}
-                      onChange={(e) => updateLine(l.key, { debit: e.target.value, credit: e.target.value ? "" : l.credit })}
+                      onValueChange={(v) => updateLine(l.key, { debit: v, credit: v ? "" : l.credit })}
                     />
                   </TableCell>
                   <TableCell>
-                    <Input
-                      inputMode="decimal"
-                      className="text-right tabular-nums"
+                    <CurrencyInput
+                      controlSize="sm"
+                      prefix=""
                       value={l.credit}
-                      onChange={(e) => updateLine(l.key, { credit: e.target.value, debit: e.target.value ? "" : l.debit })}
+                      onValueChange={(v) => updateLine(l.key, { credit: v, debit: v ? "" : l.debit })}
                     />
                   </TableCell>
                   <TableCell>

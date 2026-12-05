@@ -1,14 +1,14 @@
 import { FinancialApprovalList, useApprovalQueue } from "@/features/financial-approval/FinancialApprovalList";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InstallmentFrequency, LoanConfig } from "@siskop/types";
+import type { InstallmentFrequency, KOLCategory, LoanConfig } from "@siskop/types";
 import { apiFetch, apiFetchPage } from "@/api/client";
 import { formatRupiah } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { KOLBadge } from "@/components/shared/KOLBadge";
+import { KOLBadge, KOL_ORDER, kolText } from "@/components/shared/KOLBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,25 +35,32 @@ function LoansTable({
   status,
   search,
   onSearchChange,
-  loanConfigId
+  loanConfigId,
+  kolCategory,
+  unitId
 }: {
   status?: string;
   search: string;
   onSearchChange: (value: string) => void;
   loanConfigId?: string;
+  kolCategory?: KOLCategory;
+  unitId?: string;
 }) {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["loans", { page, search, status, loanConfigId }],
+    queryKey: ["loans", { page, search, status, loanConfigId, kolCategory, unitId }],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      apiFetchPage<LoanRow[]>(
-        `/loans?page=${page}&limit=${LIMIT}${search ? `&search=${encodeURIComponent(search)}` : ""}${
-          status ? `&status=${status}` : ""
-        }${loanConfigId ? `&loanConfigId=${loanConfigId}` : ""}`
-      )
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
+      if (search) params.set("search", search);
+      if (status) params.set("status", status);
+      if (loanConfigId) params.set("loanConfigId", loanConfigId);
+      if (kolCategory) params.set("kolCategory", kolCategory);
+      if (unitId) params.set("unitId", unitId);
+      return apiFetchPage<LoanRow[]>(`/loans?${params}`);
+    }
   });
 
   const rows = data?.items ?? [];
@@ -103,6 +110,9 @@ export function LoansDashboardPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const [params] = useSearchParams();
+  const kolCategory = KOL_ORDER.find((category) => category === params.get("kolCategory"));
+  const unitId = params.get("unitId") ?? undefined;
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
 
@@ -178,22 +188,35 @@ export function LoansDashboardPage() {
         </Select>
       </div>
 
-      <Tabs defaultValue="all">
-        <TabsList>
-          <TabsTrigger value="all">Semua Pinjaman</TabsTrigger>
-          <TabsTrigger value="active">Aktif</TabsTrigger>
-          <TabsTrigger value="completed">Lunas</TabsTrigger>
-        </TabsList>
-        <TabsContent value="all" className="mt-4">
-          <LoansTable key={typeFilter} search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
-        </TabsContent>
-        <TabsContent value="active" className="mt-4">
-          <LoansTable key={typeFilter} status="ACTIVE" search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
-        </TabsContent>
-        <TabsContent value="completed" className="mt-4">
-          <LoansTable key={typeFilter} status="COMPLETED" search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
-        </TabsContent>
-      </Tabs>
+      {kolCategory ? (
+        <section aria-label="Pinjaman aktif menurut KOL" className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge variant="outline">Pinjaman aktif · {kolText(kolCategory)}</Badge>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/loans">Hapus filter KOL</Link>
+            </Button>
+          </div>
+          <LoansTable key={JSON.stringify([typeFilter, kolCategory, unitId])} status="ACTIVE"
+            search={search} onSearchChange={setSearch} loanConfigId={typeFilter} kolCategory={kolCategory} unitId={unitId} />
+        </section>
+      ) : (
+        <Tabs defaultValue="all">
+          <TabsList>
+            <TabsTrigger value="all">Semua Pinjaman</TabsTrigger>
+            <TabsTrigger value="active">Aktif</TabsTrigger>
+            <TabsTrigger value="completed">Lunas</TabsTrigger>
+          </TabsList>
+          <TabsContent value="all" className="mt-4">
+            <LoansTable key={typeFilter} search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
+          </TabsContent>
+          <TabsContent value="active" className="mt-4">
+            <LoansTable key={typeFilter} status="ACTIVE" search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
+          </TabsContent>
+          <TabsContent value="completed" className="mt-4">
+            <LoansTable key={typeFilter} status="COMPLETED" search={search} onSearchChange={setSearch} loanConfigId={typeFilter} />
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }
