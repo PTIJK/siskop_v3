@@ -33,14 +33,14 @@ function getInitials(name: string): string {
 }
 
 /** Only rendered for a koperasi with more than one unit: one unit means nothing to choose between. */
-function UnitSelector() {
+export function UnitSelector({ className = "hidden h-[38px] w-[230px] rounded-full bg-card md:flex" }: { className?: string }) {
   const { data: units } = useAccessibleUnits();
   const unitId = useUnitScope((s) => s.unitId);
   const setUnitId = useUnitScope((s) => s.setUnitId);
   if (!units || units.length <= 1) return null;
   return (
     <Select value={unitId} onValueChange={setUnitId}>
-      <SelectTrigger aria-label="Unit usaha" className="hidden h-[38px] w-[230px] rounded-full bg-card md:flex">
+      <SelectTrigger aria-label="Unit usaha" className={className}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -57,6 +57,16 @@ async function getAccountSumsAsOf(tenantId: string, accountIds: string[] | undef
   );
 }
 
+export async function getCashEquivalentBalance(tenantId: string, cutoff: Date, unitId?: string): Promise<string | null> {
+  const accounts = await db.account.findMany({
+    where: { tenantId, isCashEquivalent: true, isHeader: false },
+    select: { id: true }
+  });
+  if (!accounts.length) return null;
+  const balances = await getAccountSumsAsOf(tenantId, accounts.map(({ id }) => id), cutoff, unitId);
+  return money([...balances.values()].reduce((total, { debit, credit }) => total.plus(debit).minus(credit), D(0)));
+}
+
 async function getAccountSumsInPeriod(tenantId: string, accountIds: string[], from: Date, to: Date, unitId?: string) {
   const sums = await db.journalLine.groupBy({
     by: ["accountId"],

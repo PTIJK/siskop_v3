@@ -15,10 +15,8 @@ import "../styles.css";
 export function Brand() {
   return (
     <Link to='/' className='brand' aria-label='NexCoop beranda'>
-      <img src='/nexcoop-mark.png' className='brand-symbol' width={43} height={31} alt='' />
-      <span>
-        NexCoop<span className='brand-dot'>.</span>
-      </span>
+      <img src='/nexcoop-mark.png' className='brand-symbol' width={36} height={26} alt='' />
+      <span>NexCoop</span>
     </Link>
   );
 }
