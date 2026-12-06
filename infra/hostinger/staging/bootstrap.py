@@ -60,7 +60,7 @@ for role in ['bootstrap','runtime','migration','backup']:
  passwords[role]=secrets.token_urlsafe(36)
  p=root/('secrets/'+role+'-password');p.write_text(passwords[role]);p.chmod(0o600)
  if role=='bootstrap':os.chown(p,999,999);p.chmod(0o400)
-env={'NODE_ENV':'production','PORT':'8080','SISKOP_HOSTING':'hostinger-staging','STORAGE_DRIVER':'local','STORAGE_PATH':'/srv/uploads',
+env={'NODE_ENV':'production','PORT':'8080','HOME':'/tmp','SISKOP_HOSTING':'hostinger-staging','STORAGE_DRIVER':'local','STORAGE_PATH':'/srv/uploads',
  'IDENTITY_PROVIDER':'staging-local','FIREBASE_ACCOUNT_PROVISIONING_ENABLED':'false','PUBLIC_APP_URL':'https://nextcoop.tech',
  'CORS_ORIGIN':'https://nextcoop.tech','TENANT_BASE_DOMAIN':'nextcoop.tech','TENANT_DOMAINS_ENABLED':'true',
  'TENANT_LOGIN_SELECTION_ENABLED':'true','SISKOP_RELEASE_ID':'unconfigured','FINANCIAL_APPROVAL_REQUIRED':'true',
