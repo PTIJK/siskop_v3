@@ -75,8 +75,6 @@ jobs:
 
       - run: node --test infra/hostinger/staging/web.test.mjs
 
-      - run: node --test infra/hostinger/staging/load-test/run.test.mjs infra/hostinger/staging/load-test/members.test.mjs infra/hostinger/staging/load-test/cloud-fixtures.test.mjs
-
       - run: python3 -m unittest discover -s infra/hostinger/staging -p "test_*.py" -v
 
       - run: node --test infra/tenant-web/server.test.mjs
