@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 28
     environment: hostinger-capacity-test
-    env:
-      SISKOP_LOAD_TEST_DIRECTORY: ${{ runner.temp }}/nexcoop-load-test
     steps:
+      - name: Set isolated test directory
+        run: echo "SISKOP_LOAD_TEST_DIRECTORY=${RUNNER_TEMP}/nexcoop-load-test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
