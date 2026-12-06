@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   verifyInvitationEmail,
+  localIdentity,
   clearFirebaseIdentity,
   firebaseError,
   type AuthMethod
@@ -14,7 +15,7 @@ import { accessApi, centralLocation } from './api'
 export default function InvitePage() {
   const authenticator = useAuthenticator()
   const token = useRef(new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '')
-  const [method, setMethod] = useState<AuthMethod>('google')
+  const [method, setMethod] = useState<AuthMethod>(localIdentity ? 'password' : 'google')
   const [email, setEmail] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -84,7 +85,7 @@ export default function InvitePage() {
               <Input id='invite-password' name='password' type='password' autoComplete='current-password' required />
             </>
           ) : null}
-          {method === 'password' ? (
+          {method === 'password' && !localIdentity ? (
             <div className='flex flex-col gap-2'>
               <Button
                 type='button'

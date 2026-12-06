@@ -993,6 +993,10 @@ model User {
 
 // Global identity is distinct from the tenant-specific User (membership).
 model AccountIdentity {
+  localEmail String? @unique
+  localPasswordHash String?
+  localEmailVerifiedAt DateTime?
+  localPasswordChangedAt DateTime?
   id          String            @id @default(cuid())
   firebaseUid String            @unique
   isActive    Boolean           @default(true)

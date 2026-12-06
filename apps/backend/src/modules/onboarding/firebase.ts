@@ -1,9 +1,11 @@
+import { assertStagingSession, stagingLocalIdentityEnabled, verifyStagingIdentity } from "./staging-local.js";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { z } from "zod";
 import { conflict, unauthorized } from "../../lib/errors.js";
 
 export function firebaseAuth() {
+  if (stagingLocalIdentityEnabled()) throw new Error("Firebase is disabled on Hostinger staging");
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("FIREBASE_PROJECT_ID is required");
   // Emulator tokens are unsigned. Never accept them in a deployed runtime.
@@ -44,6 +46,7 @@ export async function requireFirebaseUserUpdatePermission(): Promise<void> {
 }
 
 export async function verifyFirebaseIdentity(idToken: string) {
+  if (stagingLocalIdentityEnabled()) return verifyStagingIdentity(idToken);
   try {
     const token = await firebaseAuth().verifyIdToken(idToken, true);
     const provider = z.enum(["google.com", "password"]).parse(token.firebase.sign_in_provider);
@@ -59,6 +62,7 @@ export async function verifyFirebaseIdentity(idToken: string) {
 
 /** Preserve the original Firebase authentication time across app refreshes. */
 export async function assertFirebaseSession(uid: string, authTime: number | undefined) {
+  if (stagingLocalIdentityEnabled()) return assertStagingSession(uid, authTime);
   try {
     if (!authTime) throw new Error("Missing authentication time");
     const user = await firebaseAuth().getUser(uid);

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, staging]
   pull_request:
 
 permissions:
@@ -73,6 +73,10 @@ jobs:
 
       - run: node --test infra/firebase/ci-proof.test.mjs
 
+      - run: node --test infra/hostinger/staging/web.test.mjs
+
+      - run: python3 -m unittest discover -s infra/hostinger/staging -p "test_*.py" -v
+
       - run: node --test infra/tenant-web/server.test.mjs
 
       - run: node --test infra/firebase/scheduler.test.mjs
@@ -101,3 +105,71 @@ jobs:
           SISKOP_TEST_WORKERS: '3'
 
       - run: pnpm run build
+
+  deploy-hostinger-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: hostinger-staging
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+    concurrency:
+      group: hostinger-staging-deployment
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash infra/hostinger/staging/build-web.sh
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: api
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: ghcr.io/ptijk/siskop-staging-api:${{ github.sha }}
+          cache-from: type=gha,scope=hostinger-staging-api
+          cache-to: type=gha,mode=max,scope=hostinger-staging-api
+      - uses: docker/build-push-action@v6
+        id: web
+        with:
+          context: .
+          file: infra/hostinger/staging/web.Dockerfile
+          push: true
+          platforms: linux/amd64
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: ghcr.io/ptijk/siskop-staging-web:${{ github.sha }}
+          cache-from: type=gha,scope=hostinger-staging-web
+          cache-to: type=gha,mode=max,scope=hostinger-staging-web
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:nexcoop-staging-ci
+      - name: Deploy only the verified staging images
+        env:
+          STAGING_SSH_KEY: ${{ secrets.HOSTINGER_STAGING_SSH_KEY }}
+          API_DIGEST: ${{ steps.api.outputs.digest }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+          GH_JOB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 infra/hostinger/staging/send-release.py

@@ -21,7 +21,11 @@ const memberAppRedirect = {
   }
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  if (process.env.VITE_IDENTITY_PROVIDER === "staging-local" && (mode !== "hostinger-staging" || process.env.VITE_PUBLIC_APP_URL !== "https://nextcoop.tech" || process.env.VITE_TENANT_BASE_DOMAIN !== "nextcoop.tech")) {
+    throw new Error("Local identity builds are restricted to Hostinger staging");
+  }
+  return {
   plugins: [react(), seoPlugin(), memberAppRedirect],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   build: {
@@ -62,4 +66,5 @@ export default defineConfig({
       }
     }
   }
+};
 });

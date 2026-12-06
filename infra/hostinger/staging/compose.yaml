@@ -1,0 +1,77 @@
+name: nexcoop-hostinger-staging
+services:
+  postgres:
+    image: ${STAGING_POSTGRES_IMAGE:?Pinned PostgreSQL image required}
+    pull_policy: never
+    container_name: nexcoop-staging-postgres
+    user: '999:999'
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 2g
+    shm_size: 256m
+    pids_limit: 128
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      POSTGRES_USER: siskop_bootstrap
+      POSTGRES_DB: siskop_staging
+      POSTGRES_PASSWORD_FILE: /run/secrets/bootstrap-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      PGDATA: /var/lib/postgresql/data
+      TZ: UTC
+    command: [postgres, -c, shared_buffers=256MB, -c, work_mem=4MB, -c, max_connections=40, -c, temp_file_limit=256MB, -c, password_encryption=scram-sha-256, -c, timezone=UTC]
+    volumes:
+      - /srv/nexcoop/staging/postgres:/var/lib/postgresql/data
+      - /srv/nexcoop/staging/secrets/bootstrap-password:/run/secrets/bootstrap-password:ro
+    tmpfs: ['/tmp:size=64m,uid=999,gid=999,mode=1777', '/var/run/postgresql:size=16m,uid=999,gid=999']
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U siskop_bootstrap -d siskop_staging']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    labels: {com.nexcoop.application: siskop, com.nexcoop.environment: hostinger-staging}
+  api:
+    profiles: [application]
+    image: ${STAGING_API_IMAGE:?Pinned staging API required}
+    pull_policy: never
+    container_name: nexcoop-staging-api
+    user: '1000:1000'
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 256
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    env_file: [{path: /srv/nexcoop/staging/secrets/api.env, format: raw}]
+    command: [node, apps/backend/dist/hosting/hostinger.js]
+    volumes: [/srv/nexcoop/staging/uploads:/srv/uploads]
+    tmpfs: ['/tmp:size=256m,uid=1000,gid=1000,mode=1777']
+    shm_size: 128m
+    networks: [database]
+    depends_on: {postgres: {condition: service_healthy}}
+    labels: {com.nexcoop.application: siskop, com.nexcoop.environment: hostinger-staging}
+  web:
+    profiles: [application]
+    image: ${STAGING_WEB_IMAGE:?Pinned staging web required}
+    pull_policy: never
+    container_name: nexcoop-staging-web
+    user: '1000:1000'
+    restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
+    pids_limit: 64
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    env_file: [{path: /srv/nexcoop/staging/secrets/web.env, format: raw}]
+    network_mode: service:api
+    depends_on: {api: {condition: service_started}}
+    labels: {com.nexcoop.application: siskop, com.nexcoop.environment: hostinger-staging}
+networks:
+  database:
+    name: nexcoop-hostinger-staging-database
+    internal: true

@@ -1,8 +1,9 @@
-import type { AuthMethod } from "../firebase";
+import { localIdentity, type AuthMethod } from "../firebase";
 
 export function AuthMethodSwitch({ value, onChange, disabled = false }: {
   value: AuthMethod; onChange: (value: AuthMethod) => void; disabled?: boolean;
 }) {
+  if (localIdentity) return null;
   return (
     <fieldset className='auth-method-switch' disabled={disabled}>
       <legend>Metode masuk</legend>

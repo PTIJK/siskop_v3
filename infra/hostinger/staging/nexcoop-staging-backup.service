@@ -1,0 +1,17 @@
+[Unit]
+Description=Encrypted off-host backup of the Hostinger staging database
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/nexcoop/qa/jobs-venv/bin/python /srv/nexcoop/staging/host.py backup
+UMask=0077
+TimeoutStartSec=600
+MemoryMax=512M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/nexcoop/staging/backups /srv/nexcoop/staging/state

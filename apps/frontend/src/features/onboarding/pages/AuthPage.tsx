@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiRequestError } from "@/api/client";
 import { useAuth } from "@/stores/auth";
-import { clearFirebaseIdentity, firebaseError, resetPassword, type AuthMethod } from "../firebase";
+import { clearFirebaseIdentity, firebaseError, localIdentity, resetPassword, type AuthMethod } from "../firebase";
 import { useWorkspace } from "../../workspace-domain/WorkspaceBoundary";
 import { onboardingApi } from "../api";
 import { AuthenticatorCancelled, useAuthenticator } from "../components/useAuthenticator";
@@ -166,14 +166,14 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
           <h1>{resume ? "Lanjutkan pendaftaran" : "Masuk ke NexCoop"}</h1>
           {workspace ? <p className="mt-2 text-sm font-semibold">Masuk ke {workspace.name}</p> : null}
           <p className="login-guidance">
-            {resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan."
+            {localIdentity ? "Masuk dengan email dan kata sandi akun staging Anda." : resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan."
               : ["trial", "1"].includes(search.get("registered") ?? "") ? "Masuk dengan akun yang Anda gunakan saat mendaftar."
               : "Masuk dengan metode yang Anda pilih saat mendaftar."}
           </p>
         </header>
         <div className="login-controls">
           <form className="space-y-4" onSubmit={submit} noValidate>
-            <fieldset disabled={pending} className="space-y-1.5">
+            {!localIdentity ? <fieldset disabled={pending} className="space-y-1.5">
               <legend className="mb-1.5 text-[13px] font-bold">Metode masuk</legend>
               <div role="radiogroup" aria-label="Metode masuk" className="grid grid-cols-2 gap-2">
                 {methods.map(([value, label]) => (
@@ -193,7 +193,7 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset> : null}
 
             {method === "password" ? (
               <>
@@ -208,9 +208,9 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
                   <Label htmlFor="auth-password">Kata sandi</Label>
                   <Input id="auth-password" name="password" type="password" required autoComplete="current-password" disabled={pending} />
                 </div>
-                <button type="button" aria-disabled={pending} onClick={() => void reset()} className="min-h-11 rounded-md text-[13px] font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-45">
+                {!localIdentity ? <button type="button" aria-disabled={pending} onClick={() => void reset()} className="min-h-11 rounded-md text-[13px] font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-45">
                   Lupa kata sandi?
-                </button>
+                </button> : <p className="text-sm text-muted-foreground">Hubungi pengelola staging untuk mengatur ulang akun uji.</p>}
                 {operation === "reset" || recovery ? (
                   <p id="reset-feedback" role={recovery === "missing" || recovery === "failed" ? "alert" : "status"} className="rounded-md bg-muted p-3 text-sm font-semibold">
                     {operation === "reset" ? "Meminta tautan atur ulang…" : recovery === "missing" ? "Isi email Anda terlebih dahulu."

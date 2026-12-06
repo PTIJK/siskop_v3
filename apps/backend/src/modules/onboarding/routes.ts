@@ -1,3 +1,4 @@
+import { stagingIdentityToken } from "./staging-local.js";
 import { approvalProof } from "../auth/fresh-verification.js";
 import { assertStaffTotpEnrollmentAllowed } from "../auth/staff-totp-cleanup.js";
 import { Router } from "express";
@@ -18,6 +19,9 @@ import { checkReferralCode, firebaseSignIn, register, status } from "./service.j
 export function onboardingRoutes(): Router {
   const router = Router();
   router.use(...publicJsonGuard());
+  router.post("/local-identity", limiter(10, 15 * 60_000), handle(async (req, res) => {
+    res.json({ success: true, data: { idToken: await stagingIdentityToken(req.body) }, meta: res.locals.meta });
+  }));
 
   router.post(
     "/cooperative-registry",

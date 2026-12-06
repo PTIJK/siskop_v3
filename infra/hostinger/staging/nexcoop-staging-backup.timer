@@ -1,0 +1,8 @@
+[Unit]
+Description=Hourly Hostinger staging backup
+[Timer]
+OnCalendar=*-*-* *:27:00
+RandomizedDelaySec=30s
+Persistent=yes
+[Install]
+WantedBy=timers.target

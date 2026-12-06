@@ -1,3 +1,4 @@
+import { stagingLocalIdentityEnabled } from "../onboarding/staging-local.js";
 import type { Request, Response, NextFunction } from "express";
 import type { WorkspaceContext } from "@siskop/types";
 import { AppError, forbidden, notFound } from "../../lib/errors.js";
@@ -25,6 +26,11 @@ export function workspaceRequest(req: Request, res: Response, next: NextFunction
 }
 async function resolveRequest(req: Request, res: Response) {
   const signedHost = gatewayHost(req);
+  if (!signedHost && res.locals.hostingerCentral === true && stagingLocalIdentityEnabled()) {
+    const origin = req.get("origin");
+    if (origin && origin !== new URL(centralUrl()).origin) throw forbidden("Origin does not match staging");
+    return;
+  }
   // The gateway may be staged while routing remains disabled; never silently
   // interpret its traffic as central-site traffic before activation.
   if (signedHost && !tenantDomainsEnabled()) throw forbidden("Workspace routing is not enabled");

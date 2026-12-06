@@ -1,3 +1,4 @@
+import { stagingLocalIdentityEnabled } from "../onboarding/staging-local.js";
 import { ErrorCode, type AuthClaims } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
 import { AppError } from "../../lib/errors.js";
@@ -25,12 +26,12 @@ export async function queueOrdinaryStaffTotpCleanup(tx: TxClient) {
 }
 
 export async function staffMfaPolicy() {
-  if (staffMfaRolloutDeferred()) return null;
+  if (stagingLocalIdentityEnabled() || staffMfaRolloutDeferred()) return null;
   return db.platformSecuritySetting.findUnique({ where: { id: "singleton" } });
 }
 
 export function staffMfaDefault() {
-  if (staffMfaRolloutDeferred()) return "optional";
+  if (stagingLocalIdentityEnabled() || staffMfaRolloutDeferred()) return "optional";
   if (process.env.SISKOP_HOSTING === "contabo") return "ordinary-off";
   return process.env.STAFF_MFA_REQUIRED === "true" ? "required" : "optional";
 }

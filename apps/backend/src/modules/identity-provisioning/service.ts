@@ -1,3 +1,4 @@
+import { createStagingAccount, stagingLocalIdentityEnabled } from "../onboarding/staging-local.js";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db, type TxClient } from "../../lib/db.js";
@@ -85,6 +86,11 @@ export class IdentityProvisioner {
 }
 export const identityProvisioner = new IdentityProvisioner(firebaseProvider);
 export async function withManagedIdentity<T>(input: AccountInput, persist: PersistIdentity<T>, options?: TxOptions): Promise<T> {
+  if (stagingLocalIdentityEnabled()) return db.$transaction(async tx => {
+    const account = await createStagingAccount(tx, input, true);
+    return persist({ id: randomUUID(), email: account.localEmail!, firebaseUid: account.firebaseUid,
+      authProvider: "password", passwordHash: null }, tx);
+  }, options);
   if (process.env.FIREBASE_ACCOUNT_PROVISIONING_ENABLED === "true") return identityProvisioner.create(input, persist, options);
   const passwordHash = await bcrypt.hash(input.password, 10);
   return db.$transaction(tx => persist({ id: randomUUID(), email: input.email.trim().toLowerCase(), passwordHash, firebaseUid: null, authProvider: null }, tx), options);
