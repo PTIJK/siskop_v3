@@ -21,8 +21,8 @@ def main():
     key = PRIVATE / 'deploy-ed25519'
     if not key.exists():
         subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 'nexcoop-staging-ci', '-f', str(key)], check=True)
-    names = ['compose.yaml', 'host.py', 'deploy.py', 'storage.py', 'health.py', 'runtime-grants.sql',
-             'nexcoop-staging-backup.service', 'nexcoop-staging-backup.timer', 'nexcoop-staging-health.service', 'nexcoop-staging-health.timer']
+    names = ['compose.yaml', 'host.py', 'deploy.py', 'storage.py', 'health.py', 'daily.py', 'runtime-grants.sql',
+             'nexcoop-staging-backup.service', 'nexcoop-staging-backup.timer', 'nexcoop-staging-health.service', 'nexcoop-staging-health.timer', 'nexcoop-staging-daily.service', 'nexcoop-staging-daily.timer']
     data = {'files': {name: (HERE / name).read_text() for name in names},
             'pg_backup.py': (HERE.parent / 'pg_backup.py').read_text(),
             'catalog.json': (HERE.parents[2] / 'docs/package-modules/pricing.seed.json').read_text(),
@@ -42,7 +42,7 @@ os.umask(0o077)
 root.mkdir(parents=True,mode=0o700)
 for name in ['secrets','postgres','uploads','backups','state']:(root/name).mkdir(mode=0o700)
 os.chown(root/'postgres',999,999);os.chown(root/'uploads',1000,1000)
-expected={'compose.yaml','host.py','deploy.py','storage.py','health.py','runtime-grants.sql','nexcoop-staging-backup.service','nexcoop-staging-backup.timer','nexcoop-staging-health.service','nexcoop-staging-health.timer'}
+expected={'compose.yaml','host.py','deploy.py','storage.py','health.py','daily.py','runtime-grants.sql','nexcoop-staging-backup.service','nexcoop-staging-backup.timer','nexcoop-staging-health.service','nexcoop-staging-health.timer','nexcoop-staging-daily.service','nexcoop-staging-daily.timer'}
 assert set(payload['files'])==expected
 for name,value in payload['files'].items():
  if name.endswith(('.service','.timer')):

@@ -1,0 +1,16 @@
+[Unit]
+Description=NexCoop staging daily calculations
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/srv/nexcoop/staging
+ExecStart=/srv/nexcoop/qa/jobs-venv/bin/python /srv/nexcoop/staging/daily.py
+TimeoutStartSec=660
+MemoryMax=128M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/nexcoop/staging/state

@@ -40,6 +40,12 @@ def main():
         age = max(0, int((now - datetime.fromisoformat(report['completed_utc'])).total_seconds()))
     except Exception:
         age = 86400
+    try:
+        daily = json.loads((host.ROOT / 'state/last-daily.json').read_text())
+        if (now - datetime.fromisoformat(daily['completed_utc'])).total_seconds() > 10800:
+            healthy = False
+    except Exception:
+        healthy = False
     values = {'health_ok': int(healthy), 'backup_age_seconds': age, 'disk_free_bytes': free}
     series = [{'metric': {'type': 'custom.googleapis.com/nexcoop_hostinger_staging/' + name},
         'resource': {'type': 'global', 'labels': {'project_id': PROJECT}},

@@ -1,0 +1,10 @@
+[Unit]
+Description=NexCoop staging hourly retry of idempotent daily calculations
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

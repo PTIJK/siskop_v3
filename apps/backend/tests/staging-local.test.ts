@@ -1,5 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import jwt from "jsonwebtoken";
+import { createHmac } from "node:crypto";
+import request from "supertest";
+import { createApp } from "../src/app.js";
+import { tenantDomains } from "../src/modules/tenant-domains/service.js";
 import { db } from "../src/lib/db.js";
 import { assertStagingSession, stagingIdentityToken, stagingLocalIdentityEnabled, verifyStagingIdentity } from "../src/modules/onboarding/staging-local.js";
 import { assertFirebaseSession, firebaseAuth, verifyFirebaseIdentity } from "../src/modules/onboarding/firebase.js";
@@ -18,10 +22,35 @@ beforeEach(async () => {
   vi.stubEnv("FIREBASE_ACCOUNT_PROVISIONING_ENABLED", "false");
   await clean();
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 afterAll(async () => { await clean(); await db.$disconnect(); });
 
 describe("Firebase-free staging identity", () => {
+  it("allows local sign-in through the signed staging workspace, while keeping registration and foreign origins blocked", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TENANT_BASE_DOMAIN", "nextcoop.tech");
+    vi.stubEnv("TENANT_DOMAINS_ENABLED", "true");
+    const key = "dedicated-staging-tenant-gateway-test-secret";
+    vi.stubEnv("TENANT_GATEWAY_SECRET", key);
+    vi.spyOn(tenantDomains, "resolve").mockResolvedValue({ tenantId: "test-workspace", name: "Demo",
+      slug: "demo", isAlias: false, canonicalLoginUrl: "https://demo.nextcoop.tech/login" });
+    await stagingIdentityToken({ email, password, register: true });
+    const app = createApp();
+    const send = (path: string, origin = "https://demo.nextcoop.tech") => {
+      const time = String(Date.now()), host = "demo.nextcoop.tech";
+      return request(app).post(path).set({ Origin: origin, "x-siskop-host": host, "x-siskop-time": time,
+        "x-siskop-signature": createHmac("sha256", key).update([time, "POST", path, host].join("\n")).digest("base64url") }).send({ email, password });
+    };
+    const local = "/api/onboarding/local-identity";
+    const signed = await send(local);
+    expect(signed.status).toBe(200);
+    expect((await verifyStagingIdentity(signed.body.data.idToken)).email).toBe(email);
+    expect((await send(local, "https://other.nextcoop.tech")).status).toBe(403);
+    expect((await send("/api/onboarding/register")).status).toBe(403);
+    expect((await request(app).post(local).set({ Host: "demo.nextcoop.tech", Origin: "https://demo.nextcoop.tech" }).send({ email, password })).status).toBe(403);
+    vi.stubEnv("IDENTITY_PROVIDER", "firebase");
+    expect((await send(local)).status).toBe(403);
+  });
   it("cannot be enabled on the live Contabo runtime or with Firebase configuration", () => {
     vi.stubEnv("SISKOP_HOSTING", "contabo");
     expect(() => stagingLocalIdentityEnabled()).toThrow("isolated Hostinger staging");

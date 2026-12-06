@@ -11,6 +11,8 @@ Native Nginx terminates Cloudflare Origin TLS and forwards to the web container.
 The web container signs central/tenant API requests and shares the API's private
 network namespace. PostgreSQL, API and web have no published Docker ports and
 cannot connect to the internet. Uploaded files use `/srv/nexcoop/staging/uploads`.
+The application's API is same-origin at `https://nextcoop.tech/api`; the existing
+`api.nextcoop.tech/healthz` remains a separate origin infrastructure check.
 
 Staging uses email/password accounts in its own database, with bcrypt hashes and
 short-lived signed identity tickets. It does not use Firebase Auth, Hosting,
@@ -58,6 +60,9 @@ Local health checks cover API/database readiness, backup freshness, disk, memory
 Tailscale and certificate expiry. External monitoring checks `/release.json` over
 HTTPS. Enable staging timers and alert policies only after the first successful
 release and backup. QA/prod monitoring is independent.
+An hourly local timer retries the existing idempotent daily calculations, including
+trial expiry/purge and billing, inside the staging API. Scheduler endpoints stay
+unavailable publicly; Firebase identity recovery is not scheduled here.
 
 Before relying on recovery, decrypt an uploaded backup with the off-server private
 key, restore into a disposable verification database and compare every table's

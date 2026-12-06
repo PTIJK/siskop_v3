@@ -66,8 +66,10 @@ async function resolveRequest(req: Request, res: Response) {
   if (req.workspace.isAlias && req.path !== "/api/workspace") {
     throw new AppError(ErrorCode.WORKSPACE_MOVED, "Alamat workspace telah berubah. Masuk melalui alamat baru.", { loginUrl: req.workspace.canonicalLoginUrl });
   }
+  const workspaceSignIn = req.path === "/api/onboarding/login" ||
+    req.path === "/api/onboarding/local-identity" && stagingLocalIdentityEnabled();
   if (req.path.startsWith("/api/platform") || req.path.startsWith("/api/scheduler") ||
-      req.path.startsWith("/api/onboarding") && !["/api/onboarding/login"].includes(req.path)) {
+      req.path.startsWith("/api/onboarding") && !workspaceSignIn) {
     throw forbidden("Gunakan situs pusat untuk pendaftaran, pembayaran, dan administrasi platform.");
   }
   if (req.path.startsWith("/uploads/") && !req.path.startsWith(`/uploads/ktp/${req.workspace.tenantId}/`)) {
