@@ -47,6 +47,7 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     env_file: [{path: /srv/nexcoop/staging/secrets/api.env, format: raw}]
+    extra_hosts: ['staging-mail-relay:${STAGING_MAIL_GATEWAY:-127.0.0.1}']
     command: [node, apps/backend/dist/hosting/hostinger.js]
     volumes: [/srv/nexcoop/staging/uploads:/srv/uploads]
     tmpfs: ['/tmp:size=256m,uid=1000,gid=1000,mode=1777']

@@ -85,6 +85,14 @@ def probe(expected_sha):
     address = ipaddress.ip_address(info['NetworkSettings']['Networks'][host.NETWORK]['IPAddress'])
     if address.version != 4 or not address.is_private:
         raise ValueError('Unexpected staging container address')
+    if values.get('STAGING_MAIL_TOKEN'):
+        network = json.loads(host.run(['docker', 'network', 'inspect', host.NETWORK]))[0]
+        gateway = ipaddress.IPv4Address(network['IPAM']['Config'][0]['Gateway'])
+        if not gateway.is_private or 'staging-mail-relay:' + str(gateway) not in info['HostConfig'].get('ExtraHosts', []):
+            raise ValueError('Staging mail relay must use its private Docker gateway')
+        with urlopen(f'http://{gateway}:8082/health', timeout=5) as response:
+            if json.load(response) != {'status': 'ok', 'service': 'staging-mail-relay'}:
+                raise ValueError('Staging mail relay is not ready')
     request = Request(f'http://{address}:8081/api/public/pricing', headers={'Host': 'nextcoop.tech'})
     with urlopen(request, timeout=10) as response:
         result = json.load(response)

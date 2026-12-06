@@ -13,7 +13,8 @@ export type EmailPayload = z.infer<typeof emailPayloadSchema>;
 
 /** Null when Resend is not configured; throws when it is configured with values that cannot be trusted. */
 export function resendConfiguration() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = (process.env.SISKOP_HOSTING === "hostinger-staging"
+    ? process.env.STAGING_MAIL_TOKEN : process.env.RESEND_API_KEY)?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
   if (!apiKey || !from) return null;
   const address = from.match(/<([^<>]+)>$/)?.[1] ?? from;
@@ -28,11 +29,12 @@ export const escapeHtml = (value: string) =>
 
 /** Sends one email through Resend. The idempotency key makes a retry within 24h a no-op. */
 export async function sendResendEmail(payload: EmailPayload, idempotencyKey: string, apiKey: string): Promise<string> {
+  const staging = process.env.SISKOP_HOSTING === "hostinger-staging";
   let response: Response;
   try {
-    response = await fetch("https://api.resend.com/emails", {
+    response = await fetch(staging ? "http://staging-mail-relay:8082/emails" : "https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": staging ? `staging/${idempotencyKey}` : idempotencyKey },
       body: JSON.stringify({ ...payload, reply_to: NEXCOOP_CONTACT_EMAIL }),
       signal: AbortSignal.timeout(8000)
     });

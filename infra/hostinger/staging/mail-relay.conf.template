@@ -1,0 +1,33 @@
+limit_req_zone $binary_remote_addr zone=nexcoop_staging_mail:1m rate=2r/s;
+server {
+    listen @@GATEWAY@@:8082;
+    server_name staging-mail-relay;
+    allow @@SUBNET@@;
+    deny all;
+    client_max_body_size 256k;
+    location = /health {
+        default_type application/json;
+        return 200 '{"status":"ok","service":"staging-mail-relay"}';
+    }
+    location = /emails {
+        if ($http_authorization != "Bearer @@TOKEN@@") { return 403; }
+        if ($args != "") { return 404; }
+        limit_except POST { deny all; }
+        limit_req zone=nexcoop_staging_mail burst=20 nodelay;
+        resolver @@RESOLVER@@ ipv6=off valid=300s;
+        set $resend_endpoint https://api.resend.com;
+        proxy_pass $resend_endpoint/emails;
+        proxy_set_header Host api.resend.com;
+        proxy_set_header Authorization "Bearer @@API_KEY@@";
+        proxy_set_header Cookie "";
+        proxy_ssl_server_name on;
+        proxy_ssl_name api.resend.com;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 7s;
+        proxy_next_upstream off;
+    }
+    location / { return 404; }
+}

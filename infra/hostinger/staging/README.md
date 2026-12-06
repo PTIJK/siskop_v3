@@ -10,7 +10,7 @@ published through these routes.
 Native Nginx terminates Cloudflare Origin TLS and forwards to the web container.
 The web container signs central/tenant API requests and shares the API's private
 network namespace. PostgreSQL, API and web have no published Docker ports and
-cannot connect to the internet. Uploaded files use `/srv/nexcoop/staging/uploads`.
+cannot connect directly to the internet. Uploaded files use `/srv/nexcoop/staging/uploads`.
 The application's API is same-origin at `https://nextcoop.tech/api`; the existing
 `api.nextcoop.tech/healthz` remains a separate origin infrastructure check.
 
@@ -21,6 +21,16 @@ Google login, email verification/reset and MFA enrollment are unavailable here.
 Financial operations requiring fresh MFA remain protected and cannot be exercised
 with these local accounts. Do not treat this as production authentication parity.
 Billing stays a placeholder pointing to `Info@inovasijayakarsa.id`.
+
+Transactional emails use the existing verified Resend sender. Run
+`python3 infra/hostinger/staging/configure_mail.py` as the operator before the
+next CI deploy to enable them. The host's Nginx relays only authenticated
+`POST /emails` requests to `https://api.resend.com/emails`, with TLS validation.
+It binds only the staging Docker gateway; its firewall rule allows only that
+private bridge. The Resend key stays in a root-only Nginx configuration, while
+the API receives a separate relay token. Recipients, subjects and message bodies
+remain unchanged; replies go to `Info@inovasijayakarsa.id`. Staging uses its own
+idempotency-key prefix. Firebase verification/reset emails remain unavailable.
 
 Initial accounts are `operator@nextcoop.tech` and `demo@nextcoop.tech`. Generated
 passwords are stored only in the operator's ignored bootstrap report and the VPS
