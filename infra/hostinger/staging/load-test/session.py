@@ -74,6 +74,7 @@ with (host.ROOT/'state/deploy.lock').open('a') as lock:
   stopped.set()
   config.write_text(original);config.chmod(0o600)
   host.run(['nginx','-t']);host.run(['systemctl','reload','nginx'])
+  fcntl.flock(lock,fcntl.LOCK_UN)
   for t in active:host.run(['systemctl','start',t])
   host.write(root/'restored.json',{'utc':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),'mail_config_restored':config.read_text()==original,'timers_restored':active})
   print(json.dumps({'restored':True}),flush=True)

@@ -14,7 +14,11 @@ from github_ops import api, REPO
 ROOT='/repos/'+REPO+'/environments/hostinger-capacity-test'
 BRANCH='bugfix/hostinger-capacity'
 if sys.argv[1:]==['remove']:
-    api('DELETE',ROOT)
+    existing=api('GET',ROOT,missing=True)
+    if existing is not None:
+        branches=api('GET',ROOT+'/deployment-branch-policies')['branch_policies']
+        assert len(branches)==1 and branches[0]['name']==BRANCH and branches[0]['type']=='branch'
+        api('DELETE',ROOT)
     print('Temporary load-test environment and synthetic secrets deleted')
     raise SystemExit(0)
 assert sys.argv[1:]==[]

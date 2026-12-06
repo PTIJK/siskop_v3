@@ -64,6 +64,8 @@ def main():
         start=min(datetime.fromisoformat(r['started_utc'].replace('Z','+00:00')).timestamp() for r in runs)
         end=max(datetime.fromisoformat(r['started_utc'].replace('Z','+00:00')).timestamp()+r['elapsed_s'] for r in runs)
         result={k:phase[k] for k in ['label','staff','members','seconds','pass']}
+        for key in ['public_route','background_workload','invalid_steady_capacity_evidence_reason']:
+            if key in phase:result[key]=phase[key]
         result['resources']=resources(start,end,metrics)
         result['profiles']={kind:statistics_for([row for r in runs if marker in r['label'] for row in r['rows']])
                             for kind,marker in [('staff','-s-'),('member','-m-')]}
@@ -91,7 +93,11 @@ def main():
             'environment':{'host':'srv2242978','provider':'Hostinger','staging_only':True,'vcpus':2,'ram_gib_approx':8,
                            'api_cpu_ceiling':2,'postgres_cpu_ceiling':2,'application_database_connections':6,'nginx_worker_connections':4096,
                            'revision':'dfc25053f6ab5bcde94a22e320341f8c0484ccc0'},
+            'slo':{'unexpected_error_rate_below':0.005,'member_read_p95_ms':1000,'staff_read_p95_ms':1000,'financial_write_p95_ms':2000,'dashboard_p95_ms':5000,'report_p95_ms':5000,'login_p95_ms':2000},
+            'think_time_ms':{'staff':[1000,3000],'member':[2000,5000]},
+            'external_run':{'url':'https://github.com/PTIJK/siskop_v3/actions/runs/47615839428','result':'success','generator_region':'Azure Central US','secrets_deleted':True},
             'isolated_stages':[summarize(d,metrics,timings) for d in raw],
+            'capacity_recommendation':{'registered_cooperatives':13,'registered_members':6500,'registered_staff':130,'validated_sustained_busy_staff':39,'validated_sustained_busy_members':260,'validated_duration_seconds':900,'reference_run':'target-cloud-soak','maximum_server_ceiling_established':False},
             'target_profile_stages':distributed,'central_handoff_stress':central,'staff_http_login':[json.loads(p.read_text()) for p in sorted(PRIVATE.glob('capacity-staff-login-*.json'))],'financial_integrity':integrity,
             'controls':json.loads((PRIVATE/'capacity-controls.json').read_text()),
             'limitations':['Synthetic data has 24 months of savings history and six loan payments per borrower, without identity-document attachments.',

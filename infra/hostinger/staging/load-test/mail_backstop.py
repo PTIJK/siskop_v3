@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
 from bootstrap import SSH
-mode=sys.argv[1];assert mode in ['on','off']
+mode=sys.argv[1];assert mode in ['on','off','finish']
 REMOTE=r'''
-import json,sys,subprocess
+import fcntl,json,sys,subprocess
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 sys.path.insert(0,'/srv/nexcoop/staging')
@@ -21,8 +21,13 @@ if MODE=='on':
  assert not path.exists() and subprocess.run(['iptables','-C',*args],capture_output=True).returncode!=0
  host.run(['iptables','-I','INPUT','1',*args[1:]]);host.write(path,args)
 else:
- try:urlopen(Request('http://'+gateway+':8082/emails',data=b'{}'),timeout=5);raise AssertionError('Mail not blocked')
- except HTTPError as e:assert e.code==503
+ if MODE=='finish':
+  lock=(host.ROOT/'state/deploy.lock').open('a')
+  fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+  assert 'load-test: disabled' not in __import__('pathlib').Path('/etc/nginx/sites-available/nexcoop-staging-mail').read_text()
+ else:
+  try:urlopen(Request('http://'+gateway+':8082/emails',data=b'{}'),timeout=5);raise AssertionError('Mail not blocked')
+  except HTTPError as e:assert e.code==503
  assert json.loads(path.read_text())==args
  host.run(['iptables','-D',*args]);path.unlink()
 print('Staging-only mail backstop '+MODE)

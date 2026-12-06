@@ -27,12 +27,15 @@ elif MODE=='disable':
   host.run(['nginx','-t']);host.run(['systemctl','reload','nginx'])
  print('Staging-only timing removed')
 else:
- print((host.ROOT/'load-test-8000/timing.ndjson').read_text())
+ import gzip,base64
+ print(json.dumps({name:base64.b64encode(gzip.compress((host.ROOT/'load-test-8000'/file).read_bytes())).decode() for name,file in [('timing','timing.ndjson'),('metrics','metrics.ndjson')]}))
 '''.replace('MODE',repr(mode))
-r=subprocess.run(SSH+['python3 -c '+shlex.quote(REMOTE)],capture_output=True,text=True,timeout=30)
+r=subprocess.run(SSH+['python3 -c '+shlex.quote(REMOTE)],capture_output=True,text=True,timeout=120 if mode=='collect' else 30)
 if r.returncode:raise SystemExit('Hostinger staging timing operation failed: '+r.stderr[-500:])
 if mode=='collect':
  from bootstrap import PRIVATE
- (PRIVATE/'capacity-timing.ndjson').write_text(r.stdout)
+ import json,gzip,base64
+ data=json.loads(r.stdout)
+ for name,value in data.items():(PRIVATE/('capacity-'+name+'.ndjson')).write_bytes(gzip.decompress(base64.b64decode(value)))
  print('Private staging timing collected')
 else:print(r.stdout)
