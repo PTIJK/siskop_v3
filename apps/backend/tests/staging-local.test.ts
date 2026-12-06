@@ -4,8 +4,10 @@ import { createHmac } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { tenantDomains } from "../src/modules/tenant-domains/service.js";
+import { seedStagingWorkspace } from "../src/hosting/staging-seed.js";
+import { registerTenant } from "../src/modules/auth/service.js";
 import { db } from "../src/lib/db.js";
-import { assertStagingSession, stagingIdentityToken, stagingLocalIdentityEnabled, verifyStagingIdentity } from "../src/modules/onboarding/staging-local.js";
+import { assertStagingSession, createStagingAccount, stagingIdentityToken, stagingLocalIdentityEnabled, verifyStagingIdentity } from "../src/modules/onboarding/staging-local.js";
 import { assertFirebaseSession, firebaseAuth, verifyFirebaseIdentity } from "../src/modules/onboarding/firebase.js";
 import { withManagedIdentity } from "../src/modules/identity-provisioning/service.js";
 
@@ -26,6 +28,23 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 afterAll(async () => { await clean(); await db.$disconnect(); });
 
 describe("Firebase-free staging identity", () => {
+  it("can rerun the staging seed without changing an initialized workspace or its operator", async () => {
+    const session = await registerTenant({ tenantName: "Staging seed check", slug: "staging-seed-check", registrationNo: "STAGING-SEED-CHECK",
+      address: "Synthetic test", type: "KONVENSIONAL", adminName: "Operator", adminEmail: "operator@nextcoop.tech",
+      password, firstUnit: { type: "KSP", name: "Simpan Pinjam" } });
+    try {
+      const identity = await db.$transaction(tx => createStagingAccount(tx, { email: "operator@nextcoop.tech", password }, true));
+      await db.user.update({ where: { id: session.user.id, tenantId: session.user.tenantId }, data: { isPlatformAdmin: true, firebaseUid: identity.firebaseUid } });
+      const before = await db.accountIdentity.findUniqueOrThrow({ where: { localEmail: "operator@nextcoop.tech" } });
+      await expect(seedStagingWorkspace()).resolves.toBeUndefined();
+      await expect(seedStagingWorkspace()).resolves.toBeUndefined();
+      expect(await db.accountIdentity.findUniqueOrThrow({ where: { id: before.id } })).toEqual(before);
+      expect(await db.tenant.findUnique({ where: { id: session.user.tenantId } })).not.toBeNull();
+    } finally {
+      await db.tenant.delete({ where: { id: session.user.tenantId } });
+      await db.accountIdentity.deleteMany({ where: { localEmail: "operator@nextcoop.tech" } });
+    }
+  });
   it("allows local sign-in through the signed staging workspace, while keeping registration and foreign origins blocked", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("TENANT_BASE_DOMAIN", "nextcoop.tech");

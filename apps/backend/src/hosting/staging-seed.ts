@@ -1,17 +1,20 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Prisma } from "@prisma/client";
 import { db } from "../lib/db.js";
+import { withoutTenantScope } from "../lib/tenant-scope.js";
 import { loadPricingSeed, parsePricingSeed } from "../lib/pricing/seed.js";
 import { buildSubscriptionSnapshot, quote } from "../lib/pricing/engine.js";
 import { getPublishedCatalog } from "../lib/pricing/catalog.js";
 import { provisionTenantInTx } from "../modules/tenants/provision.js";
 import { createStagingAccount, stagingLocalIdentityEnabled } from "../modules/onboarding/staging-local.js";
 
-async function main() {
+export async function seedStagingWorkspace() {
   if (!stagingLocalIdentityEnabled()) throw new Error("Staging-only bootstrap");
   const tenantCount = await db.tenant.count();
   if (tenantCount) {
-    const ready = await db.user.count({ where: { isPlatformAdmin: true, identity: { localEmail: "operator@nextcoop.tech" } } });
+    const ready = await withoutTenantScope(() => db.user.count({ where: { isPlatformAdmin: true, identity: { localEmail: "operator@nextcoop.tech" } } }));
     if (!ready) throw new Error("Refusing to seed a populated database without its staging administrator");
     console.log(JSON.stringify({ already_initialized: true })); return;
   }
@@ -54,4 +57,6 @@ async function main() {
   }, { timeout: 30_000 });
   console.log(JSON.stringify({ initialized: true, synthetic_tenants: 1, local_accounts: 2, production_data_imported: false }));
 }
-main().finally(() => db.$disconnect()).catch(() => { console.error("Staging bootstrap failed; inspect private diagnostics"); process.exitCode = 1; });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void seedStagingWorkspace().finally(() => db.$disconnect()).catch(() => { console.error("Staging bootstrap failed; inspect private diagnostics"); process.exitCode = 1; });
+}
