@@ -109,3 +109,8 @@ edge assertion; the web gateway authenticates it and binds the client IP into it
 API signature. Existing production gateways retain their original behavior when
 no client-IP callback is supplied. Rate limits stay enabled, including the shared
 limit for people behind the same public IP.
+
+The native Nginx `worker_connections` ceiling is 4096 per worker (the default
+768 was exhausted during the 2,000-session test). `configure_capacity.py` saves
+and validates that host setting too. This ceiling counts proxied upstream
+connections as well as client connections; it is not a concurrent-user quota.

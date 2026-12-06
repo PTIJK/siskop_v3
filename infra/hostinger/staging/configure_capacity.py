@@ -28,7 +28,11 @@ with (host.ROOT/'state/deploy.lock').open('a') as lock:
  assert re.fullmatch(r'[a-f0-9]{64}',edge)
  web['STAGING_EDGE_SECRET']=edge
  site=Path('/etc/nginx/sites-available/nexcoop-staging')
- destinations={host.ROOT/'compose.yaml':p['compose.yaml'],site:p['nginx.conf'],
+ main=Path('/etc/nginx/nginx.conf')
+ nginx_main=main.read_text()
+ assert len(re.findall(r'(?m)^\s*worker_connections (?:768|4096);',nginx_main))==1
+ nginx_main=re.sub(r'(?m)^(\s*worker_connections )(?:768|4096);',r'\g<1>4096;',nginx_main)
+ destinations={main:nginx_main,host.ROOT/'compose.yaml':p['compose.yaml'],site:p['nginx.conf'],
   host.ROOT/'cloudflare-real-ip.conf':p['cloudflare-real-ip.conf'],
   host.ROOT/'secrets/api.env':''.join(k+'='+v+'\n' for k,v in api.items()),
   host.ROOT/'secrets/web.env':''.join(k+'='+v+'\n' for k,v in web.items()),

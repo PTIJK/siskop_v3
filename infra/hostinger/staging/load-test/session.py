@@ -60,13 +60,13 @@ with (host.ROOT/'state/deploy.lock').open('a') as lock:
      started=time.time()
      try:
       mem={k:int(v.strip().split()[0])*1024 for k,v in (line.split(':',1) for line in Path('/proc/meminfo').read_text().splitlines()) if k in ['MemAvailable','MemTotal']}
-      stats=host.run(['docker','stats','--no-stream','--format','{{json .}}','nexcoop-staging-api','nexcoop-staging-postgres'],text=True,timeout=8)
+      stats=host.run(['docker','stats','--no-stream','--format','{{json .}}','nexcoop-staging-api','nexcoop-staging-postgres','nexcoop-staging-web'],text=True,timeout=8)
       pg=json.loads(host.sql("SELECT coalesce(json_agg(t),'[]') FROM (SELECT state,wait_event_type,wait_event,count(*) n FROM pg_stat_activity WHERE datname='siskop_staging' AND usename='siskop_runtime' GROUP BY 1,2,3) t;"))
       out.write(json.dumps({'ts':started,'memory':mem,'load':os.getloadavg(),'containers':[json.loads(s) for s in stats.splitlines()],'database':pg})+'\n');out.flush()
      except Exception as e:out.write(json.dumps({'ts':started,'monitor_error':str(e)})+'\n');out.flush()
      stopped.wait(max(0,5-(time.time()-started)))
   thread=threading.Thread(target=monitor,daemon=True);thread.start()
-  print(json.dumps({'ready':True,'address':address,'commit':release['commit'],'mail_blocked':True,'fixture':data}),flush=True)
+  print(json.dumps({'ready':True,'address':address,'commit':release['commit'],'mail_blocked':True,'fixture':data,'edgeSecret':dict(line.split('=',1) for line in (host.ROOT/'secrets/web.env').read_text().splitlines())['STAGING_EDGE_SECRET']}),flush=True)
   # EOF from the operator or a bounded session restores both mail and timers.
   readable,_,_=select.select([sys.stdin],[],[],3300)
   if readable:sys.stdin.readline()
@@ -96,7 +96,7 @@ if __name__ == '__main__':
         assert ready.get('ready') and ready.get('mail_blocked'), 'Session failed; inspect private operator diagnostics'
         (PRIVATE/'load-test-session.json').write_text(json.dumps(ready))
         (PRIVATE/'load-test-session.json').chmod(0o600)
-        print(json.dumps({k:v for k,v in ready.items() if k!='fixture'}),flush=True)
+        print(json.dumps({k:v for k,v in ready.items() if k not in ['fixture','edgeSecret']}),flush=True)
         sys.stdin.readline()
     finally:
         if child.poll() is None:

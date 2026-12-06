@@ -32,14 +32,17 @@ async function main() {
   const amount=Number(amountText),seconds=Number(durationText);
   assert(Number.isInteger(amount)&&amount>=1&&amount<=100);
   assert(seconds>=10&&seconds<=1800&&/^[a-z0-9-]+$/.test(label)&&['users','arrival','pdf','dashboard','navigation'].includes(mode));
-  const directory='/Users/onigroup-mobile/Downloads/siskop-connected/infra/hostinger/private/staging';
-  const setup=JSON.parse(await readFile(`${directory}/load-test-session.json`,'utf8'));
-  const auth=JSON.parse(await readFile(`${directory}/load-test-auth.json`,'utf8'));
-  assert(setup.mail_blocked&&setup.fixture.slug==='loadtest8k'&&setup.address==='172.19.0.3');
-  const f=setup.fixture,hostname='loadtest8k.nextcoop.tech';
+  const directory=process.env.SISKOP_LOAD_TEST_DIRECTORY??'/Users/onigroup-mobile/Downloads/siskop-connected/infra/hostinger/private/staging';
+  const cooperative=process.env.SISKOP_LOAD_TEST_COOP;
+  assert(cooperative===undefined||/^(?:0[1-9]|1[0-3])$/.test(cooperative));
+  const suffix=cooperative?`-${cooperative}`:'';
+  const setup=JSON.parse(await readFile(`${directory}/load-test-session${suffix}.json`,'utf8'));
+  const auth=JSON.parse(await readFile(`${directory}/load-test-auth${suffix}.json`,'utf8'));
+  assert(setup.mail_blocked&&setup.fixture.slug===(cooperative?`loadtest13-${cooperative}`:'loadtest8k')&&setup.address==='172.19.0.3');
+  const f=setup.fixture,hostname=`${setup.fixture.slug}.nextcoop.tech`;
   const publicRoute=process.env.SISKOP_LOAD_TEST_PUBLIC==='1';
   const transport=publicRoute?https:http;
-  const agent=new transport.Agent({keepAlive:true,maxSockets:128,maxFreeSockets:128});
+  const agent=new transport.Agent({keepAlive:true,maxSockets:publicRoute?128:8,maxFreeSockets:publicRoute?128:8});
   const rows=[],actions=[],errors=[];
   const dashboardLast=new Map();
   const renewing=new Map();
@@ -59,7 +62,7 @@ async function main() {
     const raw=body===undefined?undefined:JSON.stringify(body);
     const result=await new Promise(resolve=>{
       const req=transport.request({hostname:publicRoute?hostname:'127.0.0.1',port:publicRoute?443:18081,path,method:raw===undefined?'GET':'POST',agent,
-        headers:{Host:hostname,Origin:`https://${hostname}`,Authorization:`Bearer ${session.accessToken}`,
+        headers:{'X-Loadtest-Id':randomUUID(),...(!publicRoute&&setup.edgeSecret?{'X-Siskop-Edge-Key':setup.edgeSecret,'X-Siskop-Edge-Client-IP':`198.21.${Number(cooperative??0)}.${user+1}`} : {}),Host:hostname,Origin:`https://${hostname}`,Authorization:`Bearer ${session.accessToken}`,
           ...(raw===undefined?{}:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(raw)}),...extra}},res=>{
         const chunks=[];let bytes=0;
         res.on('data',chunk=>{bytes+=chunk.length;if(bytes<=8*1024*1024)chunks.push(chunk);else req.destroy(new Error('Response too large'));});
@@ -86,7 +89,8 @@ async function main() {
     return r;
   }
   for(let user=0;user<Math.max(['users','navigation','pdf','dashboard'].includes(mode)?amount:100,1);user++)assert((await refresh(user)).ok,'Synthetic session refresh failed');
-  await writeFile(`${directory}/load-test-auth.json`,JSON.stringify(auth),{mode:0o600});
+  await writeFile(`${directory}/load-test-auth${suffix}.json`,JSON.stringify(auth),{mode:0o600});
+  await delay(Math.max(0,Number(process.env.SISKOP_LOAD_TEST_START_AT??0)-Date.now()));
   async function action(user,sequence) {
     attempted++;
     const started=performance.now(),index=(user*19+sequence*37)%f.members.length;
@@ -105,11 +109,11 @@ async function main() {
     else if(pick<40)results=[await call(`/api/members/${f.members[index]}`,{user})];
     else if(pick<50)results=[await call(`/api/savings?limit=20&page=${1+index%20}`,{user})];
     else if(pick<60)results=[await call(`/api/savings/${f.savings[index]}/transactions?limit=20&page=1`,{user})];
-    else if(pick<70)results=[await call(`/api/loans/${f.loans[index]}`,{user})];
+    else if(pick<70)results=[await call(`/api/loans/${f.loans[index%f.loans.length]}`,{user})];
     else if(pick<80) {
       kind='write';results=[await call(`/api/savings/${f.savings[index]}/deposit`,{user,category:kind,body:{amount:1000,note:`LT8K-${label}-${randomUUID()}`}})];
     } else if(pick<85) {
-      kind='write';results=[await call(`/api/loans/${f.loans[index]}/pay`,{user,category:kind,body:{amount:1000,penalty:0,paidAt:new Date().toISOString().slice(0,10),note:`LT8K-${label}-${randomUUID()}`}})];
+      kind='write';results=[await call(`/api/loans/${f.loans[index%f.loans.length]}/pay`,{user,category:kind,body:{amount:1000,penalty:0,paidAt:new Date().toISOString().slice(0,10),note:`LT8K-${label}-${randomUUID()}`}})];
     } else {
       kind='report';results=[await call('/api/reports/financial',{user,category:kind})];
     }
@@ -150,7 +154,7 @@ async function main() {
   const result={label,mode,workload:'ui-cache-aware-v3-auto-refresh',amount,seconds,public_route:publicRoute,elapsed_s:elapsed,started_utc:new Date(Date.now()-elapsed*1000).toISOString(),commit:setup.commit,
     requests_per_second:rows.length/elapsed,actions_per_second:actions.length/elapsed,attempted,dropped,pass,stopped_early:stopping,
     requests:stats,actions:actionStats,errors,generator:{cpu_seconds:(cpu.user+cpu.system)/1e6,event_loop_p99_ms:loop.percentile(99)/1e6},rows,action_rows:actions};
-  await writeFile(`${directory}/load-test-auth.json`,JSON.stringify(auth),{mode:0o600});
+  await writeFile(`${directory}/load-test-auth${suffix}.json`,JSON.stringify(auth),{mode:0o600});
   await writeFile(`${directory}/load-test-${label}.json`,JSON.stringify(result),{mode:0o600});
   const {rows:omit,action_rows:omit2,...summary}=result;console.log(JSON.stringify(summary,null,2));
 }

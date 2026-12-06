@@ -1,5 +1,6 @@
 """Read fixture integrity and Hostinger-only capacity diagnostics."""
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -8,6 +9,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
 from bootstrap import SSH,PRIVATE
 phase=sys.argv[1]
 assert phase in ['before','after','diagnostic']
+cooperative=os.getenv('SISKOP_LOAD_TEST_COOP')
+assert cooperative is None or cooperative in [f'{n:02d}' for n in range(1,14)]
 script=r"""
 import json,re,sys,subprocess
 from datetime import datetime,timezone
@@ -15,7 +18,7 @@ sys.path.insert(0,'/srv/nexcoop/staging')
 import host
 host.validate()
 root=host.ROOT/'load-test-8000'
-f=json.loads((root/'fixture.json').read_text())
+f=json.loads((root/('cooperative-'+COOP+'.json' if COOP else 'fixture.json')).read_text())
 t=f['tenantId'];assert re.fullmatch('c[a-z0-9]{24}',t)
 def query(s):return json.loads(host.sql(s))
 report={'phase':PHASE,'tenant_id':t,'fixture_only':True,'captured_utc':datetime.now(timezone.utc).isoformat()}
@@ -37,7 +40,7 @@ if PHASE!='diagnostic':
  'test_deposits',(SELECT count(*) FROM "SavingTransaction" WHERE "tenantId"='{t}' AND note LIKE 'LT8K-%'),
  'test_loan_payments',(SELECT count(*) FROM "LoanPayment" WHERE "tenantId"='{t}' AND note LIKE 'LT8K-%'),
  'cross_tenant_saving_rows',(SELECT count(*) FROM "SavingTransaction" st JOIN "Saving" s ON s.id=st."savingId" WHERE st."tenantId"='{t}' AND s."tenantId"<>st."tenantId"));''')
- assert report['counts']['members']==8000
+ assert report['counts']['members']==(500 if COOP else 8000)
  assert all(value==0 for key,value in report['integrity'].items() if not key.startswith('test_')),report['integrity']
 report['database']=query("SELECT json_build_object('bytes',pg_database_size('siskop_staging'),'stats',(SELECT row_to_json(s) FROM pg_stat_database s WHERE datname='siskop_staging'),'tables',(SELECT json_agg(t) FROM (SELECT relname,n_live_tup,seq_scan,seq_tup_read,idx_scan FROM pg_stat_user_tables ORDER BY seq_tup_read DESC LIMIT 15) t));")
 report['containers']=[]
@@ -49,13 +52,13 @@ for name in ['nexcoop-staging-api','nexcoop-staging-postgres']:
  if cgroup.exists():
   item['cpu_stat']=(cgroup/'cpu.stat').read_text();item['memory_events']=(cgroup/'memory.events').read_text();item['io_stat']=(cgroup/'io.stat').read_text()
  report['containers'].append(item)
-host.write(root/(PHASE+'.json'),report)
+host.write(root/(PHASE+('-'+COOP if COOP else '')+'.json'),report)
 print(json.dumps(report))
-""".replace('PHASE',repr(phase))
+""".replace('PHASE',repr(phase)).replace('COOP',repr(cooperative))
 r=subprocess.run(SSH+['python3 -c '+shlex.quote(script)],capture_output=True,text=True,timeout=100)
 if r.returncode:
  (PRIVATE/'load-test-inspect-error.log').write_text(r.stderr)
  raise SystemExit('Fixture inspection failed; private diagnostics saved')
 report=json.loads(r.stdout)
-(PRIVATE/f'load-test-{phase}.json').write_text(json.dumps(report,indent=2))
+(PRIVATE/f'load-test-{phase}{"-"+cooperative if cooperative else ""}.json').write_text(json.dumps(report,indent=2))
 print(json.dumps({k:v for k,v in report.items() if k!='database'}))

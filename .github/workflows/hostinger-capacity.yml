@@ -1,0 +1,48 @@
+name: Hostinger capacity test
+on:
+  push:
+    branches: [bugfix/hostinger-capacity]
+    paths: [.github/workflows/hostinger-capacity.yml]
+permissions:
+  contents: read
+concurrency:
+  group: hostinger-capacity-test
+  cancel-in-progress: false
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    environment: hostinger-capacity-test
+    env:
+      SISKOP_LOAD_TEST_DIRECTORY: ${{ runner.temp }}/nexcoop-load-test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test infra/hostinger/staging/load-test/run.test.mjs infra/hostinger/staging/load-test/members.test.mjs infra/hostinger/staging/load-test/cloud-fixtures.test.mjs
+      - run: node infra/hostinger/staging/load-test/cloud-fixtures.mjs
+        env:
+          NEXCOOP_LOAD_TEST_01: ${{ secrets.NEXCOOP_LOAD_TEST_01 }}
+          NEXCOOP_LOAD_TEST_02: ${{ secrets.NEXCOOP_LOAD_TEST_02 }}
+          NEXCOOP_LOAD_TEST_03: ${{ secrets.NEXCOOP_LOAD_TEST_03 }}
+          NEXCOOP_LOAD_TEST_04: ${{ secrets.NEXCOOP_LOAD_TEST_04 }}
+          NEXCOOP_LOAD_TEST_05: ${{ secrets.NEXCOOP_LOAD_TEST_05 }}
+          NEXCOOP_LOAD_TEST_06: ${{ secrets.NEXCOOP_LOAD_TEST_06 }}
+          NEXCOOP_LOAD_TEST_07: ${{ secrets.NEXCOOP_LOAD_TEST_07 }}
+          NEXCOOP_LOAD_TEST_08: ${{ secrets.NEXCOOP_LOAD_TEST_08 }}
+          NEXCOOP_LOAD_TEST_09: ${{ secrets.NEXCOOP_LOAD_TEST_09 }}
+          NEXCOOP_LOAD_TEST_10: ${{ secrets.NEXCOOP_LOAD_TEST_10 }}
+          NEXCOOP_LOAD_TEST_11: ${{ secrets.NEXCOOP_LOAD_TEST_11 }}
+          NEXCOOP_LOAD_TEST_12: ${{ secrets.NEXCOOP_LOAD_TEST_12 }}
+          NEXCOOP_LOAD_TEST_13: ${{ secrets.NEXCOOP_LOAD_TEST_13 }}
+      - run: python3 infra/hostinger/staging/load-test/cloud_campaign.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hostinger-capacity-results
+          path: ${{ runner.temp }}/nexcoop-load-test/results/*.json
+          if-no-files-found: warn
+          retention-days: 7
