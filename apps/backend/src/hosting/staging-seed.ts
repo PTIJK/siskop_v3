@@ -30,8 +30,8 @@ async function main() {
   }
   const catalog = await getPublishedCatalog();
   const selection = { packageCode: "enterprise", billingCycle: "MONTHLY" as const };
-  const priced = quote(selection, catalog, { publicOnly: true });
-  const snapshot = buildSubscriptionSnapshot(selection, catalog, { publicOnly: true });
+  const priced = quote(selection, catalog, { publicOnly: false });
+  const snapshot = buildSubscriptionSnapshot(selection, catalog, { publicOnly: false });
   await db.$transaction(async tx => {
     const { tenant, roles } = await provisionTenantInTx(tx, { name: "Koperasi Demo Staging", slug: "demo",
       registrationNo: "HOSTINGER-STAGING-DEMO", address: "Data sintetis untuk pengujian NexCoop",
