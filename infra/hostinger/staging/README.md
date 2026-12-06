@@ -92,3 +92,20 @@ After release, check central login, workspace handoff, demo setup, member routin
 cookie isolation, blocked forged gateway headers, release SHA, and browser network
 traffic for unexpected Firebase calls. Confirm old production is still serving
 its original release before calling the migration complete.
+
+## Capacity settings
+
+Before deploying a release that restores client IPs, run
+`python3 infra/hostinger/staging/configure_capacity.py` as the operator. It validates
+the pinned Hostinger staging destination, backs up private configuration, checks
+Nginx/Compose, and provisions a separate edge secret without printing it. New
+installations need this step too. The next CI release picks up a six-connection
+runtime database pool. API and PostgreSQL can each burst to two CPUs, sharing the
+two available host CPUs; memory caps and the private network remain unchanged.
+
+Only Cloudflare's published source ranges may supply `CF-Connecting-IP`. Review
+`cloudflare-real-ip.conf` when Cloudflare updates its ranges. Nginx overwrites the
+edge assertion; the web gateway authenticates it and binds the client IP into its
+API signature. Existing production gateways retain their original behavior when
+no client-IP callback is supplied. Rate limits stay enabled, including the shared
+limit for people behind the same public IP.

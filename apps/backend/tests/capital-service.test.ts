@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/lib/db.js";
-import { getModalSendiri } from "../src/modules/reports/capital-service.js";
+import { getModalSendiri, getModalSendiriAtDates } from "../src/modules/reports/capital-service.js";
 import { postEquity, setupTenant } from "./helpers.js";
 
 beforeAll(() => {
@@ -166,5 +166,39 @@ describe("getModalSendiri (Permenkop UKM 8/2023 Pasal 1 angka 23)", () => {
       expect(kspOnly.adjustment.toFixed(2)).toBe("250000.00");
       expect(consolidated.adjustment.toFixed(2)).toBe("950000.00");
     });
+  });
+});
+
+
+describe("batched month-end capital", () => {
+  it("matches individual balances across dates, scopes, classes and adjustment revisions", async () => {
+    const tenantId = await tenant();
+    const otherId = await tenant("other");
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    await postEquity(tenantId, "SIMPANAN_POKOK", "1000.10", { entryDate: new Date("2026-01-01"), unitId: unit.id });
+    await postEquity(tenantId, "SIMPANAN_POKOK", "-200.05", { entryDate: new Date("2026-03-01"), unitId: unit.id });
+    await postEquity(tenantId, "HIBAH", "30.02", { entryDate: new Date("2026-02-01") });
+    await postEquity(tenantId, "SHU", "9000.99");
+    await postEquity(otherId, "SIMPANAN_POKOK", "99000");
+    await db.account.updateMany({ where: { tenantId, equityClass: "HIBAH" }, data: { normalBalance: "DEBIT" } });
+    await addAdjustment(tenantId, "10.01", "2026-01-01");
+    await addAdjustment(tenantId, "20.02", "2026-02-01", { unitId: unit.id, createdAt: new Date("2026-02-01") });
+    await addAdjustment(tenantId, "30.03", "2026-02-01", { unitId: unit.id, createdAt: new Date("2026-02-02") });
+    await addAdjustment(otherId, "99999", "2026-01-01");
+    const dates = [new Date("2026-03-01"), new Date("2025-12-31"), new Date("2026-01-01"), new Date("2026-02-01"), AS_OF];
+    for (const unitId of [undefined, unit.id]) {
+      const expected = await Promise.all(dates.map(date => getModalSendiri(tenantId, date, unitId)));
+      const actual = await getModalSendiriAtDates(tenantId, dates, unitId);
+      expect(JSON.stringify(actual)).toBe(JSON.stringify(expected));
+    }
+    expect(await getModalSendiriAtDates(tenantId, [])).toEqual([]);
+  });
+
+  it("keeps exact cents when the cumulative balance exceeds safe integer cents", async () => {
+    const tenantId = await tenant();
+    for (let i = 0; i < 12; i++) await postEquity(tenantId, "SIMPANAN_POKOK", "9000000000000.01");
+    const [balance] = await getModalSendiriAtDates(tenantId, [AS_OF]);
+    expect(balance!.total.toFixed(2)).toBe("108000000000000.12");
+    expect(JSON.stringify(balance)).toBe(JSON.stringify(await getModalSendiri(tenantId, AS_OF)));
   });
 });

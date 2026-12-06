@@ -14,7 +14,7 @@ import { db } from "../../lib/db.js";
 import { activeLoansSql, outstandingPrincipalSql } from "../../lib/loan-portfolio.js";
 import { businessDate, endOfBusinessDay, startOfBusinessDay } from "../../lib/operating-calendar.js";
 import { MODAL_DISETOR_AUDIT_THRESHOLD_RP, REGULATORY_CAPS, classifyKsp } from "../../lib/regulatory-config.js";
-import { getModalSendiri, getTotalAset, komposisiModalSendiri } from "../reports/capital-service.js";
+import { getModalSendiri, getModalSendiriAtDates, getTotalAset, komposisiModalSendiri } from "../reports/capital-service.js";
 import { getCashEquivalentBalance, getLaporanHasilUsaha } from "../reports/regulatory-service.js";
 
 const ZERO = new Prisma.Decimal(0);
@@ -181,7 +181,7 @@ export async function getCapitalDashboard(tenantId: string, unitId?: string): Pr
     getTotalAset(tenantId, now, unitId),
     db.member.count({ where: { tenantId, isActive: true, ...s.member } }),
     db.cooperativeUnit.count({ where: { tenantId, type: "KSP", isActive: true } }),
-    Promise.all(monthEnds.map((d) => getModalSendiri(tenantId, d, unitId))),
+    getModalSendiriAtDates(tenantId, monthEnds, unitId),
     db.loan.groupBy({
       by: ["memberId"],
       where: { tenantId, status: "ACTIVE", ...s.loan },

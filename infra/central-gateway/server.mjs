@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 const excluded = new Set(['host', 'connection', 'keep-alive', 'proxy-authorization', 'proxy-authenticate', 'transfer-encoding', 'trailer', 'upgrade', 'te', 'forwarded']);
 
 /** A fixed upstream; no business logic, SQL, credentials or automatic retries. */
-export function createCentralGateway({ apiOrigin, secret, development = false }) {
+export function createCentralGateway({ apiOrigin, secret, development = false, getClientIp = () => undefined }) {
   if (!secret || secret.length < 32) throw new Error('Gateway secret is required');
   const origin = new URL(apiOrigin);
   if (origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash ||
@@ -36,10 +36,12 @@ export function createCentralGateway({ apiOrigin, secret, development = false })
     for (const [name, value] of Object.entries(req.headers)) {
       if (!excluded.has(name) && !hopHeaders.has(name) && !name.startsWith('x-forwarded-') && !name.startsWith('x-siskop-') && value !== undefined) headers[name] = value;
     }
+    const clientIp = getClientIp(req);
     const time = String(Date.now());
+    if (clientIp) headers['x-siskop-client-ip'] = clientIp;
     headers.host = origin.host;
     headers['x-siskop-central-time'] = time;
-    headers['x-siskop-central-signature'] = createHmac('sha256', secret).update(['central', time, req.method, url].join('\n')).digest('base64url');
+    headers['x-siskop-central-signature'] = createHmac('sha256', secret).update(['central', time, req.method, url, ...(clientIp ? [clientIp] : [])].join('\n')).digest('base64url');
     const upstream = (origin.protocol === 'https:' ? https : http).request({
       protocol: origin.protocol, hostname: origin.hostname, port: origin.port,
       // The fixed Contabo ingress publishes IPv4 only; avoid waiting on unused AAAA lookups.

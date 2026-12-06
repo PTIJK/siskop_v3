@@ -44,6 +44,43 @@ export async function getModalSendiri(tenantId: string, asOf: Date, unitId?: str
   return { total, gl: gl.total, adjustment, byClass: gl.byClass };
 }
 
+/** Calculate the dashboard's month-end balances with one ledger scan. */
+export async function getModalSendiriAtDates(tenantId: string, dates: Date[], unitId?: string): Promise<ModalSendiri[]> {
+  if (dates.length === 0) return [];
+  const latest = new Date(Math.max(...dates.map(date => date.getTime())));
+  const columns = dates.map((date, i) => Prisma.sql`
+    COALESCE(SUM(CASE WHEN e."entryDate" <= ${date} THEN
+      CASE WHEN a."normalBalance" = 'KREDIT' THEN l.credit - l.debit ELSE l.debit - l.credit END
+      ELSE 0 END), 0)::text AS ${Prisma.raw(`b${i}`)}`);
+  const [rows, adjustments] = await Promise.all([
+    db.$queryRaw<Array<{ equityClass: EquityClass } & Record<string, string>>>(Prisma.sql`
+      SELECT a."equityClass", ${Prisma.join(columns)}
+      FROM "Account" a
+      JOIN "JournalLine" l ON l."accountId" = a.id AND l."tenantId" = a."tenantId"
+      JOIN "JournalEntry" e ON e.id = l."journalEntryId" AND e."tenantId" = l."tenantId"
+      WHERE a."tenantId" = ${tenantId} AND a.category = 'EKUITAS'
+        AND a."equityClass"::text IN (${Prisma.join([...MODAL_SENDIRI_CLASSES])})
+        AND e."entryDate" <= ${latest} ${unitId ? Prisma.sql`AND e."unitId" = ${unitId}` : Prisma.empty}
+      GROUP BY a."equityClass"`),
+    db.modalSendiriAdjustment.findMany({
+      where: { tenantId, effectiveDate: { lte: latest }, ...(unitId ? { unitId } : {}) },
+      orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+      select: { unitId: true, amount: true, effectiveDate: true }
+    })
+  ]);
+  return dates.map((date, i) => {
+    const byClass = Object.fromEntries(Object.values(EquityClass).map(c => [c, ZERO])) as Record<EquityClass, Prisma.Decimal>;
+    for (const row of rows) byClass[row.equityClass] = new Prisma.Decimal(row[`b${i}`]!);
+    const gl = Object.values(byClass).reduce((sum, value) => sum.add(value), ZERO);
+    const scopes = new Map<string | null, Prisma.Decimal>();
+    for (const row of adjustments) {
+      if (row.effectiveDate <= date && !scopes.has(row.unitId)) scopes.set(row.unitId, row.amount);
+    }
+    const adjustment = [...scopes.values()].reduce((sum, value) => sum.add(value), ZERO);
+    return { total: gl.add(adjustment), gl, adjustment, byClass };
+  });
+}
+
 async function ledgerModalSendiri(tenantId: string, asOf: Date, unitId?: string) {
   const byClass = Object.fromEntries(Object.values(EquityClass).map((c) => [c, ZERO])) as Record<EquityClass, Prisma.Decimal>;
 

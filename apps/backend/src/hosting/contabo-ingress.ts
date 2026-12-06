@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import type { RequestHandler } from "express";
 import { forbidden } from "../lib/errors.js";
 import { gatewayHost } from "../modules/tenant-domains/gateway.js";
@@ -16,7 +17,9 @@ export const contaboIngress: RequestHandler = (req, _res, next) => {
         Math.abs(Date.now() - Number(time)) > 30_000 || !signature || !/^[A-Za-z0-9_-]{43}$/.test(signature)) {
       throw forbidden("SISKOP gateway required");
     }
-    const expected = createHmac("sha256", secret).update(["central", time, req.method, req.originalUrl].join("\n")).digest();
+    const clientIp = req.get("x-siskop-client-ip");
+    if (clientIp !== undefined && !isIP(clientIp)) throw forbidden("Invalid gateway client IP");
+    const expected = createHmac("sha256", secret).update(["central", time, req.method, req.originalUrl, ...(clientIp ? [clientIp] : [])].join("\n")).digest();
     if (!timingSafeEqual(Buffer.from(signature, "base64url"), expected)) throw forbidden("Invalid SISKOP gateway");
     next();
   } catch (error) { next(error); }

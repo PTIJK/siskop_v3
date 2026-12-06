@@ -10,7 +10,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const excluded = new Set(['host', 'connection', 'keep-alive', 'proxy-authorization', 'proxy-authenticate', 'transfer-encoding', 'trailer', 'upgrade', 'te', 'forwarded']);
 
 /** The upstream is fixed configuration, never a URL provided by the browser. */
-export function createTenantWeb({ baseDomain, apiOrigin, secret, staticDir, production = true, release = {}, developmentHandler, developmentCentralHost }) {
+export function createTenantWeb({ baseDomain, apiOrigin, secret, staticDir, production = true, release = {}, developmentHandler, developmentCentralHost, getClientIp = () => undefined }) {
   if (!baseDomain || !secret || secret.length < 32) throw new Error('Tenant web configuration is incomplete');
   const upstream = new URL(apiOrigin);
   if (upstream.pathname !== '/' || upstream.search || upstream.hash || upstream.username || upstream.password ||
@@ -42,10 +42,12 @@ export function createTenantWeb({ baseDomain, apiOrigin, secret, staticDir, prod
       for (const [name, value] of Object.entries(req.headers)) {
         if (!excluded.has(name) && !hopHeaders.has(name) && !name.startsWith('x-forwarded-') && !name.startsWith('x-siskop-') && value !== undefined) headers[name] = value;
       }
+      const clientIp = getClientIp(req);
       const time = String(Date.now());
+      if (clientIp) headers['x-siskop-client-ip'] = clientIp;
       headers.host = upstream.host;
       if (!isDevelopmentCentral) Object.assign(headers, { 'x-siskop-host': host, 'x-siskop-time': time,
-        'x-siskop-signature': createHmac('sha256', secret).update([time, req.method, url, host].join('\n')).digest('base64url') });
+        'x-siskop-signature': createHmac('sha256', secret).update([time, req.method, url, host, ...(clientIp ? [clientIp] : [])].join('\n')).digest('base64url') });
       const proxy = transport.request({ protocol: upstream.protocol, hostname: upstream.hostname, port: upstream.port,
         path: url, method: req.method, headers, timeout: 30_000 }, (response) => {
         const resultHeaders = { ...response.headers, 'cache-control': 'private, no-store' };

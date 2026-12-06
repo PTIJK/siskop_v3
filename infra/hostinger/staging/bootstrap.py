@@ -64,7 +64,7 @@ env={'NODE_ENV':'production','PORT':'8080','HOME':'/tmp','SISKOP_HOSTING':'hosti
  'IDENTITY_PROVIDER':'staging-local','FIREBASE_ACCOUNT_PROVISIONING_ENABLED':'false','PUBLIC_APP_URL':'https://nextcoop.tech',
  'CORS_ORIGIN':'https://nextcoop.tech','TENANT_BASE_DOMAIN':'nextcoop.tech','TENANT_DOMAINS_ENABLED':'true',
  'TENANT_LOGIN_SELECTION_ENABLED':'true','SISKOP_RELEASE_ID':'unconfigured','FINANCIAL_APPROVAL_REQUIRED':'true',
- 'DATABASE_URL':'postgresql://siskop_runtime:'+passwords['runtime']+'@postgres:5432/siskop_staging?connection_limit=3&pool_timeout=30'}
+ 'DATABASE_URL':'postgresql://siskop_runtime:'+passwords['runtime']+'@postgres:5432/siskop_staging?connection_limit=6&pool_timeout=30'}
 for k in ['JWT_SECRET','JWT_REFRESH_SECRET','CENTRAL_GATEWAY_SECRET','TENANT_GATEWAY_SECRET','SCHEDULER_SECRET','STAGING_IDENTITY_SECRET']:env[k]=secrets.token_hex(32)
 (root/'secrets/api.env').write_text(''.join(k+'='+v+'\n' for k,v in env.items()))
 (root/'secrets/web.env').write_text(''.join(k+'='+env[k]+'\n' for k in ['CENTRAL_GATEWAY_SECRET','TENANT_GATEWAY_SECRET']))

@@ -21,8 +21,11 @@ server.use((req, res, next) => {
   if (req.path.startsWith("/api/scheduler") || req.path.startsWith("/api/webhooks/") || req.path === "/api/onboarding/webhook") {
     res.sendStatus(404); return;
   }
+  delete req.headers["x-forwarded-for"];
   contaboIngress(req, res, error => {
     if (error) { next(error); return; }
+    const clientIp = req.get("x-siskop-client-ip");
+    if (clientIp) req.headers["x-forwarded-for"] = clientIp;
     res.locals.hostingerCentral = gatewayHost(req) === null;
     next();
   });
