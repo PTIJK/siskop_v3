@@ -105,7 +105,7 @@ function code(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
 }
 export function firebaseError(error: unknown): string | null {
-  if (error instanceof AuthenticatorUnavailable) return "Akun ini memerlukan aplikasi autentikator. Hubungi pengelola NexCoop.";
+  if (error instanceof AuthenticatorUnavailable) return "Akun ini memerlukan aplikasi autentikator. Hubungi pengelola NexKop.";
   const messages: Record<string, string> = {
     "auth/invalid-verification-code": "Kode tidak cocok. Gunakan kode terbaru dari aplikasi autentikator.",
     "auth/code-expired": "Kode kedaluwarsa. Gunakan kode terbaru dari aplikasi autentikator.",

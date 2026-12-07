@@ -229,11 +229,11 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
       {authenticator.dialog}
       <main id="konten" className="login-card">
         <header className="login-context">
-          <div className="login-identity"><img src="/nexcoop-mark.png" width="43" height="31" alt="" /> NexCoop</div>
+          <div className="login-identity"><img src="/nexkop-lockup-white.png" width="122" height="32" alt="NexKop" /></div>
           {workspace
             ? <a className="login-back" href={central}><ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda</a>
             : <Link className="login-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda</Link>}
-          <h1>{temporaryPassword ? "Ganti kata sandi awal" : resume ? "Lanjutkan pendaftaran" : "Masuk ke NexCoop"}</h1>
+          <h1>{temporaryPassword ? "Ganti kata sandi awal" : resume ? "Lanjutkan pendaftaran" : "Masuk ke NexKop"}</h1>
           {workspace ? <p className="mt-2 text-sm font-semibold">Masuk ke {workspace.name}</p> : null}
           <p className="login-guidance">
             {temporaryPassword ? "Buat kata sandi baru untuk akun Anda." : resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan."

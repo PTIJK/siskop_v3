@@ -41,6 +41,16 @@ export function priceOf(pkg: Package, cycle: BillingCycle): string | null {
   return cycle === "MONTHLY" ? pkg.priceMonthly : pkg.priceYearly;
 }
 
+export function registrationBillingCycle(catalog: PublicPricingCatalog): BillingCycle {
+  return catalog.settings.enabledCycles.includes("MONTHLY") ? "MONTHLY" : "YEARLY";
+}
+
+export function packagesForBillingCycle(catalog: PublicPricingCatalog, cycle: BillingCycle) {
+  return catalog.packages.filter((pkg) =>
+    priceOf(pkg, cycle) !== null || (pkg.priceMonthly === null && pkg.priceYearly === null)
+  );
+}
+
 /** Percent saved by paying a year at once instead of twelve months; null when there is no price to compare. */
 export function yearlySaving(pkg: Package): number | null {
   if (pkg.priceMonthly === null || pkg.priceYearly === null) return null;
@@ -48,7 +58,7 @@ export function yearlySaving(pkg: Package): number | null {
   return twelve <= 0 ? null : Math.round(((twelve - Number(pkg.priceYearly)) / twelve) * 100);
 }
 
-/** Reads the package and referral from a registration link. Registration bills annually. */
+/** Reads the package and referral from a registration link. */
 export function parseDeepLink(
   params: URLSearchParams,
   catalog: PublicPricingCatalog
@@ -109,7 +119,7 @@ export function startingSelection(
   const fallback = catalog.packages.find((p) => p.code === catalog.settings.defaultPackageCode) ?? catalog.packages[0];
   return {
     packageCode: link.packageCode ?? fallback?.code ?? "",
-    billingCycle: "YEARLY",
+    billingCycle: registrationBillingCycle(catalog),
     featureKeys: [],
     addons: []
   };

@@ -22,9 +22,11 @@ import {
   activationMessage,
   buildRegistration,
   normalizeRegistrationNo,
+  packagesForBillingCycle,
   parseDeepLink,
   recalledReferral,
   rememberReferral,
+  registrationBillingCycle,
   requiredCustomFeatures,
   startingSelection,
   stepProblems,
@@ -178,6 +180,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     retry: false
   });
   const chosen = catalog.packages.find((p) => p.code === selection.packageCode);
+  const periodLabel = selection.billingCycle === "MONTHLY" ? "Bulanan" : "Tahunan";
 
   function changeUnit(type: UnitChoiceType) {
     set("unitType", type);
@@ -264,7 +267,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
         <WizardSteps active={step} />
         <h1 ref={heading} tabIndex={-1}>{copy.title}</h1>
         <p className='page-intro'>{copy.description}</p>
-        {step < 3 && chosen ? <p className='registration-plan-note'>Paket {chosen.code === "free" ? "Trial" : `${chosen.name} · Tahunan`}</p> : null}
+        {step < 3 && chosen ? <p className='registration-plan-note'>Paket {chosen.code === "free" ? chosen.name : `${chosen.name} · ${periodLabel}`}</p> : null}
         <form id='cooperative-registration' onSubmit={submit} className='registration-form' noValidate>
           <fieldset disabled={pending} className='form-fieldset'>
             <legend className='sr-only'>{STEPS[step - 1]}</legend>
@@ -508,8 +511,8 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
             <h2 id='confirmation-package'>Ringkasan paket</h2>
           </div>
           <div className='confirmation-plan' aria-live='polite'>
-            <strong>{chosen?.code === "free" ? "Trial" : chosen?.name}</strong>
-            {chosen?.code !== "free" ? <span>Tahunan</span> : null}
+            <strong>{chosen?.name}</strong>
+            {chosen?.code !== "free" ? <span>{periodLabel}</span> : null}
           </div>
           {quoteDetails}
           {quote.data && !compatible && <p className='form-error' role='alert'>Paket ini belum mendukung unit {unit?.label}. Pilih paket lain atau ubah unit pertama.</p>}
@@ -521,7 +524,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
           </Button>
         </section> : <div className='order-summary'>
           <h2>Ringkasan paket</h2>
-          {chosen ? <h3>{chosen.code === "free" ? "Trial" : `${chosen.name} · Tahunan`}</h3> : null}
+          {chosen ? <h3>{chosen.code === "free" ? chosen.name : `${chosen.name} · ${periodLabel}`}</h3> : null}
           {quoteDetails}
         </div>}
       </aside>
@@ -532,6 +535,10 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
 export default function RegisterPage() {
   const [search] = useSearchParams();
   const catalog = usePublicPricing();
+  const availableCatalog = catalog.data && {
+    ...catalog.data,
+    packages: packagesForBillingCycle(catalog.data, registrationBillingCycle(catalog.data))
+  };
   return (
     <MarketingShell>
       <main id='main-content' className='registration content-width'>
@@ -543,14 +550,14 @@ export default function RegisterPage() {
             <p>{errorMessage(catalog.error)}</p>
             <Button onClick={() => void catalog.refetch()}>Coba lagi</Button>
           </div>
-        ) : catalog.data.packages.length === 0 || !catalog.data.settings.enabledCycles.includes("YEARLY") ? (
+        ) : !availableCatalog?.packages.length || !availableCatalog.settings.enabledCycles.length ? (
           <div className='catalog-empty'>
             <h1>Pendaftaran belum dibuka</h1>
-            <p>Belum ada paket tahunan yang tersedia. Silakan cek kembali nanti.</p>
+            <p>Belum ada paket yang tersedia. Silakan cek kembali nanti.</p>
             <Link to='/'>Kembali ke beranda</Link>
           </div>
         ) : (
-          <Wizard catalog={catalog.data} link={parseDeepLink(search, catalog.data)} />
+          <Wizard catalog={availableCatalog} link={parseDeepLink(search, availableCatalog)} />
         )}
       </main>
     </MarketingShell>

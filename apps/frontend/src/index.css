@@ -8,28 +8,24 @@
 @tailwind components;
 @tailwind utilities;
 
-.dark .workspace-brand-mark {
-  filter: brightness(1.55) drop-shadow(0 0 1px rgb(141 204 255 / 55%));
-}
-
 @layer base {
-  /* UI v3 tokens: docs/ui-v3/design.md §2. HSL channels only; use as hsl(var(--x)). */
+  /* NexKop theme colors are HSL channels for Tailwind. */
   :root {
     --background: 220 43% 97%;
-    --foreground: 226 76% 18%;
+    --foreground: 226 76% 17.65%;
     --card: 0 0% 100%;
-    --card-foreground: 226 76% 18%;
+    --card-foreground: 226 76% 17.65%;
     --popover: 0 0% 100%;
-    --popover-foreground: 226 76% 18%;
-    --primary: 226 76% 18%;
+    --popover-foreground: 226 76% 17.65%;
+    --primary: 226 76% 17.65%;
     --primary-foreground: 0 0% 100%;
     --secondary: 214 32% 94%;
-    --secondary-foreground: 226 76% 18%;
+    --secondary-foreground: 226 76% 17.65%;
     --muted: 214 32% 94%;
     --muted-foreground: 215 19% 35%;
-    --accent: 202 87% 94%;
+    --accent: 213 75% 95.3%;
     --accent-foreground: 216 100% 43%;
-    --brand: 216 100% 43%;
+    --brand: 216 100% 52%;
     --brand-foreground: 0 0% 100%;
     --brand-cyan: 196 92% 52%;
     --brand-gradient: linear-gradient(135deg, #0A6CFF 0%, #12B8F5 100%);
@@ -38,7 +34,7 @@
     --success: 150 62% 26%;
     --warning: 34 92% 30%;
     --info: 216 100% 43%;
-    --border: 216 24% 86%;
+    --border: 214 32% 91.4%;
     /* WCAG 1.4.11 (>= 3:1) field boundary contrast on white card and #F5F7FB background. */
     --input: 215 19% 46%;
     --ring: 216 100% 43%;
@@ -61,15 +57,15 @@
       radial-gradient(50% 42% at 50% 100%, rgba(148, 163, 184, 0.1), transparent 72%);
 
     --hero: 0 0% 100%;
-    --hero-foreground: 226 76% 18%;
+    --hero-foreground: 226 76% 17.65%;
     --hero-muted: 215 19% 35%;
     --hero-line: 216 24% 88%;
 
     --sidebar: 0 0% 100%;
-    --sidebar-foreground: 226 76% 18%;
-    --sidebar-active: 202 87% 94%;
+    --sidebar-foreground: 226 76% 17.65%;
+    --sidebar-active: 213 75% 95.3%;
 
-    --chart-1: 226 76% 18%;
+    --chart-1: 226 76% 17.65%;
     --chart-2: 196 92% 52%;
     --chart-3: 216 100% 43%;
     --chart-4: 215 19% 35%;
@@ -77,21 +73,21 @@
   }
 
   .dark {
-    --background: 222 18% 7%;
+    --background: 235 73% 11.8%;
     --foreground: 214 28% 95%;
-    --card: 222 16% 11%;
+    --card: 231 61% 18%;
     --card-foreground: 214 28% 95%;
-    --popover: 222 16% 11%;
+    --popover: 231 61% 18%;
     --popover-foreground: 214 28% 95%;
-    --primary: 196 92% 58%;
+    --primary: 212 96% 78.4%;
     --primary-foreground: 226 76% 12%;
-    --secondary: 222 16% 16%;
+    --secondary: 230 60% 22.5%;
     --secondary-foreground: 214 28% 95%;
-    --muted: 222 15% 16%;
-    --muted-foreground: 215 16% 72%;
-    --accent: 212 32% 18%;
+    --muted: 230 60% 22.5%;
+    --muted-foreground: 218 43% 76.5%;
+    --accent: 230 60% 22.5%;
     --accent-foreground: 198 92% 85%;
-    --brand: 196 92% 58%;
+    --brand: 190 100% 46.9%;
     --brand-foreground: 226 76% 12%;
     --brand-cyan: 196 92% 58%;
     --brand-gradient: linear-gradient(135deg, #0A6CFF 0%, #12B8F5 100%);
@@ -100,18 +96,18 @@
     --success: 152 52% 56%;
     --warning: 38 86% 60%;
     --info: 204 82% 68%;
-    --border: 222 14% 19%;
+    --border: 230 48% 29.2%;
     --input: 220 14% 44%;
-    --ring: 196 92% 58%;
+    --ring: 190 100% 46.9%;
 
-    --hero: 222 16% 11%;
+    --hero: 231 61% 18%;
     --hero-foreground: 214 28% 95%;
-    --hero-muted: 215 16% 72%;
-    --hero-line: 222 14% 19%;
+    --hero-muted: 218 43% 76.5%;
+    --hero-line: 230 48% 29.2%;
 
-    --sidebar: 222 18% 8.5%;
-    --sidebar-foreground: 214 24% 92%;
-    --sidebar-active: 214 28% 17%;
+    --sidebar: 234 66% 15.1%;
+    --sidebar-foreground: 213 67% 90.4%;
+    --sidebar-active: 230 60% 22.5%;
 
     --chart-1: 196 92% 58%;
     --chart-2: 213 100% 64%;
@@ -135,7 +131,7 @@
     @apply border-border;
   }
   html {
-    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 106.25%;
     -webkit-font-smoothing: antialiased;
   }
@@ -160,6 +156,10 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
   }
+}
+
+.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
 }
 
 @layer components {

@@ -73,7 +73,7 @@ export default {
         }
       },
       fontFamily: {
-        sans: ["Manrope", "system-ui", "-apple-system", "Segoe UI", "sans-serif"]
+        sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"]
       },
       borderRadius: {
         lg: "var(--radius)",

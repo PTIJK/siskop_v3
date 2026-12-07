@@ -117,16 +117,16 @@ export default function StatusPage() {
     }
   }
 
-  const contactSubject = expiredTrial ? "Perpanjangan trial NexCoop" : "Pembayaran NexCoop";
+  const contactSubject = expiredTrial ? "Perpanjangan trial NexKop" : "Pembayaran NexKop";
   const gmailDraft = new URLSearchParams({
     view: "cm",
     fs: "1",
     to: NEXCOOP_CONTACT_EMAIL,
     su: contactSubject,
-    body: "Halo tim NexCoop,\n\nNama koperasi: \nNomor faktur (jika ada): \n\nMohon petunjuk pembayaran.\n"
+    body: "Halo tim NexKop,\n\nNama koperasi: \nNomor faktur (jika ada): \n\nMohon petunjuk pembayaran.\n"
   });
   const emailBody = status
-    ? `Halo tim NexCoop,\n\nNama koperasi: ${status.tenantName}\nPaket: ${status.packageName}${invoice ? `\nNomor faktur: ${invoice.number}` : ""}\n\nMohon petunjuk pembayaran.\n`
+    ? `Halo tim NexKop,\n\nNama koperasi: ${status.tenantName}\nPaket: ${status.packageName}${invoice ? `\nNomor faktur: ${invoice.number}` : ""}\n\nMohon petunjuk pembayaran.\n`
     : "";
 
   return (
@@ -141,8 +141,8 @@ export default function StatusPage() {
               : active
                 ? "Masuk dengan akun yang digunakan saat mendaftar untuk membuka workspace koperasi Anda."
                 : pendingInvoice
-                  ? "Setelah tim NexCoop mengonfirmasi pembayaran, status di halaman ini akan diperbarui otomatis."
-                  : awaitingApproval ? "Admin platform sedang memverifikasi pendaftaran Anda. Trial tiga hari dimulai setelah disetujui." : expiredTrial ? "Hubungi tim NexCoop melalui email untuk melanjutkan langganan." : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
+                  ? "Setelah tim NexKop mengonfirmasi pembayaran, status di halaman ini akan diperbarui otomatis."
+                  : awaitingApproval ? "Admin platform sedang memverifikasi pendaftaran Anda. Trial tiga hari dimulai setelah disetujui." : expiredTrial ? "Hubungi tim NexKop melalui email untuk melanjutkan langganan." : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
           </p>
 
           {status && !needsResume ? (

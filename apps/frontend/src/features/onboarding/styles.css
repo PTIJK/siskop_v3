@@ -98,7 +98,7 @@
 }
 :where(.marketing) .brand-symbol {
   display: block;
-  width: 43px;
+  width: 31px;
   height: 31px;
   object-fit: contain;
 }
@@ -802,7 +802,8 @@
     gap: 9px;
   }
   :where(.marketing) .brand-symbol {
-    width: 39px;
+    width: 30px;
+    height: 30px;
   }
   :where(.marketing) .desktop-nav,
   :where(.marketing) .header-actions {

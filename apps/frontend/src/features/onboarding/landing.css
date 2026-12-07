@@ -1,4 +1,4 @@
-/* Revamped NexCoop Landing Page — Inter, crisp white + subtle grid, NexCoop blue (#0a6cff) & deep navy (#0b1b4f). */
+/* Revamped NexKop Landing Page — Inter, crisp white + subtle grid, NexKop blue (#0a6cff) & deep navy (#0b1b4f). */
 .marketing:has(.landing) {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -36,16 +36,17 @@
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.14);
 }
-.marketing:has(.landing) .marketing-header .brand {
+.marketing:has(.landing) .brand {
   gap: 9px;
-  font-size: 20px;
+  color: #080c34;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: #0b1b4f;
 }
-.marketing:has(.landing) .marketing-header .brand-symbol {
-  height: 24px;
-  width: auto;
+.marketing:has(.landing) .brand-symbol {
+  display: block;
+  width: 30px;
+  height: 30px;
 }
 .marketing:has(.landing) .desktop-nav {
   margin-left: 0;
@@ -831,12 +832,7 @@ button:hover .lp-btn-arrow {
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
-  color: #0a6cff;
-}
-.pricing-per-member-sub {
-  font-size: 12px;
-  font-weight: 500;
-  color: #475569;
+  color: #0057d9;
 }
 
 /* Open-by-default Feature Comparison Matrix */
