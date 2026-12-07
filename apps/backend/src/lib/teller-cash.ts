@@ -10,7 +10,8 @@ export async function applyTellerCash(
   tx: TxClient, tenantId: string, tellerId: string, unitId: string, delta: Prisma.Decimal
 ): Promise<string> {
   if (delta.decimalPlaces() > 2) throw validationError("Nominal tunai maksimal dua desimal");
-  await assertUnitAccess(tellerId, tenantId, unitId);
+  // Reuse the transaction connection when the pool is occupied by concurrent payments.
+  await assertUnitAccess(tellerId, tenantId, unitId, tx);
   // Reject excess withdrawals and overflow while holding the same row lock as closing.
   const rows = await tx.$queryRaw<{ id: string }[]>`
     UPDATE "TellerCashSession"
