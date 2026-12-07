@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -87,6 +88,10 @@ def probe(commit):
     with urlopen(Request(base + '/api/public/pricing', headers=headers), timeout=8) as response:
         if not json.load(response).get('data', {}).get('packages'):
             raise ValueError('Production database probe failed')
+    with urlopen(Request(base + '/api/tenant-access/config', headers=headers), timeout=8) as response:
+        config = json.load(response).get('data', {})
+        if not config.get('localAccounts') or config.get('legacyFirebase') is not False:
+            raise ValueError('Production must use native NexKop authentication')
 
 
 def deploy(data):
