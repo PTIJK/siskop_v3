@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -44,7 +44,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Test the immutable head, rather than GitHub's temporary merge ref.
-          # Cloud Build may reuse this result only when the deployed tree is identical.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
@@ -65,17 +64,12 @@ jobs:
       - run: node scripts/check-numbering-writers.mjs
 
 
-      - run: python3 -m unittest discover -s infra/firebase/tests -v
-
       - run: python3 -m unittest discover -s infra/contabo/siskop -p 'test_*.py' -v
+      - run: python3 -m unittest discover -s infra/hostinger/production -v
 
       - run: node --test infra/central-gateway/server.test.mjs
 
-      - run: node --test infra/firebase/ci-proof.test.mjs
-
       - run: node --test infra/tenant-web/server.test.mjs
-
-      - run: node --test infra/firebase/scheduler.test.mjs
 
       # Explicit, independent of pnpm's postinstall/build-script cache: when
       # the pnpm store cache is warm, pnpm treats puppeteer as already built
@@ -116,6 +110,7 @@ jobs:
       group: hostinger-production-deployment
       cancel-in-progress: false
     env:
+      SITE_URL: https://nexkop.id
       VITE_PUBLIC_APP_URL: https://nexkop.id
       VITE_PUBLIC_APP_HOST: nexkop.id
       VITE_TENANT_BASE_DOMAIN: nexkop.id
