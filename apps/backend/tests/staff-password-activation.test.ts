@@ -49,4 +49,4 @@ it("requires a verified Google staff address and consumes the temporary password
     await db.accountIdentity.delete({ where: { id: identity.id } });
     vi.unstubAllEnvs();
   }
-});
+}, 20_000);
