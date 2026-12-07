@@ -13,7 +13,8 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
       where: { tenantId, isActive: true, isPlatformAdmin: false },
       select: {
         firebaseUid: true, authProvider: true, identity: { select: { isActive: true, firebaseUid: true,
-          localEmailVerifiedAt: true, localPasswordChangedAt: true, localTemporaryPasswordExpiresAt: true, localTotpLastStep: true } },
+          localEmailVerifiedAt: true, localPasswordHash: true, localPasswordChangedAt: true, localTemporaryPasswordExpiresAt: true,
+          localTotpSecret: true, localTotpLastStep: true } },
         role: { select: { permissions: true } }, unitAssignments: { select: { unitId: true } }
       }
     })
@@ -31,9 +32,9 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
     if (eligibleUnits.length === 0) continue;
 
     const local = person.identity;
-    if (staffLocalPasswordEnabled() && staffLocalTotpEnabled() && person.authProvider === "google.com" &&
-        local?.localEmailVerifiedAt && local.localPasswordChangedAt && !local.localTemporaryPasswordExpiresAt && local.localTotpLastStep != null) {
-      verified.set(uid, true);
+    if (staffLocalPasswordEnabled() && local?.localPasswordHash && local.localPasswordChangedAt && !local.localTemporaryPasswordExpiresAt &&
+        (person.authProvider === "password" || (person.authProvider === "google.com" && local.localEmailVerifiedAt))) {
+      verified.set(uid, staffLocalTotpEnabled() && Boolean(local.localTotpSecret) && local.localTotpLastStep !== null);
     } else if (!verified.has(uid)) {
       try {
         const account = await firebaseAuth().getUser(uid);

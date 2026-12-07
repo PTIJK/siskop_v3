@@ -140,7 +140,6 @@ export interface RegistrationForm {
   city: string;
   unitType: UnitChoiceType;
   adminName: string;
-  method: "password" | "google";
   email: string;
   password: string;
   confirmPassword: string;
@@ -169,11 +168,9 @@ export function stepProblems(step: 1 | 2 | 3 | 4, form: RegistrationForm, quote:
   }
   if (step === 4) {
     if (form.adminName.trim().length < 2) problems.push("Nama pengelola wajib diisi (minimal 2 karakter).");
-    if (form.method === "password") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.push("Email pengelola tidak valid.");
-      if (!registrationPasswordMeetsMinimum(form.password)) problems.push(`Kata sandi minimal ${MIN_REGISTRATION_PASSWORD_LENGTH} karakter.`);
-      else if (form.password !== form.confirmPassword) problems.push("Konfirmasi kata sandi belum cocok.");
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.push("Email pengelola tidak valid.");
+    if (!registrationPasswordMeetsMinimum(form.password)) problems.push(`Kata sandi minimal ${MIN_REGISTRATION_PASSWORD_LENGTH} karakter.`);
+    else if (form.password !== form.confirmPassword) problems.push("Konfirmasi kata sandi belum cocok.");
   }
   return problems;
 }
@@ -189,7 +186,9 @@ export function normalizeRegistrationNo(value: string): string {
 }
 
 /** The request body: a package selection and the koperasi's details. No amount is ever sent. */
-export function buildRegistration(form: RegistrationForm, selection: PricingSelection, idToken: string): OnboardingRegistration {
+type NativeRegistrationCredentials = { email: string; password: string; challenge: string; code: string };
+export function buildRegistration(form: RegistrationForm, selection: PricingSelection, proof: string | NativeRegistrationCredentials):
+  Omit<OnboardingRegistration, "idToken"> & ({ idToken: string } | { credentials: NativeRegistrationCredentials }) {
   return {
     subscription: selection,
     tenantName: form.tenantName.trim().replace(/\s*\r?\n\s*/g, " "),
@@ -200,7 +199,7 @@ export function buildRegistration(form: RegistrationForm, selection: PricingSele
     type: form.type,
     adminName: form.adminName.trim(),
     firstUnit: { type: form.unitType, name: choice(form.unitType).unitName },
-    idToken,
+    ...(typeof proof === "string" ? { idToken: proof } : { credentials: proof }),
     ...(form.referralCode.trim() !== "" ? { referralCode: form.referralCode.trim() } : {})
   };
 }

@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
 import { loginWithStaffPassword } from "../src/modules/tenant-access/service.js";
 import { registerTenant } from "../src/modules/auth/service.js";
-import { issueGoogleStaffTemporaryPassword, replaceGoogleStaffTemporaryPassword } from "../src/modules/auth/staff-password-activation.js";
+import { issueGoogleStaffTemporaryPassword, replaceStaffTemporaryPassword } from "../src/modules/auth/staff-password-activation.js";
 
 it("requires a verified Google staff address and consumes the temporary password once under concurrency", async () => {
   if (!new URL(process.env.DATABASE_URL ?? "postgresql://localhost/missing").pathname.endsWith("_test")) {
@@ -26,6 +26,10 @@ it("requires a verified Google staff address and consumes the temporary password
       data: { identityId: identity.id, authProvider: "google.com", roleId: ordinary.id } });
     await expect(issueGoogleStaffTemporaryPassword(identity.id)).rejects.toThrow();
     await db.accountIdentity.update({ where: { id: identity.id }, data: { localEmailVerifiedAt: new Date() } });
+    const where = { id: setup.user.id, tenantId: setup.user.tenantId };
+    await db.user.update({ where, data: { authProvider: "password" } });
+    await expect(issueGoogleStaffTemporaryPassword(identity.id)).rejects.toThrow();
+    await db.user.update({ where, data: { authProvider: "google.com" } });
     const { password } = await issueGoogleStaffTemporaryPassword(identity.id);
     const firstLogin = await loginWithStaffPassword({ email, password });
     expect(firstLogin).toEqual({ token: undefined, result: { next: "change_password", enrollment: null } });
@@ -33,12 +37,12 @@ it("requires a verified Google staff address and consumes the temporary password
     await expect(loginWithStaffPassword({ email, password: "incorrect-fixture-password" })).rejects.toThrow();
     const newPasswords = ["Fixture-owner-password-one", "Fixture-owner-password-two"];
     const attempts = await Promise.allSettled(newPasswords.map(newPassword =>
-      replaceGoogleStaffTemporaryPassword({ email, temporaryPassword: password, newPassword })));
+      replaceStaffTemporaryPassword({ email, temporaryPassword: password, newPassword })));
     expect(attempts.filter(attempt => attempt.status === "fulfilled")).toHaveLength(1);
     const account = await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } });
     expect(account.localTemporaryPasswordExpiresAt).toBeNull();
     expect(await bcrypt.compare(newPasswords[attempts.findIndex(attempt => attempt.status === "fulfilled")]!, account.localPasswordHash!)).toBe(true);
-    await expect(replaceGoogleStaffTemporaryPassword({ email, temporaryPassword: password, newPassword: newPasswords[0] })).rejects.toThrow();
+    await expect(replaceStaffTemporaryPassword({ email, temporaryPassword: password, newPassword: newPasswords[0] })).rejects.toThrow();
     await expect(issueGoogleStaffTemporaryPassword(identity.id)).rejects.toThrow();
   } finally {
     await db.tenant.delete({ where: { id: setup.user.tenantId } });

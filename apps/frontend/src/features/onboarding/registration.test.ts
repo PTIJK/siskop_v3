@@ -70,7 +70,6 @@ const form = (over: Partial<RegistrationForm> = {}): RegistrationForm => ({
   city: " Surabaya ",
   unitType: "KSP",
   adminName: "Budi Santoso",
-  method: "password",
   email: "budi@koperasi.id",
   password: "rumput awan layar",
   confirmPassword: "rumput awan layar",
@@ -236,7 +235,6 @@ describe("stepProblems", () => {
     expect(stepProblems(4, form({ email: "bukan-email" }), ok)).toContain("Email pengelola tidak valid.");
     expect(stepProblems(4, form({ password: "pendek", confirmPassword: "pendek" }), ok)).toContain("Kata sandi minimal 15 karakter.");
     expect(stepProblems(4, form({ confirmPassword: "lain-lain-123" }), ok)).toContain("Konfirmasi kata sandi belum cocok.");
-    expect(stepProblems(4, form({ method: "google", email: "", password: "", confirmPassword: "" }), ok)).toEqual([]);
   });
 });
 

@@ -109,7 +109,7 @@ export function firebaseError(error: unknown): string | null {
   const messages: Record<string, string> = {
     "auth/invalid-verification-code": "Kode tidak cocok. Gunakan kode terbaru dari aplikasi autentikator.",
     "auth/code-expired": "Kode kedaluwarsa. Gunakan kode terbaru dari aplikasi autentikator.",
-    "auth/invalid-credential": "Email atau kata sandi tidak cocok. Gunakan metode masuk saat mendaftar.",
+    "auth/invalid-credential": "Email atau kata sandi tidak cocok.",
     "auth/wrong-password": "Email atau kata sandi tidak cocok.",
     "auth/user-not-found": "Email atau kata sandi tidak cocok.",
     "auth/weak-password": "Kata sandi belum memenuhi persyaratan keamanan. Coba kata sandi yang lebih panjang.",

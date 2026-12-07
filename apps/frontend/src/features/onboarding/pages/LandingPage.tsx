@@ -20,7 +20,6 @@ import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
 import { formatTaxRate, packagesForBillingCycle, recalledReferral, referralLink, registrationBillingCycle, rememberReferral } from "../registration";
-import "../landing.css";
 
 const valuePillars = [
   {

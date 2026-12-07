@@ -5,7 +5,6 @@ import { buildFeatureRows, toggleCustomFeature } from "@/lib/featureTree";
 import { rupiah } from "../api";
 import { formatTaxRate, requiredCustomFeatures, unitAllowed, UNIT_CHOICES, type UnitChoiceType } from "../registration";
 import { LandingPackageCard } from "./LandingPackageCard";
-import "../landing.css";
 
 type Package = PublicPricingCatalog["packages"][number];
 

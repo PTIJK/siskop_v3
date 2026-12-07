@@ -4,18 +4,24 @@ import path from 'node:path';
 import { createTenantWeb } from './server.mjs';
 
 const env = process.env;
+const firebaseDisabled = env.FIREBASE_AUTH_DISABLED === 'true';
+const authConfigured = firebaseDisabled
+  ? env.NEXKOP_LOCAL_ACCOUNTS_ENABLED === 'true' && env.STAFF_LOCAL_PASSWORD_ENABLED === 'true' &&
+    env.FIREBASE_ACCOUNT_PROVISIONING_ENABLED !== 'true' && !env.STAFF_PASSWORD_MIGRATION_API_KEY &&
+    !env.FIREBASE_PROJECT_ID && !env.GOOGLE_APPLICATION_CREDENTIALS
+  : env.FIREBASE_PROJECT_ID === 'siskop-d0f8c' && Boolean(env.GOOGLE_APPLICATION_CREDENTIALS);
 const database = new URL(env.DATABASE_URL ?? '');
 const privateDatabase = database.protocol === 'postgresql:' && database.hostname === 'postgres' &&
   database.pathname === '/nexkop_production' && database.username === 'siskop_runtime';
 if (env.NODE_ENV !== 'production' || env.SISKOP_HOSTING !== 'hostinger-production' ||
     env.PUBLIC_APP_URL !== 'https://nexkop.id' || env.TENANT_BASE_DOMAIN !== 'nexkop.id' ||
     env.TENANT_DOMAINS_ENABLED !== 'true' || env.FIREBASE_AUTH_EMULATOR_HOST || !privateDatabase ||
-    env.FIREBASE_PROJECT_ID !== 'siskop-d0f8c' || !env.GOOGLE_APPLICATION_CREDENTIALS || !env.SISKOP_RELEASE_ID ||
+    !authConfigured || !env.SISKOP_RELEASE_ID ||
     [env.TENANT_GATEWAY_SECRET, env.JWT_SECRET, env.JWT_REFRESH_SECRET, env.SCHEDULER_SECRET].some(value => !value || value.length < 32) ||
-    (env.STORAGE_DRIVER !== 'gcs' && !(env.STORAGE_DRIVER === 'local' && env.STORAGE_PATH === '/srv/uploads'))) {
+    (env.STORAGE_DRIVER !== 'local' || env.STORAGE_PATH !== '/srv/uploads')) {
   throw new Error('Hostinger production runtime configuration is incomplete');
 }
-await access(env.GOOGLE_APPLICATION_CREDENTIALS);
+if (!firebaseDisabled) await access(env.GOOGLE_APPLICATION_CREDENTIALS);
 
 const { createApp } = await import('../../apps/backend/dist/app.js');
 const { db } = await import('../../apps/backend/dist/lib/db.js');

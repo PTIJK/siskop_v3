@@ -1,3 +1,4 @@
+import { useTenantAccessConfig } from "@/features/tenant-access/api";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthenticatorCancelled, useAuthenticator } from "../components/useAuthenticator";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -12,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuthMethodSwitch } from "../components/AuthMethodSwitch";
 import { DocumentAutofill } from "../components/DocumentAutofill";
 import { PackagePicker, QuoteSummary } from "../components/PackagePicker";
 import { track } from "@/lib/analytics";
@@ -40,7 +40,7 @@ import {
 const STEPS = ["Data koperasi", "Akun pengurus", "Konfirmasi"] as const;
 const STEP_COPY = [
   { title: "Daftarkan koperasi Anda", description: "Isi data sesuai dokumen koperasi. Anda bisa mulai dari foto sertifikat NIK." },
-  { title: "Siapkan akun pengurus", description: "Pilih cara masuk dan lengkapi identitas pengurus." },
+  { title: "Siapkan akun pengurus", description: "Lengkapi identitas pengurus dan buat kata sandi akun NexKop." },
   { title: "Periksa sebelum mendaftar", description: "Tinjau data koperasi, akun pengurus, dan paket yang Anda pilih." }
 ] as const;
 type Step = 1 | 2 | 3;
@@ -55,7 +55,6 @@ const EMPTY: RegistrationForm = {
   city: "",
   unitType: "KSP",
   adminName: "",
-  method: "password",
   email: "",
   password: "",
   confirmPassword: "",
@@ -95,7 +94,7 @@ function WizardSteps({ active }: { active: number }) {
   );
 }
 
-function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: ReturnType<typeof parseDeepLink> }) {
+function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link: ReturnType<typeof parseDeepLink>; native: boolean }) {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<RegistrationForm>(() => ({ ...EMPTY, referralCode: displayReferralCode(link.referralCode ?? recalledReferral()) }));
@@ -116,6 +115,9 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
   const [selection, setSelection] = useState<PricingSelection>(() => startingSelection(catalog, link));
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const [emailChallenge, setEmailChallenge] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [sendingCode, setSendingCode] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -206,6 +208,21 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
 
   const authenticator = useAuthenticator();
 
+  async function sendEmailCode() {
+    if (sendingCode) return;
+    setSendingCode(true);
+    setError("");
+    try {
+      const reply = await onboardingApi<{ challenge: string }>("/registration-email", { email: form.email.trim() });
+      setEmailChallenge(reply.challenge);
+      setEmailCode("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSendingCode(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -215,6 +232,10 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
       if (step === 1 && cooperativeNik && !cooperativeNikValid) {
         setCooperativeNikTouched(true);
         found.unshift("Masukkan 13 digit NIK koperasi atau kosongkan kolom ini.");
+      }
+      if (step === 2 && native) {
+        if (!emailChallenge || !/^[A-F0-9]{12}$/i.test(emailCode.trim())) found.push("Kirim dan masukkan kode verifikasi email.");
+        if (new TextEncoder().encode(form.password).length > 72) found.push("Kata sandi terlalu panjang.");
       }
       if (step === 2 && nikInvalid) found.unshift("Masukkan 16 digit NIK pengurus atau kosongkan kolom ini.");
       if (found.length) setProblems(found);
@@ -229,9 +250,11 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     setPending(true);
     submitting.current = true;
     try {
-      const idToken = await authenticator.token(form.method, form.email.trim(), form.password, true);
+      const proof = native
+        ? { email: form.email.trim(), password: form.password, challenge: emailChallenge, code: emailCode.trim() }
+        : await authenticator.token("password", form.email.trim(), form.password, true);
       const registration = await onboardingApi<RegistrationStatus>("/register", {
-        ...buildRegistration({ ...form, type: operationType }, selection, idToken),
+        ...buildRegistration({ ...form, type: operationType }, selection, proof),
         ...(cooperativeNik ? { cooperativeNik } : {})
       });
       track("form_submit", { form: "register", package: selection.packageCode });
@@ -239,7 +262,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
     } catch (err) {
       if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? errorMessage(err));
     } finally {
-      await clearFirebaseIdentity();
+      if (!native) await clearFirebaseIdentity();
       setPending(false);
       submitting.current = false;
     }
@@ -414,36 +437,38 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                     {nikTouched && nikInvalid ? "NIK harus terdiri dari 16 digit angka." : "Pengecekan format dilakukan di perangkat Anda. NIK tidak dikirim."}
                   </p>
                 </div>
-                <h2 className='registration-section-title field-wide'>Cara masuk</h2>
+                <h2 className='registration-section-title field-wide'>Email dan kata sandi</h2>
                 <div className='field field-wide'>
-                  <AuthMethodSwitch value={form.method} onChange={(m) => set("method", m)} disabled={pending} />
-                  {form.method === "google" ? <p className='form-note'>Pilih akun Google saat mengirim pendaftaran.</p> : null}
+                  <Label htmlFor='adminEmail'>Email pengurus</Label>
+                  <Input id='adminEmail' type='email' value={form.email} maxLength={254} autoComplete='email' disabled={sendingCode}
+                    onChange={(e) => { set("email", e.target.value); setEmailChallenge(""); setEmailCode(""); }} />
+                  {native && <Button type='button' variant='outline' disabled={!form.email.trim() || sendingCode} onClick={() => void sendEmailCode()}>
+                    {sendingCode ? "Mengirim…" : emailChallenge ? "Kirim ulang kode" : "Kirim kode verifikasi"}
+                  </Button>}
+                  {native && error && <p role='alert' className='form-error'>{error}</p>}
                 </div>
-                {form.method === "password" ? (
-                  <>
-                    <div className='field field-wide'>
-                      <Label htmlFor='adminEmail'>Email pengurus</Label>
-                      <Input id='adminEmail' type='email' value={form.email} maxLength={254} autoComplete='email' onChange={(e) => set("email", e.target.value)} />
-                    </div>
-                    <div className='field'>
-                      <Label htmlFor='password'>Kata sandi</Label>
-                      <Input id='password' type='password' value={form.password} autoComplete='new-password'
-                        onChange={(e) => set("password", e.target.value)} />
-                      {form.password !== "" && (
-                        <ul className='grid grid-cols-2 gap-1.5' aria-label='Variasi karakter (opsional)'>
-                          {PASSWORD_VARIETY_TIPS.map(({ label, pattern }) => (
-                            <PasswordCheck key={label} label={label} met={pattern.test(form.password)} />
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <div className='field'>
-                      <Label htmlFor='confirmPassword'>Konfirmasi kata sandi</Label>
-                      <Input id='confirmPassword' type='password' value={form.confirmPassword} autoComplete='new-password'
-                        onChange={(e) => set("confirmPassword", e.target.value)} />
-                    </div>
-                  </>
-                ) : null}
+                {native && emailChallenge && <div className='field field-wide'>
+                  <Label htmlFor='registration-email-code'>Kode verifikasi dari email</Label>
+                  <Input id='registration-email-code' value={emailCode} onChange={e => setEmailCode(e.target.value)}
+                    maxLength={12} autoComplete='one-time-code' />
+                </div>}
+                <div className='field'>
+                  <Label htmlFor='password'>Kata sandi</Label>
+                  <Input id='password' type='password' value={form.password} autoComplete='new-password'
+                    onChange={(e) => set("password", e.target.value)} />
+                  {form.password !== "" && (
+                    <ul className='grid grid-cols-2 gap-1.5' aria-label='Variasi karakter (opsional)'>
+                      {PASSWORD_VARIETY_TIPS.map(({ label, pattern }) => (
+                        <PasswordCheck key={label} label={label} met={pattern.test(form.password)} />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className='field'>
+                  <Label htmlFor='confirmPassword'>Konfirmasi kata sandi</Label>
+                  <Input id='confirmPassword' type='password' value={form.confirmPassword} autoComplete='new-password'
+                    onChange={(e) => set("confirmPassword", e.target.value)} />
+                </div>
               </div>
             ) : null}
 
@@ -472,7 +497,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
                     <Button type='button' variant='outline' aria-label='Ubah akun pengurus' onClick={() => editDetails(2)}>Ubah</Button>
                   </div>
                   <p className='confirmation-name'>{form.adminName}</p>
-                  <p className='confirmation-contact'>{form.method === "password" ? form.email : "Masuk dengan Google"}</p>
+                  <p className='confirmation-contact'>{form.email}</p>
                 </section>
                 <section className='confirmation-section' aria-labelledby='review-edit-package'>
                   <div className='confirmation-section-head'>
@@ -535,6 +560,7 @@ function Wizard({ catalog, link }: { catalog: PublicPricingCatalog; link: Return
 export default function RegisterPage() {
   const [search] = useSearchParams();
   const catalog = usePublicPricing();
+  const access = useTenantAccessConfig();
   const availableCatalog = catalog.data && {
     ...catalog.data,
     packages: packagesForBillingCycle(catalog.data, registrationBillingCycle(catalog.data))
@@ -542,13 +568,13 @@ export default function RegisterPage() {
   return (
     <MarketingShell>
       <main id='main-content' className='registration content-width'>
-        {catalog.isPending ? (
+        {catalog.isPending || access.isPending ? (
           <Skeleton className='h-96 w-full' />
-        ) : catalog.isError ? (
+        ) : catalog.isError || access.isError ? (
           <div className='catalog-empty'>
             <h1>Paket belum dapat dimuat.</h1>
-            <p>{errorMessage(catalog.error)}</p>
-            <Button onClick={() => void catalog.refetch()}>Coba lagi</Button>
+            <p>{errorMessage(catalog.error ?? access.error)}</p>
+            <Button onClick={() => { void catalog.refetch(); void access.refetch(); }}>Coba lagi</Button>
           </div>
         ) : !availableCatalog?.packages.length || !availableCatalog.settings.enabledCycles.length ? (
           <div className='catalog-empty'>
@@ -557,7 +583,7 @@ export default function RegisterPage() {
             <Link to='/'>Kembali ke beranda</Link>
           </div>
         ) : (
-          <Wizard catalog={availableCatalog} link={parseDeepLink(search, availableCatalog)} />
+          <Wizard catalog={availableCatalog} link={parseDeepLink(search, availableCatalog)} native={access.data?.localAccounts === true} />
         )}
       </main>
     </MarketingShell>

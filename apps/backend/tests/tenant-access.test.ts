@@ -1,6 +1,6 @@
 import express from 'express'
 import { firebaseHosting } from '../src/hosting/firebase.js'
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
@@ -461,6 +461,93 @@ function acceptDirect(body: { attempt: string; code: string }, slug = 'alpha', o
   return request(targetApp).post(acceptPath).set(signed('POST', acceptPath, slug))
     .set('Origin', origin).type('form').send(body)
 }
+describe('email/password migration', () => {
+  const route = '/api/tenant-access/migrate-local-password'
+  const password = 'older-pass'
+  let migrationApp: ReturnType<typeof createApp>
+  const post = (path: string) => request(migrationApp).post(path).set('Origin', central)
+  beforeEach(() => {
+    migrationApp = createApp()
+    vi.stubEnv('SISKOP_HOSTING', 'hostinger-production')
+    vi.stubEnv('STAFF_LOCAL_PASSWORD_ENABLED', 'true')
+    vi.stubEnv('STAFF_PASSWORD_MIGRATION_API_KEY', 'fixture-key')
+    vi.stubEnv('STAFF_PASSWORD_MIGRATION_UIDS', 'person-uid')
+  })
+
+  it('migrates a tenant admin without enrolled or required MFA using the same password and verification status', async () => {
+    const password = 'older-pass-'.repeat(8) + 'last-character-a'
+    const { a, identity } = await fixtures()
+    const idToken = 'fixture-legacy-password-login'
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId },
+      data: { authProvider: 'password', passwordHash: null } })
+    const proof = { uid: identity.firebaseUid, email: a.user.email, provider: 'password' as const,
+      emailVerified: false, authTime: Math.floor(Date.now() / 1000), firebaseMfa: false }
+    vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce(proof).mockResolvedValueOnce(proof)
+      .mockResolvedValueOnce(proof).mockResolvedValueOnce(proof).mockResolvedValueOnce(proof)
+    const upstream = vi.fn(async (_url: URL, init: RequestInit) =>
+      JSON.parse(String(init.body)).password === password
+        ? Response.json({ localId: identity.firebaseUid, email: a.user.email, idToken: 'checked-password' })
+        : new Response(null, { status: 400 }))
+    vi.stubGlobal('fetch', upstream)
+    try {
+      vi.stubEnv('STAFF_PASSWORD_MIGRATION_UIDS', 'different-uid')
+      expect((await post(route).send({ idToken, password })).body.data.next).toBe('legacy_login')
+      expect(upstream).not.toHaveBeenCalled()
+      vi.stubEnv('STAFF_PASSWORD_MIGRATION_UIDS', identity.firebaseUid)
+      expect((await post(route).send({ idToken, password: 'wrong-password' })).status).toBe(401)
+      expect((await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } })).localPasswordHash).toBeNull()
+      const migrated = await post(route).send({ idToken, password })
+      expect(migrated.body.data).toMatchObject({ next: 'tenant_redirect', recoveryCodes: [] })
+      const stored = await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } })
+      expect(stored.localEmailVerifiedAt).toBeNull()
+      expect(stored.localTemporaryPasswordExpiresAt).toBeNull()
+      expect(await acceptDirect(await directTicket(migrated))).toHaveProperty('status', 303)
+      expect((await post('/api/tenant-access/local-login').send({ email: a.user.email, password })).status).toBe(200)
+      expect((await post('/api/tenant-access/local-login').send({ email: a.user.email, password: password + 'b' })).status).toBe(401)
+      expect((await post('/api/tenant-access/login').send({ idToken })).status).toBe(401)
+      expect((await post(route).send({ idToken, password })).body.data.next).toBe('legacy_login')
+      expect(upstream).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }, 20_000)
+
+  it('keeps both factors required for a password-based platform administrator', async () => {
+    vi.stubEnv('STAFF_LOCAL_TOTP_KEY', Buffer.alloc(32, 17).toString('base64url'))
+    const { a, identity } = await fixtures()
+    const idToken = 'fixture-legacy-platform-admin-login'
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId },
+      data: { authProvider: 'password', isPlatformAdmin: true, passwordHash: null } })
+    const identityProof = {
+      uid: identity.firebaseUid, email: a.user.email, provider: 'password' as const,
+      emailVerified: false, authTime: Math.floor(Date.now() / 1000)
+    }
+    vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({ ...identityProof, firebaseMfa: false })
+      .mockResolvedValueOnce({ ...identityProof, firebaseMfa: true })
+      .mockResolvedValueOnce({ ...identityProof, firebaseMfa: true })
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ localId: identity.firebaseUid, mfaPendingCredential: 'existing-factor' })))
+    try {
+      expect((await post(route).send({ idToken, password })).status).toBe(401)
+      const pending = await post(route).send({ idToken, password })
+      expect(pending.body.data.next).toBe('setup_authenticator')
+      expect(await db.identitySession.count({ where: { identityId: identity.id } })).toBe(0)
+      expect((await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } })).localPasswordHash).toBeNull()
+      const { challenge } = pending.body.data.enrollment
+      const binding = 'staff-migration:' + createHash('sha256').update(idToken).update('\0').update(password).digest('hex')
+      const seed = openTotp(challenge, `enroll:${identity.id}:${binding}`).subarray(8)
+      const code = totpAt(seed, Math.floor(Date.now() / 30_000))
+      const activated = await post(route).send({ idToken, password, enrollment: { challenge, code } })
+      expect(activated.body.data).toMatchObject({ next: 'dashboard', session: { user: { localAuthenticator: true } } })
+      expect(activated.body.data.recoveryCodes).toHaveLength(5)
+      expect((await post('/api/tenant-access/local-login').send({ email: a.user.email, password })).body.data)
+        .toEqual({ next: 'authenticator_code' })
+      expect((await post('/api/tenant-access/local-login').send({ email: a.user.email, password, code })).status).toBe(401)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }, 20_000)
+})
+
 describe('direct staff handoff', () => {
   it('enrolls a privileged local staff authenticator and consumes each code and financial proof once', async () => {
     vi.stubEnv('SISKOP_HOSTING', 'hostinger-production')

@@ -1,35 +1,65 @@
-"""Encrypt Hostinger production backups and send them to the private write-only prefix."""
+"""Encrypt Hostinger production backups and send them to a private Cloudflare R2 bucket."""
 import argparse
 from datetime import datetime, timezone
 import fcntl
 import json
+import os
 from pathlib import Path
+import re
 from secrets import token_hex
 import subprocess
-import sys
 
 from pg_backup import digest, export
 from restore import ROOT, DATABASE, CONTAINER, guard
 
-sys.path.append('/srv/nexcoop/qa')
-import ops as transport
-from google.auth.transport.requests import AuthorizedSession
-from google.oauth2.service_account import Credentials
-
-
 PREFIX = 'hostinger/production/'
-transport.PREFIX = PREFIX
 
 
-def client():
-    path = ROOT / 'secrets/google-backup.json'
+def backup_target():
+    path = ROOT / 'secrets/r2-backup.json'
     if path.resolve() != path or path.stat().st_uid != 0 or path.stat().st_mode & 0o077:
         raise ValueError('Backup credential is not private')
-    info = json.loads(path.read_text())
-    if info['project_id'] != 'siskop-d0f8c' or info['client_email'] != 'nexkop-hostinger-backup@siskop-d0f8c.iam.gserviceaccount.com':
-        raise ValueError('Unexpected backup identity')
-    return AuthorizedSession(Credentials.from_service_account_info(info,
-        scopes=['https://www.googleapis.com/auth/devstorage.read_write']))
+    config = json.loads(path.read_text())
+    if not re.fullmatch(r'https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com', config['endpoint']):
+        raise ValueError('Invalid R2 backup endpoint')
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', config['bucket']):
+        raise ValueError('Invalid R2 backup bucket')
+    if not config['access_key_id'] or not config['secret_access_key']:
+        raise ValueError('Backup credentials are incomplete')
+    return config
+
+
+def upload(config, source, key):
+    sha256 = digest(source)
+    env = {
+        'PATH': '/usr/local/bin:/usr/bin:/bin',
+        'AWS_ACCESS_KEY_ID': config['access_key_id'],
+        'AWS_SECRET_ACCESS_KEY': config['secret_access_key'],
+        'AWS_DEFAULT_REGION': 'auto',
+        'AWS_CONFIG_FILE': '/dev/null',
+        'AWS_SHARED_CREDENTIALS_FILE': '/dev/null',
+        'AWS_EC2_METADATA_DISABLED': 'true',
+        'AWS_PAGER': '',
+        'AWS_REQUEST_CHECKSUM_CALCULATION': 'when_required',
+        'AWS_RESPONSE_CHECKSUM_VALIDATION': 'when_required',
+    }
+    command = ['aws', '--endpoint-url', config['endpoint'], '--no-cli-pager']
+    bucket = config['bucket']
+    subprocess.run([*command, 's3', 'cp', str(source), f's3://{bucket}/{key}',
+        '--metadata', f'sha256={sha256}', '--only-show-errors'],
+        env=env, check=True, capture_output=True, timeout=1200)
+    remote = subprocess.run([*command, 's3api', 'head-object', '--bucket', bucket, '--key', key],
+        env=env, check=True, capture_output=True, timeout=30)
+    info = json.loads(remote.stdout)
+    if info.get('ContentLength') != source.stat().st_size or info.get('Metadata', {}).get('sha256') != sha256:
+        raise ValueError('Uploaded backup metadata does not match the local archive')
+    return {'key': key, 'size': source.stat().st_size, 'sha256': sha256}
+
+
+def private_json(path, value):
+    pending = path.with_suffix('.tmp')
+    pending.write_text(json.dumps(value) + '\n')
+    pending.replace(path)
 
 
 def encrypt(source, destination):
@@ -40,9 +70,12 @@ def encrypt(source, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--probe', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--probe', action='store_true')
+    modes.add_argument('--rehearsal', action='store_true')
     args = parser.parse_args()
     guard(require_app_stopped=False)
+    config = backup_target()
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + token_hex(4)
     backups = ROOT / 'backups'
     with (backups / '.lock').open('w') as lock:
@@ -71,20 +104,18 @@ def main():
             files = ['siskop.dump.cms', 'manifest.json.cms', 'uploads.tar.cms']
             (folder / 'checksums.json').write_text(json.dumps({name: digest(folder / name) for name in files}) + '\n')
             files.append('checksums.json')
-            kind = 'hourly'
-        with client() as session:
-            objects = [transport.upload(session, folder / name, PREFIX + kind + '/' + stamp + '/' + name) for name in files]
-        report = {'kind': kind, 'objects': objects}
-        transport.private_json(folder / 'uploaded.json', report)
-        if not args.probe:
-            transport.private_json(backups / 'last-success.json', report)
+            kind = 'rehearsal' if args.rehearsal else 'hourly'
+        objects = [upload(config, folder / name, f"{PREFIX}{kind}/{stamp}/{name}") for name in files]
+        report = {'provider': 'r2', 'bucket': config['bucket'], 'kind': kind, 'objects': objects}
+        private_json(folder / 'uploaded.json', report)
+        if kind == 'hourly':
+            private_json(backups / 'last-success.json', report)
         print(json.dumps(report))
 
 
 if __name__ == '__main__':
-    import os
     os.umask(0o077)
     try:
         main()
     except Exception as error:
-        raise SystemExit(f'Production backup stopped: {error}') from None
+        raise SystemExit(f'Production backup stopped: {type(error).__name__}') from None

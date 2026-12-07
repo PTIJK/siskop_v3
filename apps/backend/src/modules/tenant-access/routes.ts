@@ -4,8 +4,11 @@ import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, forbidden } from '../../lib/errors.js'
 import { limiter } from '../../lib/public-guards.js'
-import { beginGoogleStaffAuthenticatorRecovery, completeGoogleStaffAuthenticatorRecovery, enrollGoogleStaffAuthenticator,
+import { beginStaffAuthenticatorRecovery, completeStaffAuthenticatorRecovery, enrollStaffAuthenticator,
   staffLocalPasswordEnabled, staffLocalTotpEnabled } from '../auth/staff-password-activation.js'
+import { localAccountsEnabled } from '../auth/local-account-email.js'
+import { completeLocalPasswordReset, requestLocalPasswordReset } from '../auth/local-password-reset.js'
+import { staffPasswordMigrationEnabled } from '../auth/staff-password-migration.js'
 import { clearRefreshCookie, setRefreshCookie } from '../auth/refresh-cookie.js'
 import { setRegistrationCookie } from '../onboarding/cookie.js'
 import { centralUrl, selectionEnabled } from './config.js'
@@ -14,6 +17,7 @@ import {
   login,
   loginWithStaffPassword,
   activateAndLoginWithStaffPassword,
+  migrateAndLoginWithStaffPassword,
   memberships,
   selectTenant,
   startAttempt,
@@ -23,7 +27,7 @@ import {
   acceptDirectTicket,
   logout
 } from './service.js'
-import { acceptInvitation } from './invitations.js'
+import { acceptInvitation, acceptLocalInvitation, sendLocalInvitation } from './invitations.js'
 import { sendHandoffForm, sendHandoffError } from './handoff-html.js'
 
 const NAME = 'siskop_identity'
@@ -57,7 +61,10 @@ export function tenantAccessRoutes() {
   })
   router.get('/config', (_req, res) =>
     result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl(),
-      ...(staffLocalPasswordEnabled() ? { localStaffPassword: true, localStaffTotp: staffLocalTotpEnabled() } : {}) })
+      ...(staffLocalPasswordEnabled() ? { localStaffPassword: true, localStaffTotp: staffLocalTotpEnabled() } : {}),
+      ...(staffPasswordMigrationEnabled() ? { staffPasswordMigration: true } : {}),
+      ...(localAccountsEnabled() ? { localAccounts: true } : {}),
+      ...(process.env.FIREBASE_AUTH_DISABLED === 'true' ? { legacyFirebase: false } : {}) })
   )
   router.use((_req, _res, next) => {
     if (!selectionEnabled()) return next(forbidden('Pemilihan koperasi belum diaktifkan.'))
@@ -119,28 +126,45 @@ export function tenantAccessRoutes() {
   router.post('/enroll-local-authenticator', limiter(10, 15 * 60_000), handle(async (req, res) => {
     centralOnly(req)
     if (!staffLocalPasswordEnabled() || !staffLocalTotpEnabled()) throw forbidden('Autentikator staf lokal belum diaktifkan.')
-    result(res, await enrollGoogleStaffAuthenticator(req.body))
+    result(res, await enrollStaffAuthenticator(req.body))
   }))
   const recoveryLimiter = limiter(10, 15 * 60_000)
   router.post('/recover-local-authenticator', recoveryLimiter, handle(async (req, res) => {
     centralOnly(req)
-    result(res, await beginGoogleStaffAuthenticatorRecovery(req.body))
+    result(res, await beginStaffAuthenticatorRecovery(req.body))
   }))
   router.post('/finish-local-authenticator-recovery', recoveryLimiter, handle(async (req, res) => {
     centralOnly(req)
-    result(res, await completeGoogleStaffAuthenticatorRecovery(req.body))
+    result(res, await completeStaffAuthenticatorRecovery(req.body))
   }))
   const localLoginLimiter = limiter(10, 15 * 60_000)
+  router.post('/request-password-reset', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    await requestLocalPasswordReset(req.body)
+    result(res, { accepted: true })
+  }))
+  router.post('/complete-password-reset', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    await completeLocalPasswordReset(req.body)
+    clearRefreshCookie(res)
+    res.clearCookie(NAME, { path: PATH })
+    result(res, { changed: true })
+  }))
+  const passwordMigrationLimiter = limiter(10, 15 * 60_000)
   router.post(
-    ['/login', '/local-login', '/activate-local-password'],
-    (req, res, next) => req.path === '/login' ? next() : localLoginLimiter(req, res, next),
+    ['/login', '/local-login', '/activate-local-password', '/migrate-local-password', '/resume-local-registration'],
+    (req, res, next) => req.path === '/login' ? next()
+      : (req.path === '/migrate-local-password' ? passwordMigrationLimiter : localLoginLimiter)(req, res, next),
     handle(async (req, res) => {
       centralOnly(req)
       await logout(req.cookies[NAME])
       if (req.path === '/activate-local-password' && !staffLocalPasswordEnabled()) throw forbidden('Kata sandi staf lokal belum diaktifkan.')
-      const response = req.path === '/activate-local-password' ? await activateAndLoginWithStaffPassword(req.body)
-        : req.path === '/local-login' ? await loginWithStaffPassword(req.body)
-          : await login(z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body).idToken)
+      const { resumeTenantId, ...resumeCredentials } = req.body ?? {}
+      const response = req.path === '/resume-local-registration'
+        ? await loginWithStaffPassword(resumeCredentials, { tenantId: z.string().cuid().optional().parse(resumeTenantId) })
+        : req.path === '/activate-local-password' ? await activateAndLoginWithStaffPassword(req.body)
+        : req.path === '/migrate-local-password' ? await migrateAndLoginWithStaffPassword(req.body)
+          : req.path === '/local-login' ? await loginWithStaffPassword(req.body)
+            : await login(z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body).idToken)
       const activation = 'recoveryCodes' in response ? { changed: true, recoveryCodes: response.recoveryCodes } : {}
       if (response.result.next !== 'dashboard') clearRefreshCookie(res)
       if (response.token)
@@ -233,6 +257,17 @@ export function tenantAccessRoutes() {
       result(res, { message: 'Keluar berhasil' })
     })
   )
+  router.post('/send-local-invitation', limiter(6, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    const { token } = z.object({ token: z.string().regex(/^[\w-]{43}$/) }).strict().parse(req.body)
+    await sendLocalInvitation(token)
+    result(res, { accepted: true })
+  }))
+  router.post('/accept-local-invitation', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    const { emailToken, password } = z.object({ emailToken: z.string().max(2048), password: z.string().max(72) }).strict().parse(req.body)
+    result(res, await acceptLocalInvitation(emailToken, password))
+  }))
   router.post(
     '/accept-invitation',
     handle(async (req, res) => {

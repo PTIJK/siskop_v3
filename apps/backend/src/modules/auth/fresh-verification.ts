@@ -8,7 +8,7 @@ import { firebaseUidFor } from "../tenant-access/identity.js";
 import jwt from "jsonwebtoken";
 import { createHmac } from "node:crypto";
 import { localTotpKey } from "./local-totp.js";
-import { assertLocalStaffSession, authenticateGoogleStaffPassword } from "./staff-password-activation.js";
+import { assertLocalStaffSession, authenticateStaffPassword } from "./staff-password-activation.js";
 
 const proofSchema = z.string().min(1).max(10000);
 export const approvalProof = z.object({ idToken: proofSchema });
@@ -23,7 +23,7 @@ const signingKey = () => createHmac("sha256", localTotpKey()).update(audience).d
 
 export async function createLocalFinancialProof(input: unknown, email: string, uid: string, passwordVersion: number) {
   const credentials = z.object({ password: z.string(), code: z.string() }).strict().parse(input);
-  const proof = await authenticateGoogleStaffPassword({ email, ...credentials });
+  const proof = await authenticateStaffPassword({ email, ...credentials });
   if (!("uid" in proof) || !proof.firebaseMfa || proof.uid !== uid || proof.localPasswordVersion.getTime() !== passwordVersion)
     throw new AppError(ErrorCode.MFA_REQUIRED, "Masuk kembali dengan autentikator lokal.");
   return localPrefix + jwt.sign({ uid, authTime: proof.authTime, localPasswordVersion: passwordVersion },

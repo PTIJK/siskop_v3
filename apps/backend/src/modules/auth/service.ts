@@ -77,7 +77,7 @@ function issue(claims: AuthClaims, firebaseAuthTime?: number, localPasswordVersi
 export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean, localPasswordVersion?: Date): Promise<Session> {
   const role = deriveUserRole(user);
   const permissions = user.role.permissions as unknown as Permissions;
-  await assertStaffMfa(role, permissions, firebaseMfa, localPasswordVersion !== undefined);
+  await assertStaffMfa(role, permissions, firebaseMfa, localPasswordVersion !== undefined && user.authProvider === "google.com");
   const unitIds = user.isPlatformAdmin ? [] : await getEffectiveUnitIds(user.id, user.tenantId);
   if (!user.isPlatformAdmin && unitIds.length === 0) {
     throw unauthorized("Account is not assigned to any unit");

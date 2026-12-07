@@ -14,7 +14,7 @@ import { accountIndex, targetNet } from "./validate.js";
 
 export interface MigrationContext {
   /** New tenant: user fields for the first admin (id, email, passwordHash, ...). Preview passes a local stub. Omit when `target` is set. */
-  identity?: { id: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
+  identity?: { id: string; identityId?: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
   /** Existing, empty tenant to load into: no tenant, admin or COA is created. `adminUserId` is one of its own users (rows need a createdBy). */
   target?: { tenantId: string; adminUserId: string };
   requestId: string;
