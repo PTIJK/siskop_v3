@@ -1,6 +1,4 @@
--- Run in Cloud SQL Studio: siskop-staging instance, postgres database.
 -- Read-only: latest 200 registrations with a verified onboarding payment.
--- Current staging payments are Xendit sandbox payments.
 -- The app stores paidAt as a UTC timestamp; display it in Jakarta time (WIB).
 -- Xendit's Reference is CheckoutAttempt.id, not the user ID.
 -- Show the latest completed attempt for each paid registration.

@@ -200,7 +200,7 @@ From the repository root, with dependencies installed and Prisma generated:
 
 ```sh
 bash infra/tenant-web/verify-local.sh
-python3.11 -m unittest discover -s infra/firebase/tests
+node --test infra/tenant-web/server.test.mjs
 ```
 
 For a browser preview, run these in separate terminals:
@@ -230,20 +230,9 @@ An emulator Google flow does not replace a real hosted Google sign-in test.
 
 ## Deployment and activation
 
-The `main` trigger already uses `_TENANT_HOSTING=true` with `siskop-ci-smoke` as
-the smoke tenant. Cloud Build updates the Contabo API and PostgreSQL first,
-publishes Firebase App Hosting `siskop-tenants` in `asia-southeast1`, then
-publishes central Firebase Hosting. The release coordinator fills the API
-origin in `apphosting.yaml` and publishes the prebuilt browser assets. Use the
-[deployment runbook](../infra/firebase/CONTINUOUS-DEPLOYMENT.md) for the release
-sequence, smoke checks and recovery after a partial rollout.
+GitHub Actions deploys the central site and tenant gateway to Hostinger from `main`. Production uses `nexkop.id` and `<slug>.nexkop.id`. The gateway forwards signed workspace requests to the local API, and tenant login uses NexKop credentials.
 
-For DNS changes, use the [DNS record sheet](tenant-domain-dns.md) and check
-`node infra/tenant-web/domain-setup.mjs status` for `HOST_ACTIVE`,
-`OWNERSHIP_ACTIVE` and `CERT_ACTIVE`. First-time setup uses
-`infra/tenant-web/setup-access.mjs` to configure the runtime binding, Firebase
-Auth namespace and source bucket access. Coordinate any `TENANT_GATEWAY_SECRET`
-rotation between App Hosting and Contabo. The secret belongs in runtime configuration.
+See the [Hostinger runbook](../infra/hostinger/production/README.md) and the [tenant DNS guide](tenant-domain-dns.md). Keep the gateway signing secret in runtime configuration.
 
 Validate tenant-domain changes with two active test tenants. Check both login
 providers, session isolation after reload, cross-tenant access denial, member

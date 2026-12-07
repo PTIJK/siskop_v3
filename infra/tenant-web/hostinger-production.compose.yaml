@@ -43,7 +43,8 @@ services:
       TENANT_BASE_DOMAIN: nexkop.id
       TENANT_DOMAINS_ENABLED: 'true'
       TENANT_LOGIN_SELECTION_ENABLED: 'true'
-      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-runtime.json
+      FIREBASE_AUTH_DISABLED: 'true'
+      FIREBASE_ACCOUNT_PROVISIONING_ENABLED: 'false'
       TENANT_STATIC_DIR: /app/infra/tenant-web/static
       STORAGE_DRIVER: local
       STORAGE_PATH: /srv/uploads
@@ -52,7 +53,6 @@ services:
     volumes:
       - /srv/nexcoop/production/web:/app/infra/tenant-web:ro
       - /srv/nexcoop/production/uploads:/srv/uploads
-      - /srv/nexcoop/production/secrets/google-runtime.json:/run/secrets/google-runtime.json:ro
     tmpfs: ['/tmp:size=256m,uid=1000,gid=1000']
     networks: [database, egress]
     mem_limit: 1g

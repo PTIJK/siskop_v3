@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { Permissions } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { deriveUserRole } from "../../lib/user-mapper.js";
@@ -80,52 +79,4 @@ export async function importAllowlistedStaffPasswords(
   });
 
   return { eligible: accounts.length, existing: accounts.length - changes.length, imported: apply ? changes.length : 0 };
-}
-
-
-/** The operator credential is confined to this operation and output contains only counts. */
-export async function importFirebaseStaffPasswords(accessToken: string, apply = false) {
-  const uids = new Set(staffRoster());
-  if (process.env.SISKOP_HOSTING !== "hostinger-production" ||
-      process.env.FIREBASE_PROJECT_ID !== "siskop-d0f8c" || uids.size !== 7 || !accessToken || /\s/.test(accessToken))
-    throw new Error("Expected the configured seven-account roster and an operator credential");
-  const api = "https://identitytoolkit.googleapis.com";
-  async function read(path: string, params?: URLSearchParams): Promise<unknown> {
-    const url = new URL(path, api);
-    if (params) url.search = params.toString();
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}`, "X-Goog-User-Project": "siskop-d0f8c" }, redirect: "error", signal: AbortSignal.timeout(10000)
-    });
-    if (!response.ok) throw new Error(`Firebase password export returned HTTP ${response.status}`);
-    return response.json();
-  }
-  const result = z.object({ signIn: z.object({ hashConfig: z.object({ algorithm: z.literal("SCRYPT"), signerKey: z.string().min(1),
-    saltSeparator: z.string().optional(), rounds: z.number(), memoryCost: z.number()
-  }) }) }).safeParse(await read("/admin/v2/projects/siskop-d0f8c/config"));
-  if (!result.success) throw new Error("Firebase password-hash configuration is unavailable to the operator");
-
-  const records: FirebasePasswordExport[] = [];
-  const account = z.object({
-    localId: z.string(), email: z.string().optional(), disabled: z.boolean().optional(), emailVerified: z.boolean().optional(),
-    passwordHash: z.string().optional(), salt: z.string().optional(),
-    providerUserInfo: z.array(z.object({ providerId: z.string() })).default([]), mfaInfo: z.array(z.unknown()).optional()
-  });
-  let pageToken: string | undefined;
-  do {
-    const params = new URLSearchParams({ maxResults: "1000" });
-    if (pageToken) params.set("nextPageToken", pageToken);
-    const page = z.object({ users: z.array(z.unknown()).default([]), nextPageToken: z.string().optional() })
-      .parse(await read("/v1/projects/siskop-d0f8c/accounts:batchGet", params));
-    for (const candidate of page.users) {
-      const id = z.object({ localId: z.string() }).safeParse(candidate);
-      if (!id.success || !uids.has(id.data.localId)) continue;
-      const user = account.parse(candidate);
-      records.push({ uid: user.localId, email: user.email, disabled: user.disabled, emailVerified: user.emailVerified,
-        passwordHash: user.passwordHash === "UkVEQUNURUQ=" ? undefined : user.passwordHash, passwordSalt: user.salt,
-        providerData: user.providerUserInfo, multiFactor: user.mfaInfo ? { enrolledFactors: user.mfaInfo } : undefined });
-    }
-    pageToken = page.nextPageToken;
-  } while (pageToken && records.length < uids.size);
-
-  return importAllowlistedStaffPasswords(records, result.data.signIn.hashConfig, apply);
 }

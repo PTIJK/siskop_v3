@@ -1,6 +1,6 @@
 # SISKOP Contabo migration
 
-**Live:** API and PostgreSQL are now on Contabo. Both SISKOP Supabase projects were deleted at the user’s request; see [retirement status](../../../docs/2026-10-28-supabase-retirement.md). See [completion evidence](../../../docs/2026-10-28-contabo-migration-completion.md) for the successful release, backup/restore evidence and current operations. Earlier sections below record preparation milestones. Automatic main releases use the Contabo path.
+**Live:** API and PostgreSQL are now on Contabo. Both SISKOP Supabase projects were deleted at the user’s request; see [retirement status](../../../docs/2026-10-28-supabase-retirement.md). See [completion evidence](../../../docs/2026-10-28-contabo-migration-completion.md) for the successful release, backup/restore evidence and current operations. Earlier sections below record preparation milestones. NexKop production releases now use the [Hostinger path](../../hostinger/production/README.md).
 
 This directory controls SISKOP only. Never run it from a Sentryx checkout or pass Sentryx container names, credentials, volumes or database URLs.
 
@@ -61,7 +61,6 @@ SISKOP runtime, migration, owner and backup roles are separate. Backend-wide pol
 - `scheduler-identity.ts`: verifies Google identity tokens for the configured audience and exact scheduler service account, in addition to the existing scheduler secret.
 - `upload-storage.ts` and `gcs-uploads.ts`: preserve relative upload URLs using the existing private GCS bucket; local development retains filesystem storage. Both upload paths validate actual file signatures before persisting.
 - `infra/central-gateway/`: fixed-upstream forwarding service with signed requests, cookie/status streaming and no automatic mutation retries. It has no database credentials.
-- `cloudbuild-candidate.yaml`: manual candidate image builds only; it performs no deployment or traffic changes. Production release automation now uses the attested Contabo path; this candidate config remains build-only.
 
 ## Candidate deployment and recovery verified on 28 October 2026
 
