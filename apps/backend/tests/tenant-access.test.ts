@@ -9,6 +9,11 @@ import { inviteMembership, acceptInvitation } from '../src/modules/tenant-access
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
 import { registerTenant } from '../src/modules/auth/service.js'
 import { unauthorized } from '../src/lib/errors.js'
+import { issueGoogleStaffTemporaryPassword } from '../src/modules/auth/staff-password-activation.js'
+import { openTotp, totpAt } from '../src/modules/auth/local-totp.js'
+import { verifyAccessToken } from '../src/middleware/auth.js'
+import { verifyFinancialActor } from '../src/modules/financial-approval/service.js'
+import { consumeVerification } from '../src/modules/auth/fresh-verification.js'
 
 vi.mock('../src/modules/onboarding/firebase.js', () => ({
   verifyFirebaseIdentity: vi.fn(async (uid: string) => ({
@@ -457,6 +462,120 @@ function acceptDirect(body: { attempt: string; code: string }, slug = 'alpha', o
     .set('Origin', origin).type('form').send(body)
 }
 describe('direct staff handoff', () => {
+  it('enrolls a privileged local staff authenticator and consumes each code and financial proof once', async () => {
+    vi.stubEnv('SISKOP_HOSTING', 'hostinger-production')
+    vi.stubEnv('STAFF_LOCAL_PASSWORD_ENABLED', 'true')
+    vi.stubEnv('STAFF_LOCAL_TOTP_KEY', Buffer.alloc(32, 17).toString('base64url'))
+    const { a, identity } = await fixtures()
+    vi.stubEnv('STAFF_MFA_REQUIRED', 'true')
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { authProvider: 'google.com' } })
+    await db.accountIdentity.update({ where: { id: identity.id }, data: { localEmail: a.user.email, localEmailVerifiedAt: new Date() } })
+    const { password: temporaryPassword } = await issueGoogleStaffTemporaryPassword(identity.id)
+    const temporary = { email: a.user.email, temporaryPassword }
+    const enrolled = await request(app).post('/api/tenant-access/enroll-local-authenticator').set('Origin', central).send(temporary)
+    expect(enrolled.status).toBe(200)
+    const { challenge, url } = enrolled.body.data
+    expect(url).toMatch(/^otpauth:\/\/totp\//)
+    const stored = await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } })
+    expect(stored.localTotpSecret).toBeNull()
+    const seed = openTotp(challenge, `enroll:${identity.id}:${stored.localPasswordHash}`).subarray(8)
+    const password = 'fixture-privileged-staff-password'
+    const step = Math.floor(Date.now() / 30_000)
+    const time = vi.spyOn(Date, 'now').mockReturnValue(step * 30_000 + 1_000)
+    try {
+      const activated = await request(app).post('/api/tenant-access/activate-local-password').set('Origin', central)
+        .send({ ...temporary, newPassword: password, enrollment: { challenge, code: totpAt(seed, step) } })
+      expect(activated.status).toBe(200)
+      const recoveryCodes = activated.body.data.recoveryCodes as string[]
+      expect(recoveryCodes).toHaveLength(5)
+      const signIn = (code: string) => request(app).post('/api/tenant-access/local-login').set('Origin', central)
+        .send({ email: a.user.email, password, code })
+      expect((await signIn(totpAt(seed, step))).status).toBe(401)
+      time.mockReturnValue((step + 1) * 30_000 + 1_000)
+      const logins = await Promise.all([signIn(totpAt(seed, step + 1)), signIn(totpAt(seed, step + 1))])
+      expect(logins.map(login => login.status).sort()).toEqual([200, 401])
+      const accepted = await acceptDirect(await directTicket(logins.find(login => login.status === 200)!))
+      expect(accepted.status).toBe(303)
+      const refreshPath = '/api/auth/refresh'
+      const refreshed = await request(app).post(refreshPath).set(signed('POST', refreshPath)).set('Cookie', cookie(accepted)).send({})
+      expect(refreshed.status).toBe(200)
+      const accessToken = refreshed.body.data.accessToken
+      const proofPath = '/api/auth/local-financial-proof'
+      const proofRequest = (code: string) => request(app).post(proofPath).set(signed('POST', proofPath))
+        .set('Authorization', `Bearer ${accessToken}`).send({ password, code })
+      expect((await proofRequest(totpAt(seed, step + 1))).status).toBe(401)
+      time.mockReturnValue((step + 2) * 30_000 + 1_000)
+      const proofResponse = await proofRequest(totpAt(seed, step + 2))
+      expect(proofResponse.status).toBe(200)
+      const auth = verifyAccessToken(accessToken, 'test-secret')
+      const proof = await verifyFinancialActor(auth, proofResponse.body.data.token, 'LOAN_DISBURSEMENT')
+      await db.$transaction(tx => consumeVerification(tx, proof))
+      await expect(db.$transaction(tx => consumeVerification(tx, proof))).rejects.toThrow(/sudah digunakan/)
+      await db.financialVerification.deleteMany({ where: { firebaseUid: identity.firebaseUid } })
+
+      const recoveryStart = '/api/tenant-access/recover-local-authenticator'
+      const recoveryFinish = '/api/tenant-access/finish-local-authenticator-recovery'
+      const recovery = { email: a.user.email, password, recoveryCode: recoveryCodes[0] }
+      const recover = (path: string, body: unknown) => request(app).post(path).set('Origin', central).send(body as object)
+      expect((await recover(recoveryStart, { ...recovery, recoveryCode: '0'.repeat(32) })).status).toBe(401)
+      expect((await recover(recoveryStart, { ...recovery, password: 'incorrect-password-fixture' })).status).toBe(401)
+      const started = await recover(recoveryStart, recovery)
+      expect(started.status).toBe(200)
+      const oldIdentity = await db.accountIdentity.findUniqueOrThrow({ where: { id: identity.id } })
+      expect(oldIdentity.localTotpRecoveryHashes).not.toContain(recovery.recoveryCode)
+      const recoveryChallenge = started.body.data.challenge
+      const context = `enroll:${identity.id}:recovery:${oldIdentity.localPasswordChangedAt!.getTime()}:${oldIdentity.localTotpRecoveryHashes[0]}`
+      const newSeed = openTotp(recoveryChallenge, context).subarray(8)
+      const completion = { ...recovery, enrollment: { challenge: recoveryChallenge, code: totpAt(newSeed, step + 2) } }
+      const finished = await Promise.all([recover(recoveryFinish, completion), recover(recoveryFinish, completion)])
+      expect(finished.map(response => response.status).sort()).toEqual([200, 401])
+      expect(finished.find(response => response.status === 200)?.body.data.recoveryCodes).toHaveLength(5)
+      expect((await recover(recoveryStart, { ...recovery, recoveryCode: recoveryCodes[1] })).status).toBe(401)
+      expect((await request(app).post(refreshPath).set(signed('POST', refreshPath)).set('Cookie', cookie(accepted)).send({})).status).toBe(401)
+      const mePath = '/api/auth/me'
+      expect((await request(app).get(mePath).set(signed('GET', mePath)).set('Authorization', `Bearer ${accessToken}`)).status).toBe(401)
+      time.mockReturnValue((step + 3) * 30_000 + 1_000)
+      expect((await signIn(totpAt(newSeed, step + 3))).status).toBe(200)
+    } finally { time.mockRestore() }
+  }, 20_000)
+  it('activates and transfers a local staff session without Firebase, then rejects stale refresh credentials', async () => {
+    vi.stubEnv('SISKOP_HOSTING', 'hostinger-production')
+    vi.stubEnv('STAFF_LOCAL_PASSWORD_ENABLED', 'true')
+    vi.mocked(verifyFirebaseIdentity).mockClear()
+    vi.mocked(assertFirebaseSession).mockClear()
+    const { a, identity } = await fixtures()
+    const role = await db.role.findFirstOrThrow({ where: { tenantId: a.user.tenantId, name: 'Teller' } })
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId },
+      data: { roleId: role.id, authProvider: 'google.com', passwordHash: null } })
+    await db.accountIdentity.update({ where: { id: identity.id },
+      data: { localEmail: a.user.email, localEmailVerifiedAt: new Date() } })
+    const { password: temporaryPassword } = await issueGoogleStaffTemporaryPassword(identity.id)
+    const signIn = (password: string) => request(app).post('/api/tenant-access/local-login')
+      .set('Origin', central).send({ email: a.user.email, password })
+    const pending = await signIn(temporaryPassword)
+    expect(pending.body.data).toEqual({ next: 'change_password', enrollment: null })
+    expect(await db.identitySession.count({ where: { identityId: identity.id } })).toBe(0)
+    const newPassword = 'local-workspace-owner-password'
+    const activation = await request(app).post('/api/tenant-access/activate-local-password')
+      .set('Origin', central).send({ email: a.user.email, temporaryPassword, newPassword })
+    expect(activation.status).toBe(200)
+    const ticket = await directTicket(activation)
+    expect((await signIn(temporaryPassword)).status).toBe(401)
+    const accepted = await acceptDirect(ticket)
+    expect(accepted.status).toBe(303)
+    const path = '/api/auth/refresh'
+    const refresh = () => request(app).post(path).set(signed('POST', path)).set('Cookie', cookie(accepted)).send({})
+    expect((await refresh()).status).toBe(200)
+    vi.stubEnv('STAFF_MFA_REQUIRED', 'false')
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { roleId: a.user.roleId } })
+    expect((await signIn(newPassword)).body.error.code).toBe('MFA_REQUIRED')
+    expect((await refresh()).body.error.code).toBe('MFA_REQUIRED')
+    await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { roleId: role.id } })
+    await db.accountIdentity.update({ where: { id: identity.id }, data: { localPasswordChangedAt: new Date(Date.now() + 1_000) } })
+    expect((await refresh()).status).toBe(401)
+    expect(verifyFirebaseIdentity).not.toHaveBeenCalled()
+    expect(assertFirebaseSession).not.toHaveBeenCalled()
+  })
   it('transfers a Teller session with a host-only cookie and no tokens in the redirect', async () => {
     const { a } = await fixtures()
     const role = await db.role.findFirstOrThrow({ where: { tenantId: a.user.tenantId, name: 'Teller' } })

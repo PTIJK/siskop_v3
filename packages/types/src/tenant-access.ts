@@ -24,10 +24,15 @@ export type StaffLoginResult =
   | { next: 'no_access' }
   | { next: 'dashboard'; session: import('./user.js').LoginResponse }
   | { next: 'awaiting_payment'; status: import('./onboarding.js').RegistrationStatus }
+export type LocalStaffLoginResult = StaffLoginResult
+  | { next: 'change_password'; enrollment: { challenge: string; secret: string; url: string } | null }
+  | { next: 'authenticator_code' }
 export interface TenantAccessConfig {
   enabled: boolean
   switching: boolean
   centralUrl: string
+  localStaffPassword?: boolean
+  localStaffTotp?: boolean
 }
 export interface MembershipInvitationResponse {
   invitationUrl: string

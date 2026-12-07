@@ -3,7 +3,8 @@ import { enterTenant } from "../../tenant-access/enterTenant";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, ArrowUpRight } from "lucide-react";
-import { ErrorCode, type OnboardingSignInResponse, type StaffLoginResult } from "@siskop/types";
+import { QRCodeSVG } from "qrcode.react";
+import { ErrorCode, type LocalStaffLoginResult, type OnboardingSignInResponse, type StaffLoginResult } from "@siskop/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +37,15 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
   const accessConfig = useTenantAccessConfig();
   const centralEntry = !workspace && !resume;
   const configUnavailable = centralEntry && (accessConfig.isPending || accessConfig.isError);
-  const [method, setMethod] = useState<AuthMethod>("password");
+  const [search] = useSearchParams();
+  const [method, setMethod] = useState<AuthMethod | "local">(centralEntry && search.get("aktivasi") === "staf" ? "local" : "password");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
+  const [recoverLocal, setRecoverLocal] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [activatedLogin, setActivatedLogin] = useState<StaffLoginResult | null>(null);
+  const [localSetup, setLocalSetup] = useState<{ challenge: string; secret: string; url: string } | null>(null);
+  const [localNotice, setLocalNotice] = useState("");
   const [operation, setOperation] = useState<"signin" | "reset" | "logout" | "enroll" | null>(null);
   const pending = operation !== null;
   const [recovery, setRecovery] = useState<"missing" | "sent" | "failed" | null>(null);
@@ -50,7 +59,6 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   useOnboardingMetadata(location.pathname);
-  const [search] = useSearchParams();
   const resumeTenantId = resume ? search.get("registration") : null;
   async function logout() {
     if (busy.current) return;
@@ -67,30 +75,78 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || configUnavailable) return;
+    if (busy.current || configUnavailable || (method === "local" && !localAvailable)) return;
     busy.current = true;
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const element = event.currentTarget;
+    const form = new FormData(element);
+    const password = temporaryPassword || String(form.get("password") ?? "");
     setOperation("signin");
-    setRecovery(null); setError(""); setNoAccess(false); setSetupRequired(false); setSetupNotice("");
+    setRecovery(null); setError(""); setNoAccess(false); setSetupRequired(false); setSetupNotice(""); setLocalNotice("");
     let keepIdentityForSetup = false;
     try {
-      const idToken = await authenticator.token(method, email.trim(), password);
-      const result: OnboardingSignInResponse | StaffLoginResult = centralEntry && accessConfig.data?.enabled
-        ? await accessApi<StaffLoginResult>("/login", { idToken })
-        : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", {
-          idToken, ...(resumeTenantId ? { tenantId: resumeTenantId } : {})
-        });
-      if (result.next === "tenant_redirect") { useAuth.getState().clear(); enterTenant(result); return; }
-      if (result.next === "no_access") { setNoAccess(true); useAuth.getState().clear(); return; }
-      if (result.next === "dashboard") {
-        useAuth.getState().setSession(result.session);
-        navigate("/dashboard", { replace: true });
+      let result: OnboardingSignInResponse | StaffLoginResult;
+      if (method === "local") {
+        const newPassword = String(form.get("newPassword") ?? "");
+        const code = String(form.get("localCode") ?? "");
+        if (recoverLocal) {
+          const credentials = { email, password, recoveryCode: String(form.get("recoveryCode") ?? "") };
+          if (!localSetup) {
+            setLocalSetup(await accessApi("/recover-local-authenticator", credentials));
+            return;
+          }
+          const completed = await accessApi<{ recoveryCodes: string[] }>("/finish-local-authenticator-recovery", {
+            ...credentials, enrollment: { challenge: localSetup.challenge, code }
+          });
+          setRecoverLocal(false);
+          setLocalSetup(null);
+          element.reset();
+          setRecoveryCodes(completed.recoveryCodes);
+          setLocalNotice("Autentikator baru sudah aktif. Tunggu kode berikutnya sebelum masuk.");
+          return;
+        }
+        if (temporaryPassword) {
+          const activated = await accessApi<StaffLoginResult & { recoveryCodes: string[] }>("/activate-local-password", {
+            email, temporaryPassword, newPassword, ...(localSetup ? { enrollment: { challenge: localSetup.challenge, code } } : {})
+          });
+          setTemporaryPassword("");
+          setLocalSetup(null);
+          if (activated.recoveryCodes.length) {
+            setRecoveryCodes(activated.recoveryCodes);
+            setActivatedLogin(activated);
+            return;
+          }
+          result = activated;
+        } else {
+          const local = await accessApi<LocalStaffLoginResult>("/local-login", {
+            email, password, ...(needsCode ? { code } : {})
+          });
+          if (local.next === "change_password") {
+            setTemporaryPassword(password);
+            setLocalSetup(local.enrollment);
+            return;
+          }
+          if (local.next === "authenticator_code") {
+            setNeedsCode(true);
+            return;
+          }
+          result = local;
+        }
       } else {
-        useAuth.getState().clear();
-        navigate("/checkout", { replace: true, state: { tenantId: result.status.tenantId } });
+        const idToken = await authenticator.token(method, email.trim(), password);
+        result = centralEntry && accessConfig.data?.enabled
+          ? await accessApi<StaffLoginResult>("/login", { idToken })
+          : await onboardingApi<OnboardingSignInResponse>(resume ? "/firebase-resume" : "/login", {
+            idToken, ...(resumeTenantId ? { tenantId: resumeTenantId } : {})
+          });
       }
+      finishLogin(result);
     } catch (err) {
-      if (err instanceof ApiRequestError && err.code === ErrorCode.MFA_REQUIRED) {
+      if (method === "local" && err instanceof ApiRequestError) {
+        setError(err.code === ErrorCode.MFA_REQUIRED
+          ? "Akun ini masih memerlukan autentikator. Gunakan metode masuk Google."
+          : err.status === 422 ? "Periksa email dan kata sandi. Kata sandi baru harus berbeda dan minimal 12 karakter."
+          : err.message);
+      } else if (err instanceof ApiRequestError && err.code === ErrorCode.MFA_REQUIRED) {
         keepIdentityForSetup = true;
         setSetupRequired(true);
       } else if (!(err instanceof AuthenticatorCancelled)) {
@@ -100,8 +156,19 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
           : "Belum dapat masuk. Coba lagi."));
       }
     } finally {
-      try { if (!keepIdentityForSetup) await clearFirebaseIdentity(); }
+      try { if (method !== "local" && !keepIdentityForSetup) await clearFirebaseIdentity(); }
       finally { busy.current = false; setOperation(null); }
+    }
+  }
+  function finishLogin(result: StaffLoginResult | OnboardingSignInResponse) {
+    if (result.next === "tenant_redirect") { useAuth.getState().clear(); enterTenant(result); return; }
+    if (result.next === "no_access") { setNoAccess(true); useAuth.getState().clear(); return; }
+    if (result.next === "dashboard") {
+      useAuth.getState().setSession(result.session);
+      navigate("/dashboard", { replace: true });
+    } else {
+      useAuth.getState().clear();
+      navigate("/checkout", { replace: true, state: { tenantId: result.status.tenantId } });
     }
   }
   async function prepareAuthenticator() {
@@ -153,7 +220,10 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
     }
   }
   const central = import.meta.env.VITE_PUBLIC_APP_URL ?? "https://siskop-d0f8c.web.app";
-  const methods = [["password", "Email dan kata sandi"], ["google", "Google"]] as const;
+  const localAvailable = centralEntry && accessConfig.data?.enabled && accessConfig.data.localStaffPassword;
+  const methods = localAvailable
+    ? [["password", "Email dan kata sandi"], ["google", "Google"], ["local", "Kata sandi staf NexKop"]] as const
+    : [["password", "Email dan kata sandi"], ["google", "Google"]] as const;
   return (
     <div className="marketing login-page">
       {authenticator.dialog}
@@ -163,54 +233,96 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
           {workspace
             ? <a className="login-back" href={central}><ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda</a>
             : <Link className="login-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Kembali ke beranda</Link>}
-          <h1>{resume ? "Lanjutkan pendaftaran" : "Masuk ke NexCoop"}</h1>
+          <h1>{temporaryPassword ? "Ganti kata sandi awal" : resume ? "Lanjutkan pendaftaran" : "Masuk ke NexCoop"}</h1>
           {workspace ? <p className="mt-2 text-sm font-semibold">Masuk ke {workspace.name}</p> : null}
           <p className="login-guidance">
-            {resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan."
+            {temporaryPassword ? "Buat kata sandi baru untuk akun Anda." : resume ? "Masuk dengan email atau akun Google yang Anda gunakan saat mendaftar untuk melihat status dan tagihan."
               : ["trial", "1"].includes(search.get("registered") ?? "") ? "Masuk dengan akun yang Anda gunakan saat mendaftar."
               : "Masuk dengan metode yang Anda pilih saat mendaftar."}
           </p>
         </header>
         <div className="login-controls">
-          <form className="space-y-4" onSubmit={submit} noValidate>
-            <fieldset disabled={pending} className="space-y-1.5">
+          {recoveryCodes.length ? (
+            <div className="space-y-3 rounded-md border p-4">
+              <h2 className="text-base font-semibold">Simpan kode pemulihan</h2>
+              <p className="text-sm">Simpan di pengelola kata sandi. Gunakan satu kode jika perangkat autentikator hilang. Kode hanya ditampilkan sekarang.</p>
+              <ul className="space-y-1 text-sm">{recoveryCodes.map(code => <li key={code}><code className="break-all">{code}</code></li>)}</ul>
+              <Button type="button" onClick={() => { setRecoveryCodes([]); if (activatedLogin) finishLogin(activatedLogin); }}>Saya sudah menyimpan kode</Button>
+            </div>
+          ) : <form className="space-y-4" onSubmit={submit} noValidate>
+            {!temporaryPassword && <fieldset disabled={pending} className="space-y-1.5">
               <legend className="mb-1.5 text-[13px] font-bold">Metode masuk</legend>
               <div role="radiogroup" aria-label="Metode masuk" className="grid grid-cols-2 gap-2">
                 {methods.map(([value, label]) => (
                   <label
                     key={value}
-                    className="flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-input bg-card px-3 text-sm font-semibold transition-colors has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    className={`${value === "local" ? "col-span-2 " : ""}flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-input bg-card px-3 text-sm font-semibold transition-colors has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring`}
                   >
                     <input
                       type="radio"
                       name="authMethod"
                       value={value}
                       checked={method === value}
-                      onChange={() => { setMethod(value); setError(""); setRecovery(null); }}
+                      onChange={() => { setMethod(value); setError(""); setRecovery(null); setLocalSetup(null); setLocalNotice(""); setRecoverLocal(false); setNeedsCode(false); }}
                       className="sr-only"
                     />
                     {label}
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
 
-            {method === "password" ? (
+            {method !== "google" ? (
               <>
+                {!temporaryPassword && <>
                 <div className="space-y-1.5">
                   <Label htmlFor="auth-email">Email</Label>
                   <Input id="auth-email" name="email" type="email" required autoComplete="username"
                     ref={emailInput} aria-invalid={recovery === "missing" || undefined}
                     aria-describedby={recovery === "missing" ? "reset-feedback" : undefined}
-                    value={email} onChange={(event) => { setEmail(event.target.value); setRecovery(null); }} disabled={pending} />
+                    value={email} onChange={(event) => { setEmail(event.target.value); setRecovery(null); }} disabled={pending} readOnly={!!localSetup || needsCode} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="auth-password">Kata sandi</Label>
-                  <Input id="auth-password" name="password" type="password" required autoComplete="current-password" disabled={pending} />
+                  <Input key={method} id="auth-password" name="password" type="password" required
+                    autoComplete="current-password" disabled={pending} readOnly={!!localSetup} />
                 </div>
-                <button type="button" aria-disabled={pending} onClick={() => void reset()} className="min-h-11 rounded-md text-[13px] font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-45">
+                </>}
+                {method === "local" ? (
+                  <>
+                    {needsCode && !temporaryPassword && <button type="button" className="min-h-11 text-sm font-semibold underline"
+                      disabled={pending} onClick={() => { setRecoverLocal(!recoverLocal); setLocalSetup(null); setError(""); }}>
+                      {recoverLocal ? "Kembali ke login" : "Perangkat autentikator hilang?"}
+                    </button>}
+                    {recoverLocal && <div className="space-y-1.5">
+                      <Label htmlFor="auth-recovery-code">Kode pemulihan</Label>
+                      <Input id="auth-recovery-code" name="recoveryCode" autoComplete="off" maxLength={32}
+                        required readOnly={!!localSetup} disabled={pending} />
+                    </div>}
+                    {localSetup && <div className="space-y-2 rounded-md border p-3">
+                      <p className="text-sm font-semibold">Pindai dengan aplikasi autentikator</p>
+                      <div className="inline-flex bg-white p-2"><QRCodeSVG value={localSetup.url} size={144} /></div>
+                      <p className="text-sm">Atau masukkan kunci ini secara manual</p>
+                      <code className="block break-all text-sm">{localSetup.secret}</code>
+                      {recoverLocal && <button type="button" className="min-h-11 text-sm font-semibold underline" disabled={pending}
+                        onClick={() => setLocalSetup(null)}>Buat ulang kode QR</button>}
+                    </div>}
+                    {temporaryPassword && <div className="space-y-1.5">
+                      <Label htmlFor="auth-new-password">Kata sandi baru</Label>
+                      <Input id="auth-new-password" name="newPassword" type="password" required minLength={12}
+                        autoComplete="new-password" aria-describedby="new-password-help" disabled={pending} />
+                      <p id="new-password-help" className="text-sm text-muted-foreground">Minimal 12 karakter.</p>
+                    </div>}
+                    {((needsCode && !recoverLocal) || localSetup) && <div className="space-y-1.5">
+                      <Label htmlFor="auth-local-code">Kode autentikator</Label>
+                      <Input id="auth-local-code" name="localCode" inputMode="numeric" autoComplete="one-time-code"
+                        pattern="[0-9]{6}" maxLength={6} required disabled={pending} />
+                    </div>}
+                    {localNotice && <p role="status" className="text-sm">{localNotice}</p>}
+                  </>
+                ) : <button type="button" aria-disabled={pending} onClick={() => void reset()} className="min-h-11 rounded-md text-[13px] font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-45">
                   Lupa kata sandi?
-                </button>
+                </button>}
                 {operation === "reset" || recovery ? (
                   <p id="reset-feedback" role={recovery === "missing" || recovery === "failed" ? "alert" : "status"} className="rounded-md bg-muted p-3 text-sm font-semibold">
                     {operation === "reset" ? "Meminta tautan atur ulang…" : recovery === "missing" ? "Isi email Anda terlebih dahulu."
@@ -246,10 +358,14 @@ export default function AuthPage({ resume = false }: { resume?: boolean }) {
 
             {noAccess ? <Button type="button" variant="outline" disabled={pending} onClick={() => void logout()}>Keluar</Button> : null}
             {centralEntry && accessConfig.isPending ? <p role="status" className="text-sm">Menyiapkan halaman masuk…</p> : null}
-            <Button type="submit" size="lg" className="w-full" disabled={pending || configUnavailable} loading={operation === "signin"}>
-              {operation === "signin" ? <span role="status">Memeriksa…</span> : <>{method === "google" ? "Lanjutkan dengan Google" : "Masuk"} <ArrowUpRight aria-hidden="true" /></>}
+            <Button type="submit" size="lg" className="w-full" disabled={pending || configUnavailable || (method === "local" && !localAvailable)} loading={operation === "signin"}>
+              {operation === "signin" ? <span role="status">Memeriksa…</span> : <>{method === "google" ? "Lanjutkan dengan Google"
+                : method === "local" && recoverLocal ? localSetup ? "Aktifkan autentikator baru" : "Pulihkan autentikator"
+                : temporaryPassword ? "Simpan kata sandi" : "Masuk"} <ArrowUpRight aria-hidden="true" /></>}
             </Button>
-          </form>
+            {temporaryPassword && <Button type="button" variant="outline" className="w-full" disabled={pending}
+              onClick={() => { setTemporaryPassword(""); setLocalSetup(null); setError(""); }}>Kembali ke halaman masuk</Button>}
+          </form>}
 
           <p className="mt-6 text-[13px] text-muted-foreground">
             Belum punya akun?{" "}

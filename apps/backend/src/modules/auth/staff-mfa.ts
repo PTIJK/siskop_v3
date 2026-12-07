@@ -43,10 +43,12 @@ export async function staffMfaEnabled(): Promise<boolean> {
 export async function assertStaffMfa(
   role: AuthClaims["role"],
   permissions: AuthClaims["permissions"],
-  firebaseMfa?: boolean
+  firebaseMfa?: boolean,
+  localPassword = false
 ): Promise<void> {
-  if (firebaseMfa === true) return;
   const preservesTotp = preservesStaffTotp(role === "super_admin", permissions);
+  if (firebaseMfa === true) return;
+  if (localPassword && (role === "tenant_admin" || preservesTotp)) throw mfaRequired();
   if (role !== "tenant_admin" && !preservesTotp) return;
   const policy = await staffMfaPolicy();
   const defaultMode = staffMfaDefault();

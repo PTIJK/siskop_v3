@@ -40,6 +40,7 @@ import { tellerCashRoutes } from "./modules/teller-cash/routes.js";
 import { collectionsRoutes } from "./modules/collections/routes.js";
 import { journalRoutes } from "./modules/journal/routes.js";
 import { workspaceRequest } from "./modules/tenant-domains/middleware.js";
+import { gatewayHost } from "./modules/tenant-domains/gateway.js";
 import { tenantDomainRoutes } from "./modules/tenant-domains/routes.js";
 import { requireAuth } from "./middleware/auth.js";
 import { authorizeKtpUpload } from "./hosting/protected-uploads.js";
@@ -51,6 +52,16 @@ function meta() {
 
 export function createApp(): Express {
   const app = express();
+
+  if (process.env.SISKOP_HOSTING === "hostinger-production") {
+    app.set("trust proxy", "loopback");
+    app.use((req, _res, next) => {
+      delete req.headers["x-forwarded-for"];
+      const ip = req.get("x-siskop-client-ip");
+      if (ip && gatewayHost(req)) req.headers["x-forwarded-for"] = ip;
+      next();
+    });
+  }
 
   app.use(helmet());
   app.use(

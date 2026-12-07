@@ -46,9 +46,14 @@ async function resolveRequest(req: Request, res: Response) {
     }
     return;
   }
+  const origin = req.get("origin");
+  if (parsed.kind === "central" && host === base && process.env.PUBLIC_APP_URL === `https://${base}`) {
+    if (origin && origin !== `https://${base}`) throw forbidden("Origin does not match central site");
+    res.set("Cache-Control", "private, no-store");
+    return;
+  }
   if (parsed.kind !== "tenant") throw notFound("Workspace tidak ditemukan.");
   req.workspaceHost = host;
-  const origin = req.get("origin");
   // Only the direct staff form receiver may accept a central-site POST.
   // Host resolution still requires the signed gateway and the route checks
   // the ticket, canonical tenant, exact Origin, and top-level navigation.

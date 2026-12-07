@@ -1,0 +1,35 @@
+"""Send immutable images to the forced-command production deployment account."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def payload():
+    if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_REPOSITORY') != 'PTIJK/siskop_v3':
+        raise ValueError('Only the SISKOP production branch can deploy here')
+    data = {'version': 1, 'sha': os.environ['GITHUB_SHA'], 'run_id': os.environ['GITHUB_RUN_ID'],
+            'attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'actor': os.environ['GITHUB_ACTOR'],
+            'token': os.environ['GH_JOB_TOKEN'], 'digest': os.environ['RELEASE_DIGEST']}
+    if not re.fullmatch('[a-f0-9]{40}', data['sha']) or not re.fullmatch('sha256:[a-f0-9]{64}', data['digest']):
+        raise ValueError('Exact commit and immutable image digests required')
+    return data
+
+
+def main():
+    os.umask(0o077)
+    data = payload()
+    with tempfile.TemporaryDirectory(prefix='nexcoop-production-ssh-') as temporary:
+        key = Path(temporary) / 'deploy-key'
+        key.write_text(os.environ['PRODUCTION_SSH_KEY'])
+        key.chmod(0o600)
+        subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=yes',
+            '-o', 'UserKnownHostsFile=infra/hostinger/ssh_known_hosts', '-o', 'ConnectTimeout=30',
+            '-o', 'ServerAliveInterval=15', '-i', str(key), 'nexkop-production-deploy@100.123.115.78'],
+            input=json.dumps(data), text=True, check=True, timeout=1200)
+
+
+if __name__ == '__main__':
+    main()

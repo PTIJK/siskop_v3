@@ -25,6 +25,7 @@ import { assertTenantFeature } from "../../lib/pricing/entitlements.js";
 import { recordAudit } from "../audit-log/service.js";
 
 import { assertFirebaseSession } from "../onboarding/firebase.js";
+import { assertLocalStaffSession } from "./staff-password-activation.js";
 
 const BCRYPT_ROUNDS = 10;
 
@@ -57,7 +58,7 @@ function secret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET"): string {
   return value;
 }
 
-function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: string; refreshToken: string } {
+function issue(claims: AuthClaims, firebaseAuthTime?: number, localPasswordVersion?: Date): { accessToken: string; refreshToken: string } {
   return {
     accessToken: signAccessToken(claims, secret("JWT_SECRET"), process.env.JWT_EXPIRES_IN ?? "15m"),
     // The refresh token carries identity only. Units, role, and permissions are
@@ -65,17 +66,18 @@ function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: st
     // access-token lifetime instead of persisting for the refresh token's
     // whole validity.
     refreshToken: jwt.sign(
-      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(firebaseAuthTime ? { firebaseAuthTime } : {}), ...(claims.firebaseMfa ? { firebaseMfa: true } : {}) },
+      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(firebaseAuthTime ? { firebaseAuthTime } : {}),
+        ...(localPasswordVersion ? { localPasswordVersion: localPasswordVersion.getTime() } : {}), ...(claims.firebaseMfa ? { firebaseMfa: true } : {}) },
       secret("JWT_REFRESH_SECRET"),
       { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d" } as jwt.SignOptions
     )
   };
 }
 
-export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean): Promise<Session> {
+export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean, localPasswordVersion?: Date): Promise<Session> {
   const role = deriveUserRole(user);
   const permissions = user.role.permissions as unknown as Permissions;
-  await assertStaffMfa(role, permissions, firebaseMfa);
+  await assertStaffMfa(role, permissions, firebaseMfa, localPasswordVersion !== undefined);
   const unitIds = user.isPlatformAdmin ? [] : await getEffectiveUnitIds(user.id, user.tenantId);
   if (!user.isPlatformAdmin && unitIds.length === 0) {
     throw unauthorized("Account is not assigned to any unit");
@@ -90,12 +92,15 @@ export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, 
     tenantId: user.tenantId,
     role,
     ...(firebaseMfa ? { firebaseMfa: true } : {}),
+    ...(localPasswordVersion ? { localPasswordVersion: localPasswordVersion.getTime() } : {}),
     unitIds,
     roleId: user.roleId,
     permissions
   };
 
-  return { ...issue(claims, firebaseAuthTime), user: toPublicUser(user) };
+  return { ...issue(claims, firebaseAuthTime, localPasswordVersion), user: {
+    ...toPublicUser(user), ...(localPasswordVersion && firebaseMfa ? { localAuthenticator: true } : {})
+  } };
 }
 
 export async function registerTenant(input: RegisterTenantInput): Promise<Session> {
@@ -212,7 +217,9 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
     throw unauthorized("Invalid or expired refresh token");
   }
 
-  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1), typ: z.literal("refresh"), firebaseAuthTime: z.number().optional(), firebaseMfa: z.boolean().optional() }).safeParse(payload);
+  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1), typ: z.literal("refresh"),
+    firebaseAuthTime: z.number().optional(), firebaseMfa: z.boolean().optional(),
+    localPasswordVersion: z.number().int().positive().optional() }).safeParse(payload);
   // An access token verified with the refresh secret would already have failed
   // above; the `typ` check also rejects any future token minted with it.
   if (!parsed.success) throw unauthorized("Invalid or expired refresh token");
@@ -233,8 +240,12 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
 
   const uid = await firebaseUidFor(user);
   if (parsed.data.firebaseMfa && !uid) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
-  if (uid) await assertFirebaseSession(uid, parsed.data.firebaseAuthTime);
-  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime, parsed.data.firebaseMfa);
+  const localVersion = parsed.data.localPasswordVersion === undefined ? undefined : new Date(parsed.data.localPasswordVersion);
+  if (localVersion) {
+    if (!uid || parsed.data.firebaseAuthTime) throw unauthorized();
+    await assertLocalStaffSession(uid, localVersion, parsed.data.firebaseMfa);
+  } else if (uid) await assertFirebaseSession(uid, parsed.data.firebaseAuthTime);
+  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime, parsed.data.firebaseMfa, localVersion);
   return { accessToken, refreshToken };
 }
 

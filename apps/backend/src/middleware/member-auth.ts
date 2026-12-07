@@ -10,7 +10,8 @@ import { assertWorkspaceTenant } from "../modules/tenant-domains/middleware.js";
 const memberClaimsSchema = z.object({
   memberId: z.string().min(1),
   tenantId: z.string().min(1),
-  role: z.literal("member")
+  role: z.literal("member"),
+  initialPassword: z.literal(true).optional()
 });
 
 // A staff AuthClaims token has `userId`, not `memberId`, so it fails this

@@ -11,6 +11,7 @@ import { sessionFor } from '../auth/service.js'
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../onboarding/firebase.js'
 import { status as registrationStatus } from '../onboarding/service.js'
 import { centralUrl, tenantOrigin } from './config.js'
+import { assertLocalStaffSession, authenticateGoogleStaffPassword, replaceGoogleStaffTemporaryPassword } from '../auth/staff-password-activation.js'
 
 export const secretValue = () => randomBytes(32).toString('base64url')
 export const digest = (value: string) => createHash('sha256').update(value).digest('base64url')
@@ -35,7 +36,8 @@ async function validateIdentitySession(
     session.lastSeenAt.getTime() < Date.now() - 30 * 60_000
   )
     throw unauthorized('Sesi pemilihan koperasi berakhir. Silakan masuk kembali.')
-  await assertFirebaseSession(session.identity.firebaseUid, session.authTime)
+  if (session.localPasswordVersion) await assertLocalStaffSession(session.identity.firebaseUid, session.localPasswordVersion, session.firebaseMfa)
+  else await assertFirebaseSession(session.identity.firebaseUid, session.authTime)
   await db.identitySession.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } })
   return session
 }
@@ -128,7 +130,21 @@ export async function selectTenant(
   }
 }
 export async function login(idToken: string) {
-  const proof = await verifyFirebaseIdentity(idToken)
+  return beginLogin(await verifyFirebaseIdentity(idToken))
+}
+
+export async function loginWithStaffPassword(input: unknown) {
+  const proof = await authenticateGoogleStaffPassword(input)
+  if (proof.next) return { result: proof, token: undefined }
+  return beginLogin(proof)
+}
+
+export async function activateAndLoginWithStaffPassword(input: unknown) {
+  const { proof, recoveryCodes } = await replaceGoogleStaffTemporaryPassword(input)
+  return { ...await beginLogin(proof), recoveryCodes }
+}
+
+async function beginLogin(proof: { uid: string; authTime: number; firebaseMfa: boolean; localPasswordVersion?: Date }) {
   const identity = await db.accountIdentity.findUnique({ where: { firebaseUid: proof.uid } })
   if (!identity) return { result: { next: 'no_access' as const } }
   if (!identity.isActive) throw unauthorized('Akun tidak aktif.')
@@ -140,7 +156,7 @@ export async function login(idToken: string) {
   if (user?.isPlatformAdmin)
     return { result: { next: 'dashboard' as const, session: await sessionFor(user, proof.authTime, proof.firebaseMfa) } }
   if (user && user.tenant.isActive)
-    await assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa)
+    await assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa, proof.localPasswordVersion !== undefined)
   await db.identitySession.deleteMany({
     where: { OR: [{ expiresAt: { lt: new Date() } }, { lastSeenAt: { lt: new Date(Date.now() - 30 * 60_000) } }] }
   })
@@ -152,6 +168,7 @@ export async function login(idToken: string) {
       identityId: identity.id,
       authTime: Math.floor(proof.authTime),
       firebaseMfa: proof.firebaseMfa === true,
+      localPasswordVersion: proof.localPasswordVersion,
       expiresAt: future(8 * 60 * 60_000)
     },
     include: { identity: true }
@@ -269,7 +286,9 @@ export async function redeemAttempt(
 
 async function consumeAttempt(attempt: Awaited<ReturnType<typeof attemptFor>>) {
   // Derive permissions before consuming; the transactional conditional update allows one winner.
-  const session = await sessionFor(attempt.membership, attempt.identitySession.authTime, attempt.identitySession.firebaseMfa)
+  const localVersion = attempt.identitySession.localPasswordVersion ?? undefined
+  const session = await sessionFor(attempt.membership, localVersion ? undefined : attempt.identitySession.authTime,
+    attempt.identitySession.firebaseMfa, localVersion)
   await db.$transaction(async (tx) => {
     const changed = await tx.tenantLoginAttempt.updateMany({
       where: {

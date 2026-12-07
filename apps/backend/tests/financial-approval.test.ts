@@ -4,6 +4,7 @@ import { db } from "../src/lib/db.js";
 import { login, sessionFor } from "../src/modules/auth/service.js";
 import { conflict } from "../src/lib/errors.js";
 import { reconcileOrdinaryStaffTotp } from "../src/modules/auth/staff-totp-cleanup.js";
+import { enrolledLoanApprovers } from "../src/modules/loans/disbursement-readiness.js";
 import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
 import { cleanReferrals, makePartner } from "./referral-fixture.js";
 
@@ -49,6 +50,23 @@ async function attach(session: Session, uid: string, platform = false) {
     data: { firebaseUid: uid, ...(platform ? { isPlatformAdmin: true } : {}) }
   });
 }
+
+it("counts two locally enrolled loan approvers without querying Firebase", async () => {
+  const maker = await setupTenant();
+  const checker = await createStaffSession(maker.user.tenantId, "demo", "Manager", "local-checker@test.example");
+  vi.stubEnv("SISKOP_HOSTING", "hostinger-production");
+  vi.stubEnv("STAFF_LOCAL_PASSWORD_ENABLED", "true");
+  vi.stubEnv("STAFF_LOCAL_TOTP_KEY", Buffer.alloc(32, 17).toString("base64url"));
+  getUser.mockRejectedValue(new Error("Firebase offline"));
+  for (const [i, session] of [maker, checker].entries()) {
+    const identity = await db.accountIdentity.create({ data: { firebaseUid: `local-fixture-${i}`, localEmail: session.user.email,
+      localEmailVerifiedAt: new Date(), localPasswordChangedAt: new Date(), localTotpLastStep: 1 } });
+    await db.user.update({ where: { id: session.user.id, tenantId: session.user.tenantId },
+      data: { identityId: identity.id, authProvider: "google.com" } });
+  }
+  expect(await enrolledLoanApprovers(maker.user.tenantId)).toBe("ready");
+  expect(getUser).not.toHaveBeenCalled();
+});
 
 it("requires fresh verification from two staff, blocks cross-koperasi approval and posts a loan only once", async () => {
   const maker = await setupTenant();

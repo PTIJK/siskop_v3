@@ -15,6 +15,8 @@ export const platformApprovalScope = "platform";
 
 export async function verifyFinancialActor(auth: AuthClaims, input: unknown, kind: Kind, approving = false): Promise<Actor> {
   const proof = await readAuthenticatorProof(input);
+  if (proof.localPasswordVersion !== auth.localPasswordVersion)
+    throw forbidden("Gunakan autentikator dari sesi yang sedang masuk.");
   const user = await withoutTenantScope(() => db.user.findFirst({
     where: { id: auth.userId, tenantId: auth.tenantId, isActive: true }, include: { role: true }
   }));

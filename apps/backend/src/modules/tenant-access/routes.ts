@@ -3,12 +3,17 @@ import { Router, urlencoded, type Request, type Response, type NextFunction } fr
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, forbidden } from '../../lib/errors.js'
+import { limiter } from '../../lib/public-guards.js'
+import { beginGoogleStaffAuthenticatorRecovery, completeGoogleStaffAuthenticatorRecovery, enrollGoogleStaffAuthenticator,
+  staffLocalPasswordEnabled, staffLocalTotpEnabled } from '../auth/staff-password-activation.js'
 import { clearRefreshCookie, setRefreshCookie } from '../auth/refresh-cookie.js'
 import { setRegistrationCookie } from '../onboarding/cookie.js'
 import { centralUrl, selectionEnabled } from './config.js'
 import {
   identitySession,
   login,
+  loginWithStaffPassword,
+  activateAndLoginWithStaffPassword,
   memberships,
   selectTenant,
   startAttempt,
@@ -51,7 +56,8 @@ export function tenantAccessRoutes() {
     next()
   })
   router.get('/config', (_req, res) =>
-    result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl() })
+    result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl(),
+      ...(staffLocalPasswordEnabled() ? { localStaffPassword: true, localStaffTotp: staffLocalTotpEnabled() } : {}) })
   )
   router.use((_req, _res, next) => {
     if (!selectionEnabled()) return next(forbidden('Pemilihan koperasi belum diaktifkan.'))
@@ -110,13 +116,32 @@ export function tenantAccessRoutes() {
     // It carries no credentials and does not authorize the dashboard itself.
     res.redirect(303, '/dashboard?handoff=1')
   }))
+  router.post('/enroll-local-authenticator', limiter(10, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    if (!staffLocalPasswordEnabled() || !staffLocalTotpEnabled()) throw forbidden('Autentikator staf lokal belum diaktifkan.')
+    result(res, await enrollGoogleStaffAuthenticator(req.body))
+  }))
+  const recoveryLimiter = limiter(10, 15 * 60_000)
+  router.post('/recover-local-authenticator', recoveryLimiter, handle(async (req, res) => {
+    centralOnly(req)
+    result(res, await beginGoogleStaffAuthenticatorRecovery(req.body))
+  }))
+  router.post('/finish-local-authenticator-recovery', recoveryLimiter, handle(async (req, res) => {
+    centralOnly(req)
+    result(res, await completeGoogleStaffAuthenticatorRecovery(req.body))
+  }))
+  const localLoginLimiter = limiter(10, 15 * 60_000)
   router.post(
-    '/login',
+    ['/login', '/local-login', '/activate-local-password'],
+    (req, res, next) => req.path === '/login' ? next() : localLoginLimiter(req, res, next),
     handle(async (req, res) => {
       centralOnly(req)
-      const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body)
       await logout(req.cookies[NAME])
-      const response = await login(idToken)
+      if (req.path === '/activate-local-password' && !staffLocalPasswordEnabled()) throw forbidden('Kata sandi staf lokal belum diaktifkan.')
+      const response = req.path === '/activate-local-password' ? await activateAndLoginWithStaffPassword(req.body)
+        : req.path === '/local-login' ? await loginWithStaffPassword(req.body)
+          : await login(z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body).idToken)
+      const activation = 'recoveryCodes' in response ? { changed: true, recoveryCodes: response.recoveryCodes } : {}
       if (response.result.next !== 'dashboard') clearRefreshCookie(res)
       if (response.token)
         res.cookie(NAME, response.token, {
@@ -128,12 +153,12 @@ export function tenantAccessRoutes() {
       if (response.result.next === 'dashboard') {
         const { refreshToken, ...session } = response.result.session
         setRefreshCookie(res, refreshToken)
-        result(res, { next: 'dashboard', session })
+        result(res, { next: 'dashboard', session, ...activation })
       } else if (response.result.next === 'awaiting_payment') {
         // Hand over to the registration status page with its own signed cookie.
         setRegistrationCookie(res, response.result.tenantId)
-        result(res, { next: response.result.next, status: response.result.status })
-      } else result(res, response.result)
+        result(res, { next: response.result.next, status: response.result.status, ...activation })
+      } else result(res, { ...response.result, ...activation })
     })
   )
   router.get(

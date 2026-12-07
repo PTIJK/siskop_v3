@@ -66,6 +66,27 @@ test('production rejects unencrypted or caller-controlled upstream configuration
     assert.throws(() => createTenantWeb({ apiOrigin, baseDomain, secret, staticDir: '.' }));
   }
 });
+test('Hostinger signs the apex and ignores a supplied forwarded host', async () => {
+  const apex = 'nexkop.id';
+  const upstream = createServer((req, res) => {
+    const ip = req.headers['x-siskop-client-ip'];
+    const expected = createHmac('sha256', secret)
+      .update([req.headers['x-siskop-time'], req.method, req.url, apex, ip].join('\n')).digest('base64url');
+    const valid = ip === '2001:db8::21' && !req.headers['x-forwarded-for'] &&
+      req.headers['x-siskop-host'] === apex && req.headers['x-siskop-signature'] === expected;
+    res.writeHead(valid ? 204 : 403).end();
+  });
+  const upstreamPort = await listen(upstream);
+  const server = createTenantWeb({ baseDomain: apex, apiOrigin: `http://127.0.0.1:${upstreamPort}`, secret, staticDir: '.', hostinger: true });
+  const port = await listen(server);
+  try {
+    assert.equal((await send(port, '/api/workspace', { headers: { host: apex, 'x-forwarded-host': 'alpha.nexkop.id',
+      'x-forwarded-for': '2001:db8::21', 'x-siskop-client-ip': '192.0.2.55' } })).status, 204);
+    assert.equal((await send(port, '/api/workspace', { headers: { host: apex, 'x-forwarded-for': '192.0.2.55, 192.0.2.56' } })).status, 400);
+    assert.equal((await send(port, '/api/workspace', { headers: { host: 'example.org', 'x-forwarded-host': apex } })).status, 404);
+    assert.throws(() => createTenantWeb({ baseDomain: apex, apiOrigin: 'http://10.0.0.2:8080', secret, staticDir: '.', hostinger: true }));
+  } finally { await close(server); await close(upstream); }
+});
 test('direct handoff preserves form Origin, navigation metadata, cookies and the dashboard redirect', async () => {
   let received;
   const upstream = createServer((req, res) => {

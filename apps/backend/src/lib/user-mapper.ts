@@ -9,7 +9,7 @@ export type UserWithRole = DbUser & { role: DbRole; unitAssignments: DbUserUnit[
  * "Super Admin"/"Teller") is a separate, per-tenant-customizable axis. Members
  * never log in (no `Member.userId`), so "member" is never produced here.
  */
-export function deriveUserRole(user: UserWithRole): UserRole {
+export function deriveUserRole(user: Pick<DbUser, "isPlatformAdmin"> & { role: Pick<DbRole, "name"> }): UserRole {
   if (user.isPlatformAdmin) return "super_admin";
   if (user.role.name === "Teller" || user.role.name === "Viewer" || user.role.name === "Kolektor") return "accountant";
   return "tenant_admin";

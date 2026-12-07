@@ -7,7 +7,7 @@ import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
 import { AppError } from "../../lib/errors.js";
 import { requireParam } from "../../lib/http.js";
-import { activatePortalAccess } from "../member-auth/service.js";
+import { activatePortalAccess, emailInitialMemberPassword } from "../member-auth/service.js";
 import { listProvisionalKopkarMembers } from "../migration/kopkar-rat.js";
 import { createMemberSchema, listMembersQuerySchema, updateMemberSchema } from "./schema.js";
 import { provisionalCorrectionSchema, saveProvisionalCorrection } from "./provisional-corrections.js";
@@ -136,6 +136,16 @@ export function membersRoutes(): Router {
         data: { message: "Anggota berhasil dinonaktifkan" },
         meta: res.locals.meta
       });
+    })
+  );
+
+  router.post(
+    "/:id/portal-access/email",
+    requirePermission("members", "update"),
+    handle(async (req, res) => {
+      const { email } = z.object({ email: z.string().trim().email().max(254) }).strict().parse(req.body);
+      await emailInitialMemberPassword(authClaims(req).tenantId, requireParam(req, "id"), email);
+      res.json({ success: true, data: { sent: true }, meta: res.locals.meta });
     })
   );
 
