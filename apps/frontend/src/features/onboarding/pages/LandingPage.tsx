@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { BillingCycle } from "@siskop/types";
 import {
   ArrowUpRight,
   BookOpenCheck,
@@ -20,8 +19,7 @@ import { Button } from "@/components/ui/button";
 import { HelpHint } from "@/components/shared/HelpHint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, unitNames, usePublicPricing } from "../api";
-import { formatTaxRate, recalledReferral, referralLink, rememberReferral } from "../registration";
-import "../landing.css";
+import { formatTaxRate, packagesForBillingCycle, recalledReferral, referralLink, registrationBillingCycle, rememberReferral } from "../registration";
 
 const valuePillars = [
   {
@@ -36,15 +34,15 @@ const valuePillars = [
   },
   {
     num: "03 · KEPATUHAN REGULASI",
-    title: "Laporan Siap RAT dan Audit Kemenkop",
-    text: "Neraca, Laba Rugi, Arus Kas, pembagian SHU, hingga indikator kesehatan koperasi dan BMPP tersusun otomatis dari transaksi harian."
+    title: "Laporan untuk RAT dan Pengawasan",
+    text: "Neraca, Laba Rugi, Arus Kas, pembagian SHU, dan ringkasan kualitas pinjaman tersedia dari pencatatan koperasi."
   }
 ] as const;
 
 const bentoModules = [
   {
     icon: Users,
-    title: "Anggota dan Verifikasi NIK",
+    title: "Data Anggota",
     text: "Profil anggota, dokumen kependudukan, nomor anggota, dan riwayat transaksi tersimpan rapi di satu tempat."
   },
   {
@@ -70,7 +68,7 @@ const bentoModules = [
   {
     icon: FileBarChart2,
     title: "Laporan Regulasi dan SHU",
-    text: "Ekspor Neraca, Laba Rugi, Arus Kas, perhitungan SHU anggota, dan ringkasan audit Kemenkop dalam sekali klik."
+    text: "Siapkan neraca, laba rugi, arus kas, dan perhitungan SHU untuk kebutuhan pengurus serta pengawas."
   }
 ] as const;
 
@@ -85,7 +83,7 @@ const onboardingSteps = [
   ],
   [
     "Ruang Kerja Siap Digunakan",
-    "Setelah disetujui admin platform, ruang kerja koperasi langsung aktif beserta COA standar siap pakai."
+    "Trial aktif setelah persetujuan admin platform. Paket berbayar aktif setelah pembayaran dikonfirmasi."
   ]
 ] as const;
 
@@ -98,14 +96,11 @@ export default function LandingPage() {
   const catalogPending = catalog.isPending;
   const catalogError = catalog.isError;
   const taxRate = formatTaxRate(catalogData?.settings.taxRate ?? null);
-  const enabledCycles = catalogData?.settings.enabledCycles ?? [];
-  const yearlyBilling = enabledCycles.includes("YEARLY");
-  const packages = catalogData?.packages.filter((pkg) => !pkg.isCustom) ?? [];
+  const activeCycle = catalogData ? registrationBillingCycle(catalogData) : "MONTHLY";
+  const yearlyBilling = activeCycle === "YEARLY";
+  const packages = catalogData ? packagesForBillingCycle(catalogData, activeCycle).filter((pkg) => !pkg.isCustom) : [];
   const paidPackages = packages.filter((pkg) => pkg.code !== "free");
   const trialPackage = packages.find((pkg) => pkg.code === "free") ?? null;
-  const activeCycle: BillingCycle = enabledCycles.includes("YEARLY")
-    ? "YEARLY"
-    : (enabledCycles[0] ?? "MONTHLY");
   const linkedRef = search.get("ref")?.trim() || null;
 
   // Read in an effect, not during render: the prerendered HTML has no URL or localStorage to read from.
@@ -152,10 +147,10 @@ export default function LandingPage() {
             <i aria-hidden='true' /> Sistem Operasional Koperasi
           </span>
           <h1 id='hero-title'>
-            Satu Ruang Kerja untuk Seluruh <span className='lp-accent'>Operasional Koperasi</span> Anda.
+            Semua Kebutuhan Koperasi <span className='lp-accent'>dalam Satu Platform.</span>
           </h1>
           <p className='lp-sub'>
-            Kelola data anggota, simpanan, pinjaman, pembukuan otomatis, hingga laporan kepatuhan Kemenkop dalam satu tempat. Pengurus bekerja lebih rapi dan direksi mengambil keputusan lebih cepat.
+            Kelola anggota, simpanan, dan pinjaman di NexKop. Transaksi harian otomatis tercatat dalam jurnal dan menjadi dasar laporan keuangan koperasi Anda.
           </p>
           <div className='lp-actions'>
             <Button asChild size='lg' className='lp-btn-primary'>
@@ -205,7 +200,7 @@ export default function LandingPage() {
             <span className='lp-kicker'>
               <i aria-hidden='true' /> Modul Terintegrasi
             </span>
-            <h2 id='fitur-title'>Semua Kebutuhan Koperasi dalam Satu Platform.</h2>
+            <h2 id='fitur-title'>Kelola Operasional Koperasi dari Transaksi hingga Laporan.</h2>
             <p>
               Cocok untuk koperasi simpan pinjam maupun koperasi dengan beberapa unit usaha. Aktifkan modul sesuai kebutuhan Anda.
             </p>
@@ -230,9 +225,9 @@ export default function LandingPage() {
               <span className='pricing-kicker'>
                 <i aria-hidden='true' /> HARGA
               </span>
-              <h2 id='pricing-title'>Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
+              <h2 id='pricing-title'>Pilih Paket Sesuai Kebutuhan Koperasi Anda.</h2>
               <p>
-                Tersedia pilihan tagihan bulanan maupun tahunan. Pembayaran tahunan hanya 10× biaya bulanan (hemat 2 bulan).
+                Bandingkan biaya {yearlyBilling ? "tahunan" : "bulanan"}, fitur, dan kapasitas setiap paket.
               </p>
             </div>
             {catalogPending ? (
@@ -278,17 +273,16 @@ export default function LandingPage() {
                   </div>
                 )}
 
-                <PricingTable packages={packages} features={catalogData.features} />
+                <PricingTable packages={packages} features={catalogData.features} cycle={activeCycle} />
 
                 {trialPackage && (
                   <div className='pricing-trial-banner'>
                     <div className='pricing-trial-copy'>
-                      <h3>Coba NexCoop gratis selama 3 hari.</h3>
+                      <h3>NexKop {trialPackage.name} <span>· Gratis 3 hari</span></h3>
                       <p>
                         {(trialPackage.limits.members ?? 50).toLocaleString("id-ID")} anggota · 1 pengguna (staf/pengurus) ·{" "}
                         {(trialPackage.limits.savingTypes ?? 2).toLocaleString("id-ID")} jenis simpanan dan{" "}
-                        {(trialPackage.limits.loanTypes ?? 2).toLocaleString("id-ID")} jenis pinjaman. Uji coba gratis 3
-                        hari setelah pendaftaran uji coba atau demo disetujui.
+                        {(trialPackage.limits.loanTypes ?? 2).toLocaleString("id-ID")} jenis pinjaman. Masa uji coba dimulai setelah persetujuan admin platform.
                       </p>
                     </div>
                     <Button asChild size='lg' className='pricing-trial-cta'>
@@ -342,7 +336,7 @@ export default function LandingPage() {
               </span>
               <h2 id='partner-title'>Kenal koperasi yang butuh sistem lebih rapi?</h2>
               <p>
-                Bergabung sebagai mitra referral NexCoop. Bagikan kode mitra Anda dan dapatkan komisi berulang dari setiap koperasi yang berlangganan.
+                Bergabung sebagai mitra referral NexKop. Bagikan kode mitra Anda dan dapatkan komisi berulang dari setiap koperasi yang berlangganan.
               </p>
             </div>
             <Button asChild size='lg' className='lp-btn-dark'>
@@ -364,14 +358,14 @@ export default function LandingPage() {
             <span className='lp-kicker lp-kicker-light'>
               <i aria-hidden='true' /> Mulai Sekarang
             </span>
-            <h2 id='cta-title'>Siap Membawa Koperasi Anda Naik Kelas?</h2>
-            <p>Coba seluruh alur kerja NexCoop gratis selama 3 hari setelah persetujuan admin platform.</p>
+            <h2 id='cta-title'>Mulai Kelola Koperasi Anda dengan NexKop.</h2>
+            <p>Professional Cooperative Management, Made Accessible.</p>
             <Button asChild size='lg' className='lp-btn-primary'>
               <a
                 href='#paket'
                 onClick={() => track("cta_pricing_click", { location: "cta", label: "temukan_paket" })}
               >
-                Mulai Trial Gratis <ArrowUpRight className='lp-btn-arrow' />
+                Lihat Paket Harga <ArrowUpRight className='lp-btn-arrow' />
               </a>
             </Button>
           </div>

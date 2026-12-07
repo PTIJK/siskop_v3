@@ -99,8 +99,8 @@ function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarConte
   return (
     <div className="flex h-full flex-col gap-1.5 overflow-y-auto border-r bg-sidebar px-3 py-4 text-sidebar-foreground">
       <div className={cn("flex items-center gap-2.5 px-2 pb-3.5 pt-1", rail && "justify-center px-0")}>
-        <BrandMark alt={rail ? "NexCoop" : ""} />
-        {!rail && <span className="flex-1 text-[17px] font-extrabold tracking-[-0.01em]">NexCoop</span>}
+        <BrandMark alt={rail ? "NexKop" : ""} />
+        {!rail && <span className="flex-1 text-[20px] font-extrabold leading-none tracking-tight">NexKop</span>}
         {onClose && (
           <button
             type="button"

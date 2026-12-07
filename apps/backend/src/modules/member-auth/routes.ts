@@ -79,8 +79,9 @@ export function memberAuthRoutes(): Router {
     handle(async (req, res) => {
       const auth = memberAuthClaims(req);
       const { currentPassword, newPassword } = changePasswordBody.parse(req.body);
-      await changeMemberPassword(auth.memberId, auth.tenantId, currentPassword, newPassword);
-      res.json({ success: true, data: { changed: true }, meta: res.locals.meta });
+      const { refreshToken, accessToken } = await changeMemberPassword(auth.memberId, auth.tenantId, currentPassword, newPassword);
+      setRefreshCookie(res, refreshToken, { name: MEMBER_REFRESH_COOKIE_NAME, path: MEMBER_REFRESH_COOKIE_PATH });
+      res.json({ success: true, data: { changed: true, accessToken }, meta: res.locals.meta });
     })
   );
 

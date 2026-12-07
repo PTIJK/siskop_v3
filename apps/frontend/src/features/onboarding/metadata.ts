@@ -3,20 +3,20 @@ import { PAGE_DESCRIPTION, PAGE_TITLE } from "@/seo/content";
 
 const titles: Record<string, string> = {
   "/": PAGE_TITLE,
-  "/mitra": "Program mitra — NexCoop",
-  "/mitra/daftar": "Daftar jadi mitra — NexCoop",
-  "/register": "Daftarkan koperasi — NexCoop",
-  "/checkout": "Pembayaran koperasi — NexCoop",
-  "/checkout/resume": "Lanjutkan pendaftaran — NexCoop",
-  "/login": "Masuk — NexCoop",
-  "/login/legacy": "Buka workspace — NexCoop"
+  "/mitra": "Program mitra — NexKop",
+  "/mitra/daftar": "Daftar jadi mitra — NexKop",
+  "/register": "Daftarkan koperasi — NexKop",
+  "/checkout": "Pembayaran koperasi — NexKop",
+  "/checkout/resume": "Lanjutkan pendaftaran — NexKop",
+  "/login": "Masuk — NexKop",
+  "/login/legacy": "Buka workspace — NexKop"
 };
 
 /** Restore document metadata when leaving the public feature for the dashboard. */
 export function useOnboardingMetadata(pathname: string) {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = titles[pathname] ?? "NexCoop";
+    document.title = titles[pathname] ?? "NexKop";
     const restore = Object.entries({
       description: PAGE_DESCRIPTION,
       "theme-color": "#0d0f15",

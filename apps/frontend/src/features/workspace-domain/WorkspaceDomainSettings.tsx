@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TenantDomainSettings } from "@siskop/types";
-import { apiFetch, apiPut } from "@/api/client";
+import { apiFetch, apiPost, apiPut } from "@/api/client";
 import { useAuth } from "@/stores/auth";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,16 +36,19 @@ export function WorkspaceDomainSettings() {
   const query = useQuery({ queryKey: key, queryFn: () => apiFetch<TenantDomainSettings>("/tenant-domain") });
   const settings = query.data;
   const nextSlug = slug.trim().toLowerCase();
-  const provider = user?.authProvider === "google.com" ? "google" : "password";
+  const provider = !user?.localAuthenticator && user?.authProvider === "google.com" ? "google" : "password";
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || !user) return;
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") ?? "");
     event.currentTarget.reset();
     setPending(true); setError("");
     try {
-      const idToken = await authenticator.token(provider, user.email, password);
+      const idToken = user.localAuthenticator
+        ? (await apiPost<{ token: string }>("/auth/local-financial-proof", { password, code: String(form.get("code") ?? "") })).token
+        : await authenticator.token(provider, user.email, password);
       const result = await apiPut<TenantDomainSettings>("/tenant-domain", { slug: nextSlug, idToken });
       cache.setQueryData(key, result);
       setConfirm(false); setSlug(""); setNotice("Alamat workspace berhasil diubah. Alamat lama tetap mengarah ke koperasi Anda.");
@@ -56,7 +59,7 @@ export function WorkspaceDomainSettings() {
     } catch (err) {
       if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? (err instanceof Error ? err.message : "Perubahan belum berhasil."));
     }
-    finally { await clearFirebaseIdentity().catch(() => {}); setPending(false); }
+    finally { if (!user.localAuthenticator) await clearFirebaseIdentity().catch(() => {}); setPending(false); }
   }
   if (query.isPending) return <Skeleton className="h-64 w-full" aria-label="Memuat alamat workspace" />;
   if (query.isError) return <div role="alert" className="flex flex-col gap-3"><p>{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>Coba lagi</Button></div>;
@@ -91,6 +94,11 @@ export function WorkspaceDomainSettings() {
           <p className="break-all text-sm">{user?.email}</p>
           {provider === "password" ? <fieldset className="flex flex-col gap-2"><Label htmlFor="workspace-password">Kata sandi akun Anda</Label>
             <Input id="workspace-password" name="password" type="password" autoComplete="current-password" required disabled={pending} /></fieldset> : null}
+          {user?.localAuthenticator && <fieldset className="flex flex-col gap-2">
+            <Label htmlFor="workspace-authenticator-code">Kode autentikator</Label>
+            <Input id="workspace-authenticator-code" name="code" inputMode="numeric" autoComplete="one-time-code"
+              pattern="[0-9]{6}" maxLength={6} required disabled={pending} />
+          </fieldset>}
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <Button disabled={pending} type="submit">{pending ? "Menyimpan…" : provider === "google" ? "Konfirmasi dengan Google" : "Konfirmasi perubahan"}</Button>
         </form>

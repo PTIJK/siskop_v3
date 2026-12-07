@@ -1,6 +1,7 @@
 import type { PublicPricingCatalog } from "@siskop/types";
 import { DEFINITION, LAST_UPDATED, LOCALE, PAGE_DESCRIPTION, PAGE_TITLE, PUBLISHER, SITE_NAME } from "./content";
 import type { Site } from "./site";
+import { packagesForBillingCycle, priceOf, registrationBillingCycle } from "../features/onboarding/registration";
 
 type Catalog = PublicPricingCatalog;
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -57,15 +58,14 @@ export function pricingMd(site: Site, catalog: Catalog | null): string {
   } else {
     const tax = Number(catalog.settings.taxRate);
     out.push(tax > 0 ? `Semua harga belum termasuk PPN ${+(tax * 100).toFixed(2)}%.` : "Semua harga belum termasuk PPN.", "");
-    for (const pkg of catalog.packages) {
+    const cycle = registrationBillingCycle(catalog);
+    const period = cycle === "MONTHLY" ? "bulan" : "tahun";
+    for (const pkg of packagesForBillingCycle(catalog, cycle)) {
       const limits = pkg.isCustom ? catalog.settings.customBaseLimits : pkg.limits;
       out.push(`## ${pkg.name}`, "");
       if (pkg.isCustom) out.push("- Harga: sesuai fitur yang dipilih (susun sendiri paketnya)");
-      else if (pkg.priceMonthly === null) out.push("- Harga: gratis");
-      else {
-        out.push(`- Harga bulanan: ${rp(pkg.priceMonthly)} per bulan`);
-        if (pkg.priceYearly !== null) out.push(`- Harga tahunan: ${rp(pkg.priceYearly)} per tahun`);
-      }
+      else if (pkg.code === "free") out.push("- Harga: gratis 3 hari setelah persetujuan admin platform");
+      else out.push(`- Harga: ${rp(priceOf(pkg, cycle) ?? "0")} per ${period}`);
       out.push(
         `- Batas: ${amount(limits.members, "anggota")}, ${amount(limits.users, "pengguna backoffice")}, ${amount(limits.savingTypes, "jenis simpanan")}, ${amount(limits.loanTypes, "jenis pinjaman")}`
       );
@@ -105,13 +105,13 @@ export function headTags(site: Site): string {
     `<title>${esc(PAGE_TITLE)}</title>`,
     `<meta name="description" content="${esc(PAGE_DESCRIPTION)}" />`,
     `<meta name="theme-color" content="#0d0f15" />`,
-    `<link rel="icon" type="image/png" href="/nexcoop-mark.png" />`,
+    `<link rel="icon" type="image/png" href="/nexkop-app-icon.png" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:locale" content="${LOCALE}" />`,
     `<meta property="og:title" content="${esc(PAGE_TITLE)}" />`,
     `<meta property="og:description" content="${esc(PAGE_DESCRIPTION)}" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:card" content="summary" />`,
     `<meta name="twitter:title" content="${esc(PAGE_TITLE)}" />`,
     `<meta name="twitter:description" content="${esc(PAGE_DESCRIPTION)}" />`
   ];
@@ -119,11 +119,11 @@ export function headTags(site: Site): string {
     tags.push(
       `<link rel="canonical" href="${site.url}/" />`,
       `<meta property="og:url" content="${site.url}/" />`,
-      `<meta property="og:image" content="${site.url}/og-image.png" />`,
-      `<meta property="og:image:width" content="1200" />`,
-      `<meta property="og:image:height" content="630" />`,
+      `<meta property="og:image" content="${site.url}/nexkop-app-icon.png" />`,
+      `<meta property="og:image:width" content="512" />`,
+      `<meta property="og:image:height" content="502" />`,
       `<meta property="og:image:alt" content="${SITE_NAME}, aplikasi koperasi untuk anggota, simpanan, dan pinjaman" />`,
-      `<meta name="twitter:image" content="${site.url}/og-image.png" />`
+      `<meta name="twitter:image" content="${site.url}/nexkop-app-icon.png" />`
     );
   }
   if (!site.indexable) tags.push(`<meta name="robots" content="noindex, nofollow" />`);

@@ -1,7 +1,8 @@
 import { FAQS, LAST_UPDATED } from "@/seo/content";
-import type { PublicPricingCatalog } from "@siskop/types";
+import type { BillingCycle, PublicPricingCatalog } from "@siskop/types";
 import { Check, Minus } from "lucide-react";
 import { rupiah } from "../api";
+import { priceOf } from "../registration";
 
 type Catalog = PublicPricingCatalog;
 type Pkg = Catalog["packages"][number];
@@ -86,10 +87,12 @@ function buildFeatureRows(features: Feat[]): MatrixRow[] {
 
 export function PricingTable({
   packages,
-  features
+  features,
+  cycle
 }: {
   packages: Catalog["packages"];
   features: Catalog["features"];
+  cycle: BillingCycle;
 }) {
   if (packages.length < 2) return null;
 
@@ -107,6 +110,7 @@ export function PricingTable({
   const sharedRows = featureRows.filter((row) => packages.every((pkg) => row.includedIn(pkg)));
   const addonRows = featureRows.filter((row) => packages.every((pkg) => !row.includedIn(pkg)));
   const columns = packages.length + 1;
+  const period = cycle === "MONTHLY" ? "bulan" : "tahun";
 
   return (
     <section id='bandingkan-paket' className='lp-compare' aria-labelledby='compare-title'>
@@ -124,7 +128,7 @@ export function PricingTable({
         aria-describedby='compare-scroll-hint'
         tabIndex={0}
       >
-        <table aria-label='Perbandingan fitur dan kapasitas paket NexCoop'>
+        <table aria-label='Perbandingan fitur dan kapasitas paket NexKop'>
           <thead>
             <tr>
               <th scope='col' className='compare-label'>
@@ -132,7 +136,7 @@ export function PricingTable({
               </th>
               {packages.map((pkg) => (
                 <th key={pkg.code} scope='col' data-featured={pkg.code === "medium"}>
-                  <span className='compare-pkg-name'>{pkg.code === "free" ? "Free / Trial" : pkg.name}</span>
+                  <span className='compare-pkg-name'>{pkg.name}</span>
                 </th>
               ))}
             </tr>
@@ -146,11 +150,11 @@ export function PricingTable({
             </tr>
             <tr>
               <th scope='row' className='compare-label'>
-                Harga per tahun
+                Harga per {period}
               </th>
               {packages.map((pkg) => (
                 <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular font-semibold'>
-                  {pkg.priceYearly === null ? "Rp 0" : rupiah(pkg.priceYearly)}
+                  {pkg.code === "free" ? "Gratis 3 hari" : rupiah(priceOf(pkg, cycle) ?? "0")}
                 </td>
               ))}
             </tr>
@@ -159,23 +163,13 @@ export function PricingTable({
                 Biaya per anggota
               </th>
               {packages.map((pkg) => {
-                const perYear = perMemberRate(pkg.priceYearly, pkg.limits.members);
-                const perMonth = pkg.priceYearly && pkg.limits.members
-                  ? perMemberRate(String(Number(pkg.priceYearly) / 12), pkg.limits.members)
-                  : perMemberRate(pkg.priceMonthly, pkg.limits.members);
+                const rate = perMemberRate(priceOf(pkg, cycle), pkg.limits.members);
                 return (
                   <td key={pkg.code} data-featured={pkg.code === "medium"} className='tabular'>
-                    {pkg.code === "free" ? (
-                      <span className='compare-rate-sub'>Gratis 3 hari</span>
-                    ) : perYear || perMonth ? (
-                      <>
-                        {perYear ? <span className='compare-rate-main'>{perYear}/tahun</span> : null}
-                        {perMonth ? (
-                          <span className={perYear ? "compare-rate-sub" : "compare-rate-main"}>{perMonth}/bulan</span>
-                        ) : null}
-                      </>
+                    {rate ? (
+                      <span className='compare-rate-main'>{rate}/{period}</span>
                     ) : (
-                      <span className='compare-rate-sub'>Tanpa batas anggota</span>
+                      <span className='compare-rate-sub'>{pkg.limits.members === null ? "Tanpa batas anggota" : "—"}</span>
                     )}
                   </td>
                 );

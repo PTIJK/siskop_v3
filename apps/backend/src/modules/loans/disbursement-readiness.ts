@@ -2,6 +2,7 @@ import { db } from "../../lib/db.js";
 import { forbidden } from "../../lib/errors.js";
 import { financialApprovalEnabled } from "../financial-approval/service.js";
 import { firebaseAuth } from "../onboarding/firebase.js";
+import { staffLocalPasswordEnabled, staffLocalTotpEnabled } from "../auth/staff-password-activation.js";
 
 export async function enrolledLoanApprovers(tenantId: string, unitId?: string): Promise<"ready" | "missing" | "unavailable"> {
   const [units, staff] = await Promise.all([
@@ -11,7 +12,9 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
     db.user.findMany({
       where: { tenantId, isActive: true, isPlatformAdmin: false },
       select: {
-        firebaseUid: true, identity: { select: { isActive: true, firebaseUid: true } },
+        firebaseUid: true, authProvider: true, identity: { select: { isActive: true, firebaseUid: true,
+          localEmailVerifiedAt: true, localPasswordHash: true, localPasswordChangedAt: true, localTemporaryPasswordExpiresAt: true,
+          localTotpSecret: true, localTotpLastStep: true } },
         role: { select: { permissions: true } }, unitAssignments: { select: { unitId: true } }
       }
     })
@@ -28,7 +31,11 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
     const eligibleUnits = assigned.filter((id) => enrolledByUnit.has(id));
     if (eligibleUnits.length === 0) continue;
 
-    if (!verified.has(uid)) {
+    const local = person.identity;
+    if (staffLocalPasswordEnabled() && local?.localPasswordHash && local.localPasswordChangedAt && !local.localTemporaryPasswordExpiresAt &&
+        (person.authProvider === "password" || (person.authProvider === "google.com" && local.localEmailVerifiedAt))) {
+      verified.set(uid, staffLocalTotpEnabled() && Boolean(local.localTotpSecret) && local.localTotpLastStep !== null);
+    } else if (!verified.has(uid)) {
       try {
         const account = await firebaseAuth().getUser(uid);
         verified.set(uid, !account.disabled && Boolean(account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")));

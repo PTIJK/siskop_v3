@@ -38,7 +38,8 @@ export async function login(
   const matches: typeof candidates = []
   if (!candidates.length) await verifyPassword(password, dummy)
   for (const member of candidates) {
-    if (await verifyPassword(password, member.passwordHash!)) matches.push(member)
+    if (await verifyPassword(password, member.passwordHash!) &&
+        (!member.portalPasswordExpiresAt || member.portalPasswordExpiresAt > new Date())) matches.push(member)
   }
   if (!matches.length) throw invalid()
   const token = secret()
@@ -72,6 +73,7 @@ function validateGrant(grant: Prisma.MemberLoginGrantGetPayload<{ include: typeo
     !grant.member.isActive ||
     !grant.member.tenant.isActive ||
     !grant.member.passwordHash ||
+    (grant.member.portalPasswordExpiresAt && grant.member.portalPasswordExpiresAt <= new Date()) ||
     digest(grant.member.passwordHash) !== grant.credentialVersion
   )
     throw unauthorized('Akses anggota berubah atau sesi berakhir. Silakan masuk kembali.')

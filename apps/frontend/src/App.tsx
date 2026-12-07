@@ -174,7 +174,7 @@ export default function App() {
         <Suspense
           fallback={
             <div role='status' className='p-8'>
-              Memuat NexCoop…
+              Memuat NexKop…
             </div>
           }
         >

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { conflict, unauthorized } from "../../lib/errors.js";
 
 export function firebaseAuth() {
+  if (process.env.FIREBASE_AUTH_DISABLED === "true") throw new Error("Firebase Auth is disabled");
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("FIREBASE_PROJECT_ID is required");
   // Emulator tokens are unsigned. Never accept them in a deployed runtime.

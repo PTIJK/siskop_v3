@@ -142,7 +142,7 @@ export function WhitelabelConfigTab() {
               onCheckedChange={(checked) => setHideBranding(checked === true)}
             />
             <Label htmlFor="hideBranding" className="cursor-pointer font-normal">
-              Sembunyikan branding "SISKOP" dari tampilan koperasi
+              Sembunyikan branding "NexKop" dari tampilan koperasi
             </Label>
           </div>
 

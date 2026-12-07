@@ -192,7 +192,7 @@ export function KopkarRatPublishPage() {
                     <Choice label="Tindakan anggota" value={fields.action ?? "create"} onChange={(v) => update("action", v)}
                       choices={[{ id: "create", name: "Buat anggota aktif" }, { id: "link", name: "Tautkan anggota yang sudah ada" }]} />
                     {fields.action === "link" ? <>
-                      <TextField label="ID anggota di SISKOP" value={fields.memberId ?? ""} onChange={(v) => update("memberId", v)} />
+                      <TextField label="ID anggota di NexKop" value={fields.memberId ?? ""} onChange={(v) => update("memberId", v)} />
                       <TextField label="NIK terverifikasi" value={fields.verifiedNik ?? ""} onChange={(v) => update("verifiedNik", v)} />
                     </> : memberFields.map(([key, label, type]) => <TextField key={key} label={label} type={type} value={fields[key] ?? ""} onChange={(v) => update(key, v)} />)}
                   </> : <>

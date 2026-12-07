@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { defaultPasswordFromBirthDate } from "../src/modules/member-auth/service.js";
@@ -21,6 +21,42 @@ describe("defaultPasswordFromBirthDate", () => {
     expect(defaultPasswordFromBirthDate(new Date("1985-03-15"))).toBe("15031985");
     expect(defaultPasswordFromBirthDate(new Date("2001-01-09"))).toBe("09012001");
   });
+});
+
+it("emails a random initial password and limits its session to changing the password", async () => {
+  const admin = await setupTenant();
+  const member = await createMemberAs(admin.accessToken);
+  vi.stubEnv("RESEND_API_KEY", "fixture-key");
+  vi.stubEnv("RESEND_FROM_EMAIL", "noreply@example.test");
+  vi.stubEnv("PUBLIC_APP_URL", "https://nexkop.id");
+  const email = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: "fixture-email" }));
+  vi.stubGlobal("fetch", email);
+  try {
+    const activation = await request(app()).post(`/api/members/${member.id}/portal-access/email`)
+      .set("Authorization", `Bearer ${admin.accessToken}`).send({ email: "member@example.test" });
+    expect(activation.status).toBe(200);
+    expect(activation.body.data).toEqual({ sent: true });
+    const delivery = JSON.parse(String(email.mock.calls[0]?.[1].body));
+    expect(delivery.to).toEqual(["member@example.test"]);
+    expect(delivery.text).toContain("https://nexkop.id/anggota/login");
+    const password = /Kata sandi awal: ([\w-]{24})/.exec(delivery.text)?.[1];
+    expect(password).toBeDefined();
+    const login = () => request(app()).post("/api/member-auth/login").set("Host", "demo.localhost")
+      .send({ nik: member.nik, password });
+    const session = await login();
+    expect(session.body.data.member.mustChangePassword).toBe(true);
+    const dashboard = (token: string) => request(app()).get("/api/member/dashboard").set("Authorization", `Bearer ${token}`);
+    expect((await dashboard(session.body.data.accessToken)).status).toBe(403);
+    const changed = await request(app()).put("/api/member-auth/me/password")
+      .set("Authorization", `Bearer ${session.body.data.accessToken}`)
+      .send({ currentPassword: password, newPassword: "Fixture-member-real-password" });
+    expect(changed.status).toBe(200);
+    expect((await dashboard(changed.body.data.accessToken)).status).toBe(200);
+    expect((await login()).status).toBe(401);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });
 
 describe("POST /api/members/:id/portal-access", () => {

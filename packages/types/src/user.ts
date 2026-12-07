@@ -10,6 +10,7 @@ export interface User {
   name: string;
   /** Firebase manages credentials when set. Older staff accounts use local bcrypt. */
   authProvider?: string | null;
+  localAuthenticator?: boolean;
   /** Coarse role, derived at login from `isPlatformAdmin`/`role.name` — not a stored column. */
   role: UserRole;
   /** The tenant-scoped `Role` row this user has — see `role.ts`. */
@@ -118,6 +119,7 @@ export interface AuthClaims {
   tenantId: string;
   role: UserRole;
   firebaseMfa?: boolean;
+  localPasswordVersion?: number;
   unitIds: string[];
   roleId: string;
   permissions: Permissions;
@@ -133,6 +135,7 @@ export interface MemberAuthClaims {
   memberId: string;
   tenantId: string;
   role: "member";
+  initialPassword?: true;
 }
 
 /** The member types their NIK, not an email — Member has no email field. */

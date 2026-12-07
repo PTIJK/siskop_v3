@@ -993,6 +993,14 @@ model User {
 
 // Global identity is distinct from the tenant-specific User (membership).
 model AccountIdentity {
+  localEmail String? @unique
+  localPasswordHash String?
+  localTemporaryPasswordExpiresAt DateTime?
+  localTotpSecret String?
+  localTotpLastStep Int?
+  localTotpRecoveryHashes String[] @default([])
+  localEmailVerifiedAt DateTime?
+  localPasswordChangedAt DateTime?
   id          String            @id @default(cuid())
   firebaseUid String            @unique
   isActive    Boolean           @default(true)
@@ -1007,6 +1015,7 @@ model IdentitySession {
   identityId String
   identity   AccountIdentity      @relation(fields: [identityId], references: [id], onDelete: Cascade)
   authTime   Int
+  localPasswordVersion DateTime?
   firebaseMfa Boolean            @default(false)
   expiresAt  DateTime
   lastSeenAt DateTime             @default(now())
@@ -1104,6 +1113,7 @@ model Member {
   // modules/member-auth/service.ts#activatePortalAccess.
   passwordHash       String?
   mustChangePassword Boolean   @default(false)
+  portalPasswordExpiresAt DateTime?
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt

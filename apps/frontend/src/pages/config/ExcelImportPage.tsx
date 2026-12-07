@@ -67,7 +67,7 @@ function ImportInbox({ tenantId }: { tenantId: string }) {
     onSuccess: (blob) => {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = "NexCoop-Template-Migrasi.xlsx";
+      anchor.href = url; anchor.download = "NexKop-Template-Migrasi.xlsx";
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }

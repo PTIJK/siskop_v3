@@ -109,7 +109,7 @@ export function LandingHeroShowcase() {
   const hoverY = hoverIdx !== null ? currentYsRef.current[hoverIdx] : 0;
 
   return (
-    <div className='showcase-stage' aria-label='Simulasi ringkasan eksekutif NexCoop'>
+    <div className='showcase-stage' aria-label='Simulasi ringkasan eksekutif NexKop'>
       <div className='showcase-grid'>
         <div
           className='showcase-main'
@@ -124,7 +124,7 @@ export function LandingHeroShowcase() {
           <div className='showcase-top'>
             <div className='showcase-title'>
               <span className='live-dot' aria-hidden='true' />
-              <span>Ringkasan Koperasi</span>
+              <span>Contoh Ringkasan</span>
             </div>
             <div className='showcase-tabs' role='tablist' aria-label='Pilih metrik'>
               {METRIC_KEYS.map((key) => (
@@ -226,7 +226,7 @@ export function LandingHeroShowcase() {
           <div className='showcase-card'>
             <div className='showcase-card-head'>
               Aliran Jurnal Otomatis
-              <span>Langsung</span>
+              <span>Contoh</span>
             </div>
             <ul className='tx-feed tabular'>
               <li>

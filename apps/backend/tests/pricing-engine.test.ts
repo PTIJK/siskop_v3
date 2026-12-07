@@ -150,6 +150,14 @@ describe("validateSelection", () => {
     rejects(() => validateSelection(sel({ packageCode: "small", billingCycle: "YEARLY" }), monthlyOnly), /YEARLY/);
   });
 
+  it("rejects a public quote for a package with a price only in the other cycle", () => {
+    const catalog = clone();
+    catalog.snapshot.packages.find((p) => p.code === "small")!.priceMonthly = null;
+    expect(() => quote(sel({ packageCode: "small" }), catalog, { publicOnly: true })).toThrow(/no price for billing cycle/);
+    expect(quote(sel({ packageCode: "small", billingCycle: "YEARLY" }), catalog, { publicOnly: true }).total).toBe("5000000.00");
+    expect(quote(sel({}), catalog, { publicOnly: true }).total).toBe("0.00");
+  });
+
   it("rejects Custom when the owner has switched it off", () => {
     const off = clone();
     off.snapshot.settings.customEnabled = false;

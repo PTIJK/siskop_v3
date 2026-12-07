@@ -1,4 +1,5 @@
 import { assertStaffMfa } from "../modules/auth/staff-mfa.js";
+import { assertLocalStaffAccess } from "../modules/auth/staff-password-activation.js";
 import { assertTrialWorkspaceAccess, liveBooksRequirement } from "../modules/onboarding/trial-access.js";
 import { selectionEnabled } from "../modules/tenant-access/config.js";
 import { forbidden } from "../lib/errors.js";
@@ -56,6 +57,7 @@ const claimsSchema = z.object({
   unitIds: z.array(z.string().min(1)),
   roleId: z.string().min(1),
   firebaseMfa: z.boolean().optional(),
+  localPasswordVersion: z.number().int().positive().optional(),
   permissions: permissionsSchema
 }).refine(({ role, unitIds }) => role === "super_admin" || unitIds.length > 0, {
   path: ["unitIds"],
@@ -131,6 +133,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
+    if (auth.localPasswordVersion) await assertLocalStaffAccess(auth.userId, auth.tenantId, auth.localPasswordVersion, auth.firebaseMfa === true);
     await assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
     req.auth = auth;
   } catch (error) {

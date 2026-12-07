@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider, hydrate } from "@tanstack/react-query
 import App from "./App";
 import { WorkspaceBoundary } from "./features/workspace-domain/WorkspaceBoundary";
 import "./index.css";
+// The build ships landing HTML before the lazy route loads.
+import "./features/onboarding/styles.css";
+import "./features/onboarding/landing.css";
 import { followSystemTheme, syncRouteTheme } from "./lib/theme";
 import { initAnalytics } from "./lib/analytics";
 import { workspaceSlug } from "./features/onboarding/workspace";

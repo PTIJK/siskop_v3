@@ -57,20 +57,12 @@ export function LandingPackageCard({
   const selected = cycles.includes(cycle) ? cycle : (cycles[0] ?? "MONTHLY");
   const trial = pkg.code === "free";
   const featured = pkg.code === "medium";
-  const name = trial ? "Trial" : pkg.name;
-
-  const perMemberYearly =
-    pkg.priceYearly && pkg.limits.members
-      ? rupiah(String(Math.round(Number(pkg.priceYearly) / pkg.limits.members)))
-      : null;
-  const perMemberEffectiveMonthly =
-    pkg.priceYearly && pkg.limits.members
-      ? rupiah(String(Math.round(Number(pkg.priceYearly) / 12 / pkg.limits.members)))
-      : null;
-  const perMemberMonthly =
-    pkg.priceMonthly && pkg.limits.members
-      ? rupiah(String(Math.round(Number(pkg.priceMonthly) / pkg.limits.members)))
-      : null;
+  const name = pkg.name;
+  const period = selected === "MONTHLY" ? "bulan" : "tahun";
+  const activePrice = priceOf(pkg, selected) ?? "0";
+  const perMember = !trial && !pkg.isCustom && pkg.limits.members
+    ? rupiah(String(Math.round(Number(activePrice) / pkg.limits.members)))
+    : null;
 
   const includedFeatures = new Map(
     catalog.features.filter(({ key }) => pkg.features.includes(key)).map(({ key, name: featName }) => [key, featName])
@@ -133,9 +125,8 @@ export function LandingPackageCard({
     return { featureGroups: groups, totalFeatureCount: total };
   }, [catalog.features, pkg.features]);
 
-  const activePrice = priceOf(pkg, selected) ?? "0";
   const price = trial ? "Gratis" : pkg.isCustom ? "Sesuai pilihan" : rupiah(activePrice);
-  const priceUnit = trial ? "/ 3 hari" : pkg.isCustom ? "" : selected === "MONTHLY" ? "/ bulan" : "/ tahun";
+  const priceUnit = trial ? "/ 3 hari" : pkg.isCustom ? "" : `/ ${period}`;
   const registerHref = referralLink(
     `/register?package=${encodeURIComponent(pkg.code)}`,
     referralCode
@@ -178,10 +169,10 @@ export function LandingPackageCard({
             {!choice && (
               <div className='pricing-card-head-row'>
                 <span className='pricing-card-kicker'>Paket</span>
-                {featured && <span className='pricing-featured-badge'>Paling diminati</span>}
+                {featured && <span className='pricing-featured-badge'>Rekomendasi</span>}
               </div>
             )}
-            <h3 id={`pricing-${pkg.code}`}>NexCoop {name}</h3>
+            <h3 id={`pricing-${pkg.code}`}>NexKop {name}</h3>
             {!choice && (
               <p className='pricing-card-desc'>
                 {descriptions[pkg.code] ?? "Ruang kerja untuk operasional koperasi Anda."}
@@ -194,18 +185,7 @@ export function LandingPackageCard({
               <strong key={selected}>{price}</strong>
               {priceUnit && <span>{priceUnit}</span>}
             </div>
-            {selected === "YEARLY" && perMemberYearly ? (
-              <div className='pricing-per-member tabular'>
-                <span>{perMemberYearly}/anggota/tahun</span>
-                {perMemberEffectiveMonthly && !choice ? (
-                  <span className='pricing-per-member-sub'>{perMemberEffectiveMonthly}/anggota/bulan</span>
-                ) : null}
-              </div>
-            ) : selected === "MONTHLY" && perMemberMonthly ? (
-              <div className='pricing-per-member tabular'>
-                <span>{perMemberMonthly}/anggota/bulan</span>
-              </div>
-            ) : null}
+            {perMember && <p className='pricing-per-member tabular'>{perMember}/anggota/{period}</p>}
           </div>
 
           <ul className='pricing-card-features'>
@@ -232,7 +212,7 @@ export function LandingPackageCard({
       <DialogContent className='pkg-modal-content max-w-[720px] p-0 gap-0 overflow-hidden'>
         <div className='pkg-modal-body'>
           <aside className='pkg-modal-aside'>
-            <DialogTitle className='pkg-modal-title'>NexCoop {name}</DialogTitle>
+            <DialogTitle className='pkg-modal-title'>NexKop {name}</DialogTitle>
             <DialogDescription className='pkg-modal-count'>
               {totalFeatureCount} fitur termasuk dalam paket ini.
             </DialogDescription>

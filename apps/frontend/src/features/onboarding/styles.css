@@ -98,7 +98,7 @@
 }
 :where(.marketing) .brand-symbol {
   display: block;
-  width: 43px;
+  width: 31px;
   height: 31px;
   object-fit: contain;
 }
@@ -802,7 +802,8 @@
     gap: 9px;
   }
   :where(.marketing) .brand-symbol {
-    width: 39px;
+    width: 30px;
+    height: 30px;
   }
   :where(.marketing) .desktop-nav,
   :where(.marketing) .header-actions {
@@ -1037,13 +1038,6 @@
   }
 }
 
-.marketing .auth-method-switch { border: 0; padding: 0; margin: 0; min-width: 0; text-align: left; }
-.marketing .auth-method-switch legend { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
-.marketing .auth-method-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.marketing .auth-method-options label { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 8px; border: 1px solid #d4d7df; border-radius: 10px; cursor: pointer; font-size: 14px; }
-.marketing .auth-method-options label[data-selected='true'] { background: #dfe3ec; border-color: #343d54; color: #212736; }
-.marketing .auth-method-options input { accent-color: #343d54; }
-.marketing .auth-method-options label:focus-within { outline: 2px solid #343d54; outline-offset: 3px; }
 .marketing .auth-reset { font-size: 14px; text-align: right; text-decoration: underline; }
 .marketing .auth-notice { background: #dfe3ec; padding: 14px; border-radius: 10px; font-size: 14px; text-align: left; }
 

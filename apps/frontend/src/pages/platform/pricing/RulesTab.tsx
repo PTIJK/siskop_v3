@@ -116,7 +116,7 @@ function RulesForm({ initial, packages }: { initial: PricingCatalogSettings; pac
               <Textarea
                 id="r-pay"
                 rows={4}
-                placeholder={"Bank BCA 1234567890 a.n. PT NexCoop Indonesia\nCantumkan nomor faktur pada berita transfer."}
+                placeholder={"Nama bank, nomor rekening, dan nama pemilik rekening\nCantumkan nomor faktur pada berita transfer."}
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
               />

@@ -4,6 +4,7 @@ import { slugSchema } from "../tenants/provision.js";
 import { quoteRequestSchema } from "../pricing/schema.js";
 import { citySchema, provinceCodeSchema } from "../platform/schema.js";
 
+import { accountEmail, localAccountPassword, localAccountToken } from "../auth/local-account-email.js";
 import { cooperativeNikSchema } from "./ods.js";
 
 const RESERVED = new Set(["www", "api", "admin", "app", "static", "cdn", "localhost"]);
@@ -32,5 +33,10 @@ export const registrationSchema = z
     referralCode: z.string().trim().max(30, "Kode mitra maksimal 30 karakter").optional()
   })
   .strict();
+
+export const nativeRegistrationSchema = registrationSchema.omit({ idToken: true }).extend({
+  credentials: z.object({ email: accountEmail, password: localAccountPassword,
+    challenge: localAccountToken, code: z.string().trim().regex(/^[0-9a-f]{12}$/i) }).strict()
+});
 
 export const firebaseSignInSchema = z.object({ idToken: z.string().min(1).max(10000) });

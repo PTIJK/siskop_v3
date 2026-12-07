@@ -1,3 +1,6 @@
+import { assertRegistrationEmailCode } from "../auth/local-account-email.js";
+import { createNativeStaffIdentity } from "../auth/native-staff-identity.js";
+import { hashMigratedStaffPassword } from "../auth/staff-password-activation.js";
 import { trialAccess } from "./trial.js";
 import { matchesCooperativeRegistry } from "@siskop/types";
 import { lookupCooperative } from "./ods.js";
@@ -16,9 +19,10 @@ import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { sessionFor } from "../auth/service.js";
 import { tenantDomainsEnabled, tenantLoginUrl } from "../tenant-domains/config.js";
 import { provisionTenantInTx } from "../tenants/provision.js";
+import { hasMigratedStaffPassword } from "../auth/staff-password-activation.js";
 import { verifyFirebaseIdentity } from "./firebase.js";
 import { sendInvoiceEmail, type InvoiceEmailData } from "./invoice-email.js";
-import { firebaseSignInSchema, registrationSchema } from "./schema.js";
+import { firebaseSignInSchema, nativeRegistrationSchema, registrationSchema } from "./schema.js";
 
 /** How long the registration response waits for the invoice email before moving on. */
 const EMAIL_WAIT_MS = 3000;
@@ -62,15 +66,19 @@ export function duplicateRegistrationMessage(target: unknown): string {
  *
  * Free registrations await trial approval. Paid registrations await payment.
  */
-async function createRegistration(input: unknown): Promise<{ tenantId: string; invoiceEmail: InvoiceEmailData | null }> {
-  const data = registrationSchema.parse(input);
+async function createRegistration(input: unknown, native: boolean): Promise<{ tenantId: string; invoiceEmail: InvoiceEmailData | null }> {
+  const data = native ? nativeRegistrationSchema.parse(input) : registrationSchema.parse(input);
   const published = await getPublishedCatalog();
   const priced = quote(data.subscription, published, { publicOnly: true });
   const snapshot = buildSubscriptionSnapshot(data.subscription, published, { publicOnly: true });
   const firstUnit = data.firstUnit ?? { type: "KSP" as const, name: "Simpan pinjam" };
   assertFirstUnitAllowed(firstUnit.type, priced.effectiveFeatures);
 
-  const identity = await verifyFirebaseIdentity(data.idToken);
+  const identity = "credentials" in data ? null : await verifyFirebaseIdentity(data.idToken);
+  const credentials = "credentials" in data ? data.credentials : null;
+  if (credentials) assertRegistrationEmailCode(credentials.email, credentials.challenge, credentials.code);
+  const email = credentials?.email ?? identity!.email;
+  const nativeHash = credentials ? await hashMigratedStaffPassword(credentials.password) : null;
   const registryMatch = data.cooperativeNik ? await lookupCooperative(data.cooperativeNik).catch(() => null) : null;
   const registryVerified = registryMatch && matchesCooperativeRegistry(registryMatch, data.tenantName, data.registrationNo);
   const slug = workspaceSlug(data.tenantName, data.slug);
@@ -111,15 +119,15 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
       if (data.referralCode && !referralPartner) {
         throw validationError("Kode mitra tidak valid atau tidak aktif. Periksa kembali atau kosongkan kolom ini.", { field: "referralCode" });
       }
-      if (referralPartner) await attributeRegistration(tx, { tenantId: tenant.id, partner: referralPartner, adminEmail: identity.email });
+      if (referralPartner) await attributeRegistration(tx, { tenantId: tenant.id, partner: referralPartner, adminEmail: email });
       await tx.user.create({
         data: {
           tenantId: tenant.id,
           roleId: role.id,
           name: data.adminName,
-          email: identity.email,
-          firebaseUid: identity.uid,
-          authProvider: identity.provider
+          ...(nativeHash
+            ? await createNativeStaffIdentity(tx, email, nativeHash, new Date())
+            : { email, firebaseUid: identity!.uid, authProvider: identity!.provider })
         }
       });
 
@@ -152,7 +160,7 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
         tenantId: tenant.id,
         invoiceEmail: {
           tenantId: tenant.id,
-          to: identity.email,
+          to: email,
           adminName: data.adminName,
           tenantName: data.tenantName,
           packageName: snapshot.packageName,
@@ -177,8 +185,8 @@ async function createRegistration(input: unknown): Promise<{ tenantId: string; i
 }
 
 /** Registers a koperasi and returns its tenant id. The invoice email is sent but never blocks or fails the registration. */
-export async function register(input: unknown): Promise<string> {
-  const { tenantId, invoiceEmail } = await createRegistration(input);
+export async function register(input: unknown, native = false): Promise<string> {
+  const { tenantId, invoiceEmail } = await createRegistration(input, native);
   if (invoiceEmail) {
     await Promise.race([sendInvoiceEmail(invoiceEmail), new Promise<void>((resolve) => setTimeout(resolve, EMAIL_WAIT_MS))]);
   }
@@ -272,6 +280,8 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
     }
     if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");
   }
+  if (identity.provider === "password" && await hasMigratedStaffPassword(identity.uid))
+    throw unauthorized("Gunakan halaman masuk pusat NexKop.");
   const session = await sessionFor(user, identity.authTime, identity.firebaseMfa);
   await db.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
   return { next: "dashboard" as const, session };

@@ -1,3 +1,4 @@
+import { accountEmail, localAccountsEnabled, sendRegistrationEmailCode } from "../auth/local-account-email.js";
 import { approvalProof } from "../auth/fresh-verification.js";
 import { assertStaffTotpEnrollmentAllowed } from "../auth/staff-totp-cleanup.js";
 import { Router } from "express";
@@ -37,11 +38,18 @@ export function onboardingRoutes(): Router {
     })
   );
 
+  router.post("/registration-email", limiter(6, 15 * 60_000), handle(async (req, res) => {
+    const { email } = z.object({ email: accountEmail }).strict().parse(req.body);
+    const challenge = await sendRegistrationEmailCode(email);
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, data: { challenge }, meta: res.locals.meta });
+  }));
+
   router.post(
     "/register",
     limiter(10, 15 * 60_000),
     handle(async (req, res) => {
-      const tenantId = await register(req.body);
+      const tenantId = await register(req.body, localAccountsEnabled());
       setRegistrationCookie(res, tenantId);
       res.status(201).json({ success: true, data: await status(tenantId), meta: res.locals.meta });
     })

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "../../lib/db.js";
 import { conflict } from "../../lib/errors.js";
+import { consumeVerification } from "../auth/fresh-verification.js";
 
 export interface DomainTenant {
   id: string; name: string; slug: string; isActive: boolean; slugLastChangedAt: Date | null;
@@ -8,13 +9,13 @@ export interface DomainTenant {
   package: { customSubdomainEnabled: boolean } | null;
 }
 export interface DomainActor {
-  firebaseUid: string | null; isActive: boolean; canUpdate: boolean;
+  firebaseUid: string | null; isActive: boolean; canUpdate: boolean; localPasswordVersion?: number;
 }
 export interface DomainHistory { oldSlug: string; newSlug: string; createdAt: Date }
 export interface DomainTransaction {
   tenant: DomainTenant | null;
   actor(userId: string): Promise<DomainActor | null>;
-  save(slug: string, actorUserId: string, at: Date): Promise<void>;
+  save(slug: string, actorUserId: string, at: Date, verification?: Parameters<typeof consumeVerification>[1]): Promise<void>;
 }
 export interface TenantDomainRepository {
   findTenant(tenantId: string): Promise<DomainTenant | null>;
@@ -28,9 +29,14 @@ function canUpdate(permissions: unknown): boolean {
   const p = permissions as { config?: { update?: boolean } } | null;
   return p?.config?.update === true;
 }
-async function actor(tenantId: string, userId: string, client = db) {
+async function actor(tenantId: string, userId: string, client: Pick<typeof db, "user"> = db) {
   const user = await client.user.findFirst({ where: { id: userId, tenantId }, include: { role: true, identity: true } });
-  return user ? { firebaseUid: user.identity?.firebaseUid ?? user.firebaseUid, isActive: user.isActive && (user.identity?.isActive ?? true), canUpdate: canUpdate(user.role.permissions) } : null;
+  return user ? {
+    firebaseUid: user.identity?.firebaseUid ?? user.firebaseUid,
+    isActive: user.isActive && (user.identity?.isActive ?? true),
+    canUpdate: canUpdate(user.role.permissions),
+    localPasswordVersion: user.identity?.localPasswordChangedAt?.getTime()
+  } : null;
 }
 
 export const tenantDomainRepository: TenantDomainRepository = {
@@ -49,12 +55,10 @@ export const tenantDomainRepository: TenantDomainRepository = {
         const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, include: { package: true } });
         return work({
           tenant,
-          async actor(userId) {
-            const user = await tx.user.findFirst({ where: { id: userId, tenantId }, include: { role: true, identity: true } });
-            return user ? { firebaseUid: user.identity?.firebaseUid ?? user.firebaseUid, isActive: user.isActive && (user.identity?.isActive ?? true), canUpdate: canUpdate(user.role.permissions) } : null;
-          },
-          async save(slug, actorUserId, at) {
+          actor: userId => actor(tenantId, userId, tx),
+          async save(slug, actorUserId, at, verification) {
             if (!tenant) throw new Error("Missing locked tenant");
+            if (verification) await consumeVerification(tx, verification);
             const reservation = await tx.tenantSlugReservation.findUnique({ where: { slug } });
             if (reservation && reservation.tenantId !== tenantId) throw conflict("Alamat sudah digunakan atau dicadangkan.");
             // Preserve the current address even when an older deployment created it.

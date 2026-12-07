@@ -101,3 +101,63 @@ jobs:
           SISKOP_TEST_WORKERS: '3'
 
       - run: pnpm run build
+
+  deploy-hostinger-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HOSTINGER_PRODUCTION_DEPLOY_ENABLED == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: hostinger-production
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+    concurrency:
+      group: hostinger-production-deployment
+      cancel-in-progress: false
+    env:
+      VITE_PUBLIC_APP_URL: https://nexkop.id
+      VITE_PUBLIC_APP_HOST: nexkop.id
+      VITE_TENANT_BASE_DOMAIN: nexkop.id
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash infra/tenant-web/build.sh
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: release
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: hostinger-production
+          push: true
+          platforms: linux/amd64
+          build-args: RELEASE_COMMIT=${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: ghcr.io/ptijk/siskop-production:${{ github.sha }}
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:nexkop-production-ci
+      - name: Deploy the verified production release
+        env:
+          PRODUCTION_SSH_KEY: ${{ secrets.HOSTINGER_PRODUCTION_SSH_KEY }}
+          RELEASE_DIGEST: ${{ steps.release.outputs.digest }}
+          GH_JOB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 infra/hostinger/production/send-release.py

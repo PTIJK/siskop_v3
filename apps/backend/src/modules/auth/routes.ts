@@ -3,9 +3,12 @@ import { z } from "zod";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { forbidden, unauthorized } from "../../lib/errors.js";
 import { slugFromHost } from "./tenant-host.js";
-import { assertWorkspaceTenant } from "../tenant-domains/middleware.js";
+import { assertWorkspaceTenant, trustedRequestOrigin } from "../tenant-domains/middleware.js";
 import { clearRefreshCookie, REFRESH_COOKIE_NAME, setRefreshCookie } from "./refresh-cookie.js";
 import { changePassword, getMe, login, refreshSession, registerTenant, updateProfile } from "./service.js";
+import { db } from "../../lib/db.js";
+import { limiter } from "../../lib/public-guards.js";
+import { createLocalFinancialProof } from "./fresh-verification.js";
 
 const loginBody = z.object({
   email: z.string().email(),
@@ -99,9 +102,21 @@ export function authRoutes(): Router {
       const user = await getMe(auth.userId, auth.tenantId);
       if (!user) throw unauthorized();
 
-      res.json({ success: true, data: user, meta: res.locals.meta });
+      res.json({ success: true, data: { ...user,
+        ...(auth.localPasswordVersion && auth.firebaseMfa ? { localAuthenticator: true } : {}) }, meta: res.locals.meta });
     })
   );
+
+  router.post("/local-financial-proof", requireAuth, limiter(10, 15 * 60_000), handle(async (req, res) => {
+    const auth = authClaims(req);
+    if (!auth.localPasswordVersion || !auth.firebaseMfa || !req.workspace || auth.tenantId !== req.workspace.tenantId ||
+        req.get("Origin") !== trustedRequestOrigin(req)) throw forbidden();
+    const user = await db.user.findFirst({ where: { id: auth.userId, tenantId: auth.tenantId, isActive: true },
+      select: { email: true, identity: { select: { firebaseUid: true } } } });
+    if (!user?.identity) throw unauthorized();
+    const token = await createLocalFinancialProof(req.body, user.email, user.identity.firebaseUid, auth.localPasswordVersion);
+    res.json({ success: true, data: { token }, meta: res.locals.meta });
+  }));
 
   router.put(
     "/me",
