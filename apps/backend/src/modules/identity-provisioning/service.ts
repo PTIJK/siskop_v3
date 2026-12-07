@@ -17,9 +17,9 @@ export interface IdentityProvider {
   remove(uid: string): Promise<void>;
 }
 const firebaseProvider: IdentityProvider = {
-  async create({ uid, email, name, password }) { await firebaseAuth().createUser({ uid, email, displayName: name, password }); },
+  async create({ uid, email, name, password }) { await (await firebaseAuth()).createUser({ uid, email, displayName: name, password }); },
   async remove(uid) {
-    try { await firebaseAuth().deleteUser(uid); }
+    try { await (await firebaseAuth()).deleteUser(uid); }
     catch (error) { if ((error as { code?: string }).code !== "auth/user-not-found") throw error; }
   }
 };

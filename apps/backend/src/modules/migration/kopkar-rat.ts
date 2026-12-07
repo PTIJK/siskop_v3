@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { z } from "zod";
 import { ErrorCode, KOPKAR_RAT_TENANT_ID, type KopkarRatArchive, type KopkarRatFileKind, type KopkarRatRow, type ProvisionalMember } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
@@ -57,7 +57,8 @@ async function loadKopkarRat(kind: KopkarRatFileKind, tx: TxClient = db) {
 
     // Only the fixed, administrator-loaded Kopkar archive is read by these views.
     if (file.workbook.byteLength > 1024 * 1024) throw new AppError(ErrorCode.MIGRATION_FILE_INVALID, "File arsip melebihi batas 1 MB");
-    const wb = new ExcelJS.Workbook();
+    const { default: excel } = await import("exceljs");
+    const wb = new excel.Workbook();
     await wb.xlsx.load(Buffer.from(file.workbook) as unknown as ExcelJS.Buffer);
     return { files, wb, reviewNotes: file.reviewNotes ?? [] };
   })();

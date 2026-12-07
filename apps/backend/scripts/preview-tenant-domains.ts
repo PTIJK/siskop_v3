@@ -14,7 +14,11 @@ try {
     const email = `${name}@tenant-preview.test`;
     const existing = await db.tenant.findUnique({ where: { registrationNo: `TENANT-PREVIEW-${name}` } });
     if (existing) continue;
-    try { const user = await firebaseAuth().getUserByEmail(email); await firebaseAuth().deleteUser(user.uid); }
+    try {
+      const auth = await firebaseAuth();
+      const user = await auth.getUserByEmail(email);
+      await auth.deleteUser(user.uid);
+    }
     catch (error) { if ((error as { code?: string }).code !== "auth/user-not-found") throw error; }
     const tenant = await createTenant({ tenantName: `Koperasi ${name.toUpperCase()} Preview`, slug: `${name}-preview`, registrationNo: `TENANT-PREVIEW-${name}`,
       address: "Jakarta preview", type: "KONVENSIONAL", adminName: `Admin ${name}`, adminEmail: email, adminPassword: "Preview-only-123", firstUnit: { type: "KSP", name: "Simpan pinjam" } });

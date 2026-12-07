@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import {
   EXCEL_IMPORT_GROUPS,
   type ExcelBalanceDates,
@@ -92,12 +92,12 @@ function describe(label: string, group?: Group): Header {
   return { label, key: normalized, loan, saving, charge, finance: amount.test(normalized) || /^(?:saldo kas|saldo bank|kas|bank)$/.test(normalized) };
 }
 
-function readCells(row: ExcelJS.Row): Cell[] {
+function readCells(row: ExcelJS.Row, formulaType: ExcelJS.ValueType): Cell[] {
   const cells: Cell[] = [];
   row.eachCell((cell, column) => {
     if (column > MAX_FIELDS) return;
     const value = cell.value;
-    const formula = cell.type === ExcelJS.ValueType.Formula;
+    const formula = cell.type === formulaType;
     const result = formula ? cell.result : value;
     if ((result && typeof result === "object" && "error" in result) || (formula && result == null)) {
       cells.push({ column, value: "", unresolved: true, formula });
@@ -276,7 +276,8 @@ function balanceDate(value: string): string | undefined {
 }
 
 export async function readExcelDraft(buffer: Buffer): Promise<{ records: ExcelImportData; counts: ExcelImportSummary["counts"]; balanceDates: ExcelBalanceDates; limited: boolean }> {
-  const workbook = new ExcelJS.Workbook();
+  const { default: excel } = await import("exceljs");
+  const workbook = new excel.Workbook();
   // ExcelJS expands named ranges into cells; the draft only needs sheet values.
   Object.defineProperty(workbook.definedNames, "model", { value: [], writable: true });
   try {
@@ -321,7 +322,7 @@ export async function readExcelDraft(buffer: Buffer): Promise<{ records: ExcelIm
     worksheet.eachRow((row, rowNumber) => {
       if (rowNumber <= headerEnd) return;
       if (limited && (recordCount >= MAX_RECORDS || remaining < 0)) return;
-      const cells = readCells(row);
+      const cells = readCells(row, excel.ValueType.Formula);
       if (rowNumber <= 15 && (hint === "simpanan" || hint === "pinjaman")) {
         const text = cells.filter((cell) => !cell.unresolved).map((cell) => cell.value).join(" ");
         const date = balanceDate(text);
