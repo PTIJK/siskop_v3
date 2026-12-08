@@ -256,7 +256,8 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
       const registration = await onboardingApi<RegistrationStatus>("/register", {
         ...buildRegistration({ ...form, type: operationType }, selection, proof),
         ...(cooperativeNik ? { cooperativeNik } : {}),
-        cooperativeKind
+        cooperativeKind,
+        ...(nik ? { adminNik: nik } : {})
       });
       track("form_submit", { form: "register", package: selection.packageCode });
       navigate("/checkout", { replace: true, state: { tenantId: registration.tenantId } });
@@ -435,7 +436,7 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
                     aria-describedby='nik-note' aria-invalid={nikTouched && nikInvalid}
                     onBlur={() => setNikTouched(true)} onChange={(event) => setNik(event.target.value)} />
                   <p id='nik-note' className='form-note'>
-                    {nikTouched && nikInvalid ? "NIK harus terdiri dari 16 digit angka." : "Pengecekan format dilakukan di perangkat Anda. NIK tidak dikirim."}
+                    {nikTouched && nikInvalid ? "NIK harus terdiri dari 16 digit angka." : "Disimpan terenkripsi dan dipakai admin platform untuk memverifikasi pendaftaran."}
                   </p>
                 </div>
                 <h2 className='registration-section-title field-wide'>Email dan kata sandi</h2>

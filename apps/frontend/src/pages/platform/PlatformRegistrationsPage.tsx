@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import type { RegistrationApplicationList, RegistrationApplicationRow, RegistrationApplicationStatus } from "@siskop/types";
@@ -49,6 +49,7 @@ const columns: ColumnDef<RegistrationApplicationRow>[] = [
 
 export function PlatformRegistrationsPage() {
   const role = useAuth((s) => s.user?.role);
+  const navigate = useNavigate();
   const [status, setStatus] = useState<StatusFilter>("ALL");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -71,6 +72,7 @@ export function PlatformRegistrationsPage() {
         columns={columns}
         data={data?.items ?? []}
         getRowKey={(r) => r.id}
+        onRowClick={(r) => navigate(`/platform/registrations/${r.id}`)}
         isLoading={isPending}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : undefined}

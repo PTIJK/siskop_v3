@@ -106,6 +106,9 @@ const PlatformDashboardPage = lazy(() =>
 const PlatformRegistrationsPage = lazy(() =>
   import("@/pages/platform/PlatformRegistrationsPage").then((module) => ({ default: module.PlatformRegistrationsPage }))
 );
+const PlatformRegistrationDetailPage = lazy(() =>
+  import("@/pages/platform/PlatformRegistrationDetailPage").then((module) => ({ default: module.PlatformRegistrationDetailPage }))
+);
 const PlatformTenantsPage = lazy(() =>
   import("@/pages/platform/PlatformTenantsPage").then((module) => ({ default: module.PlatformTenantsPage }))
 );
@@ -294,6 +297,7 @@ export default function App() {
 
               <Route path='/platform/dashboard' element={<PlatformDashboardPage />} />
               <Route path='/platform/registrations' element={<PlatformRegistrationsPage />} />
+              <Route path='/platform/registrations/:id' element={<PlatformRegistrationDetailPage />} />
               <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
               <Route path='/platform/migration' element={<PlatformMigrationPage />} />
               <Route path='/platform/migration/kopkar-rat' element={<KopkarRatArchivePage platform />} />
