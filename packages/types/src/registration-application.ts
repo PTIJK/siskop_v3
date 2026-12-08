@@ -76,3 +76,14 @@ export interface RegistrationApplicationDetail {
     note: string | null;
   };
 }
+
+/** Standard rejection reasons (docs/approval-pendaftaran.md section 5). */
+export const REJECTION_REASONS = {
+  NIK_TIDAK_SESUAI: "NIK koperasi tidak sesuai",
+  BADAN_HUKUM_TIDAK_VALID: "Nomor badan hukum tidak dapat diverifikasi",
+  PENGURUS_TIDAK_VALID: "Data pengurus tidak dapat diverifikasi",
+  PENDAFTARAN_GANDA: "Pendaftaran ganda",
+  LAINNYA: "Lainnya"
+} as const;
+
+export type RejectionReason = keyof typeof REJECTION_REASONS;
