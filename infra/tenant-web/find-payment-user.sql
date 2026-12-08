@@ -1,7 +1,6 @@
 -- Read-only payment-to-registration lookup.
 -- Replace the value below with Xendit's Reference or Payment Session ID.
 -- The example is from LOCAL preview; run against that database for this record.
--- Cloud SQL contains only registrations made on the Firebase staging site.
 WITH lookup AS (
   SELECT 'cmtvn3lid000ia0ugcks5ipac'::text AS value
 )

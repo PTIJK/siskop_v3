@@ -25,9 +25,8 @@ export function planChecks(files) {
       add('node', '--test', 'scripts/pre-push.test.mjs');
     }
     if (file.startsWith('scripts/cloud-qa')) add('node', '--test', 'scripts/cloud-qa.test.mjs');
-    if (file.startsWith('infra/firebase/') || file.startsWith('.github/workflows/')) {
-      add('python3', '-m', 'unittest', 'discover', '-s', 'infra/firebase/tests', '-v');
-      add('node', '--test', 'infra/firebase/ci-proof.test.mjs', 'infra/firebase/scheduler.test.mjs');
+    if (file.startsWith('infra/hostinger/production/') || file.startsWith('.github/workflows/')) {
+      add('python3', '-m', 'unittest', 'discover', '-s', 'infra/hostinger/production', '-v');
     }
     if (file.startsWith('infra/contabo/')) add('python3', '-m', 'unittest', 'discover', '-s', 'infra/contabo/siskop', '-p', 'test_*.py', '-v');
     if (file.startsWith('infra/central-gateway/')) add('node', '--test', 'infra/central-gateway/server.test.mjs');

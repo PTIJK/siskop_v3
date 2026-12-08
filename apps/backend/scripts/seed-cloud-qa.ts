@@ -30,7 +30,7 @@ async function main() {
       adminEmail: email, password, firstUnit: { type: "KSP", name: "Simpan Pinjam" }
     });
     const tenantId = session.user.tenantId;
-    const identity = await firebaseAuth().createUser({ email, password, emailVerified: true });
+    const identity = await (await firebaseAuth()).createUser({ email, password, emailVerified: true });
     await db.user.update({ where: { id: session.user.id, tenantId }, data: {
       firebaseUid: identity.uid, authProvider: "password", passwordHash: null, isPlatformAdmin: tag === "owner"
     } });

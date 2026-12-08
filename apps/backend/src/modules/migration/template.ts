@@ -11,7 +11,7 @@
  * Served to platform admins by GET /api/platform/migration/templates/:mode, and
  * written to docs/migration/ by scripts/build-migration-template.ts.
  */
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import type { MigrationMode } from "@siskop/types";
 import { COA_TEMPLATE } from "../../lib/coaTemplate.js";
 
@@ -271,7 +271,8 @@ export const templateSheets = sheetsFor;
 
 async function buildWorkbook(mode: Mode): Promise<ExcelJS.Workbook> {
   const SHEETSM = sheetsFor(mode);
-  const wb = new ExcelJS.Workbook();
+  const { default: excel } = await import("exceljs");
+  const wb = new excel.Workbook();
   wb.creator = "SISKOP";
   wb.created = new Date();
 

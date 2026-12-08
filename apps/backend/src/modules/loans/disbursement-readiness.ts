@@ -37,7 +37,7 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
       verified.set(uid, staffLocalTotpEnabled() && Boolean(local.localTotpSecret) && local.localTotpLastStep !== null);
     } else if (!verified.has(uid)) {
       try {
-        const account = await firebaseAuth().getUser(uid);
+        const account = await (await firebaseAuth()).getUser(uid);
         verified.set(uid, !account.disabled && Boolean(account.multiFactor?.enrolledFactors.some((factor) => factor.factorId === "totp")));
       } catch (error) {
         unavailable ||= !(typeof error === "object" && error !== null && "code" in error && error.code === "auth/user-not-found");

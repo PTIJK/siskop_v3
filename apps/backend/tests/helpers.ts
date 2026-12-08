@@ -1,8 +1,8 @@
-import bcrypt from "bcryptjs";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { db } from "../src/lib/db.js";
-import { login, registerTenant, type RegisterTenantInput } from "../src/modules/auth/service.js";
+import { login, registerTenant, sessionFor, type RegisterTenantInput } from "../src/modules/auth/service.js";
+import { provisionTenantInTx } from "../src/modules/tenants/provision.js";
 
 export const app = () => createApp();
 
@@ -41,6 +41,10 @@ export async function createMemberWithPokokSaving(accessToken: string, overrides
   return member;
 }
 
+const FIXTURE_PASSWORD = "rahasia123";
+// Cost-10 bcrypt hash for the public test fixture password.
+const FIXTURE_PASSWORD_HASH = "$2a$10$Vj7IrDB8YLAcV4W.8iNY3u9yn.lYJ7S8VNeiU5.YrJW7sDD0uk.jW";
+
 export const DEFAULT_REGISTRATION: RegisterTenantInput = {
   tenantName: "KSP Demo",
   slug: "demo",
@@ -49,7 +53,7 @@ export const DEFAULT_REGISTRATION: RegisterTenantInput = {
   type: "KONVENSIONAL",
   adminName: "Admin Demo",
   adminEmail: "admin@demo.test",
-  password: "rahasia123",
+  password: FIXTURE_PASSWORD,
   firstUnit: { type: "KSP", name: "Simpan Pinjam" }
 };
 
@@ -82,6 +86,23 @@ async function ensureFullPackage(): Promise<string> {
   return pkg.id;
 }
 
+async function createFixtureTenant(data: RegisterTenantInput) {
+  if (data.password !== FIXTURE_PASSWORD) return registerTenant(data);
+  const admin = await db.$transaction(async tx => {
+    const { tenant, roles } = await provisionTenantInTx(tx, {
+      name: data.tenantName, slug: data.slug, registrationNo: data.registrationNo,
+      address: data.address, type: data.type, firstUnit: data.firstUnit
+    });
+    const role = roles.find(item => item.name === "Super Admin");
+    if (!role) throw new Error("Super Admin role was not seeded");
+    return tx.user.create({
+      data: { tenantId: tenant.id, roleId: role.id, email: data.adminEmail, name: data.adminName, passwordHash: FIXTURE_PASSWORD_HASH },
+      include: { role: true, unitAssignments: true }
+    });
+  });
+  return sessionFor(admin);
+}
+
 /**
  * Registers a fresh tenant (+ unit, 4 seed roles, Super Admin user) and logs
  * the admin in. Defaults to a fully-entitled package (accounting + whitelabel)
@@ -96,7 +117,7 @@ export async function setupTenant(
   opts: { entitled?: boolean } = {}
 ) {
   const slug = overrides.slug ?? DEFAULT_REGISTRATION.slug;
-  const session = await registerTenant({
+  const session = await createFixtureTenant({
     ...DEFAULT_REGISTRATION,
     adminEmail: `admin@${slug}.test`,
     ...overrides
@@ -121,10 +142,10 @@ export async function createStaffSession(
       roleId: role.id,
       email,
       name: roleName,
-      passwordHash: await bcrypt.hash("rahasia123", 10)
+      passwordHash: FIXTURE_PASSWORD_HASH
     }
   });
-  return login(slug, email, "rahasia123");
+  return login(slug, email, FIXTURE_PASSWORD);
 }
 
 /** Registers a fresh tenant, then attaches a platform-admin user to it and logs them in. */
@@ -139,11 +160,11 @@ export async function createPlatformAdminSession(email = "platform-admin@demo.te
       roleId: superAdminRole.id,
       email,
       name: "Platform Admin",
-      passwordHash: await bcrypt.hash("rahasia123", 10),
+      passwordHash: FIXTURE_PASSWORD_HASH,
       isPlatformAdmin: true
     }
   });
-  return login("demo", email, "rahasia123");
+  return login("demo", email, FIXTURE_PASSWORD);
 }
 
 type EquityClassName =

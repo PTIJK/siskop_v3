@@ -1,15 +1,13 @@
 import http from 'node:http';
-import { access, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createTenantWeb } from './server.mjs';
 
 const env = process.env;
-const firebaseDisabled = env.FIREBASE_AUTH_DISABLED === 'true';
-const authConfigured = firebaseDisabled
-  ? env.NEXKOP_LOCAL_ACCOUNTS_ENABLED === 'true' && env.STAFF_LOCAL_PASSWORD_ENABLED === 'true' &&
-    env.FIREBASE_ACCOUNT_PROVISIONING_ENABLED !== 'true' && !env.STAFF_PASSWORD_MIGRATION_API_KEY &&
-    !env.FIREBASE_PROJECT_ID && !env.GOOGLE_APPLICATION_CREDENTIALS
-  : env.FIREBASE_PROJECT_ID === 'siskop-d0f8c' && Boolean(env.GOOGLE_APPLICATION_CREDENTIALS);
+const authConfigured = env.FIREBASE_AUTH_DISABLED === 'true' &&
+  env.NEXKOP_LOCAL_ACCOUNTS_ENABLED === 'true' && env.STAFF_LOCAL_PASSWORD_ENABLED === 'true' &&
+  env.FIREBASE_ACCOUNT_PROVISIONING_ENABLED !== 'true' && !env.STAFF_PASSWORD_MIGRATION_API_KEY &&
+  !env.FIREBASE_PROJECT_ID && !env.GOOGLE_APPLICATION_CREDENTIALS;
 const database = new URL(env.DATABASE_URL ?? '');
 const privateDatabase = database.protocol === 'postgresql:' && database.hostname === 'postgres' &&
   database.pathname === '/nexkop_production' && database.username === 'siskop_runtime';
@@ -21,7 +19,6 @@ if (env.NODE_ENV !== 'production' || env.SISKOP_HOSTING !== 'hostinger-productio
     (env.STORAGE_DRIVER !== 'local' || env.STORAGE_PATH !== '/srv/uploads')) {
   throw new Error('Hostinger production runtime configuration is incomplete');
 }
-if (!firebaseDisabled) await access(env.GOOGLE_APPLICATION_CREDENTIALS);
 
 const { createApp } = await import('../../apps/backend/dist/app.js');
 const { db } = await import('../../apps/backend/dist/lib/db.js');
