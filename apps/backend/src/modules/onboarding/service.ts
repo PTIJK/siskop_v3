@@ -147,6 +147,20 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
           createdVia: "REGISTRATION"
         }
       });
+      await tx.registrationApplication.create({
+        data: {
+          tenantId: tenant.id,
+          tenantName: data.tenantName,
+          registrationNo: data.registrationNo,
+          cooperativeNik: data.cooperativeNik,
+          cooperativeKind: data.cooperativeKind,
+          operationType: data.type,
+          province: data.province,
+          city: data.city,
+          packageCode: data.subscription.packageCode,
+          packageName: snapshot.packageName
+        }
+      });
       if (free) return { tenantId: tenant.id, invoiceEmail: null };
 
       const invoice = await createInvoice(tx, {

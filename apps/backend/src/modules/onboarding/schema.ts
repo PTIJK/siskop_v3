@@ -26,6 +26,8 @@ export const registrationSchema = z
     province: provinceCodeSchema.optional(),
     city: citySchema.optional(),
     type: z.enum(["SYARIAH", "KONVENSIONAL"]),
+    // The form's "Jenis koperasi" answer, kept for review; units still decide what the koperasi is.
+    cooperativeKind: z.enum(["KSP", "KSU"], { message: "Jenis koperasi tidak dikenal" }).optional(),
     adminName: z.string().trim().min(2, "Nama pengurus minimal 2 karakter").max(100, "Nama pengurus maksimal 100 karakter"),
     idToken: z.string().min(1, "Sesi verifikasi akun tidak valid. Silakan ulangi.").max(10000),
     firstUnit: z.object({ type: z.nativeEnum(CooperativeType), name: z.string().trim().min(1, "Nama unit wajib diisi").max(100) }).optional(),

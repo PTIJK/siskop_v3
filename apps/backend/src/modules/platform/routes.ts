@@ -14,6 +14,7 @@ import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
 import { platformDashboardRoutes } from "../platform-dashboard/routes.js";
+import { listRegistrations, registrationListQuerySchema } from "./registrations.js";
 import { invoiceAdminRoutes } from "../billing/admin-routes.js";
 import { partnerAdminRoutes, referralAdminRoutes } from "../referrals/routes.js";
 import { migrationRoutes } from "../migration/routes.js";
@@ -139,6 +140,15 @@ export function platformRoutes(): Router {
   router.use(referralAdminRoutes());
 
   router.get(
+    "/registrations",
+    handle(async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      const data = await listRegistrations(registrationListQuerySchema.parse(req.query));
+      res.json({ success: true, data, meta: res.locals.meta });
+    })
+  );
+
+  router.get(
     "/trials",
     handle(async (_req, res) => {
       const rows = await db.tenant.findMany({
@@ -181,10 +191,16 @@ export function platformRoutes(): Router {
           where: { id: tenantId, trialApprovedAt: null },
           data: { isActive: true, trialApprovedAt: now, trialEndsAt: new Date(now.getTime() + TRIAL_MS) }
         });
-        if (updated.count) await recordAudit(tx, {
-          action: "trial.approve", entityType: "Tenant", entityId: tenantId,
-          after: { approvedAt: now.toISOString() }
-        });
+        if (updated.count) {
+          await tx.registrationApplication.updateMany({
+            where: { tenantId, status: "PENDING" },
+            data: { status: "APPROVED", decidedAt: now }
+          });
+          await recordAudit(tx, {
+            action: "trial.approve", entityType: "Tenant", entityId: tenantId,
+            after: { approvedAt: now.toISOString() }
+          });
+        }
         return tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
       });
       if (data.trialEndsAt) await sendTrialAccessEmail(tenantId, data.trialEndsAt);

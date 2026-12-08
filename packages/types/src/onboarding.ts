@@ -1,5 +1,6 @@
 import type { BillingCycle, PricingSelection } from "./pricing";
 import type { RegisterTenantRequest } from "./user";
+import type { CooperativeKind } from "./registration-application.js";
 
 export const NEXCOOP_CONTACT_EMAIL = "Info@inovasijayakarsa.id";
 
@@ -20,6 +21,7 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   cooperativeNik?: string;
   province?: string;
   city?: string;
+  cooperativeKind?: CooperativeKind;
 };
 
 export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;
