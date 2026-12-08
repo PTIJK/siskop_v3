@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { detailSections } from "./registrations/detail";
 import { statusLabel } from "./registrations/view";
+import { RegistrationDecision } from "./registrations/RegistrationDecision";
 
 export function PlatformRegistrationDetailPage() {
   const role = useAuth((s) => s.user?.role);
@@ -47,6 +48,7 @@ export function PlatformRegistrationDetailPage() {
       ) : (
         <>
           <PageHeader title={data.cooperative.name} description={`Status: ${statusLabel(data.status)}`} />
+          <RegistrationDecision detail={data} />
           <div className="grid gap-4 lg:grid-cols-2">
             {detailSections(data).map((section) => (
               <Card key={section.title}>

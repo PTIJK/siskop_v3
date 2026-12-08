@@ -1,4 +1,4 @@
-import { provinceName, type RegistrationApplicationDetail } from "@siskop/types";
+import { provinceName, REJECTION_REASONS, type RegistrationApplicationDetail, type RejectionReason } from "@siskop/types";
 import { UNIT_CHOICES } from "@/features/onboarding/registration";
 import { formatRupiah } from "@/lib/format";
 import { kindLabel, principleLabel, statusLabel } from "./view";
@@ -81,7 +81,7 @@ export function detailSections(detail: RegistrationApplicationDetail): DetailSec
         ["Status", statusLabel(detail.status)],
         ["Diputuskan pada", decision.decidedAt ? dateTime(decision.decidedAt) : "-"],
         ["Diputuskan oleh", or(decision.decidedBy)],
-        ["Alasan penolakan", or(decision.reason)],
+        ["Alasan penolakan", or(decision.reason && (REJECTION_REASONS[decision.reason as RejectionReason] ?? decision.reason))],
         ["Catatan", or(decision.note)]
       ]
     }

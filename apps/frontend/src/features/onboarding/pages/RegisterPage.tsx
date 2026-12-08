@@ -547,7 +547,7 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
           <Button form='cooperative-registration' type='submit' size='lg' className='confirmation-submit'
             disabled={pending || quote.isFetching || quote.isError || !compatible}>
             {pending ? <><Loader2 className='motion-safe:animate-spin' aria-hidden='true' /> Menyiapkan akun…</> :
-              <>{free ? "Daftarkan koperasi" : "Daftar dan lihat tagihan"} <ArrowRight aria-hidden='true' /></>}
+              <>Daftarkan koperasi <ArrowRight aria-hidden='true' /></>}
           </Button>
         </section> : <div className='order-summary'>
           <h2>Ringkasan paket</h2>

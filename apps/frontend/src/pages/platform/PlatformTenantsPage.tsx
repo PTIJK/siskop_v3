@@ -1,4 +1,3 @@
-import { TrialApprovals } from "./TrialApprovals";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -205,7 +204,7 @@ export function PlatformTenantsPage() {
         if (t.subscriptionStatus === "PENDING_PAYMENT" || t.hasOpenRegistrationInvoice) {
           return <Badge variant="outline">Menunggu Pembayaran</Badge>;
         }
-        if (t.trialPending) return <Badge variant="outline">Menunggu Trial</Badge>;
+        if (t.trialPending) return <Badge variant="outline">Menunggu persetujuan</Badge>;
         return <Badge variant="secondary">Nonaktif</Badge>;
       }
     },
@@ -231,7 +230,6 @@ export function PlatformTenantsPage() {
     <div className="space-y-6">
       <PageHeader title="Koperasi" description="Kelola seluruh koperasi (tenant) yang terdaftar di platform" />
 
-      <TrialApprovals />
       <DataTable
         columns={columns}
         data={data ?? []}
@@ -470,7 +468,11 @@ export function PlatformTenantsPage() {
                   )}
                   {awaitingTrial && (
                     <p className="text-xs text-muted-foreground">
-                      Setujui permintaan trial di panel Persetujuan Trial untuk mengaktifkan koperasi ini.
+                      Setujui pendaftaran di menu{" "}
+                      <Link to="/platform/registrations" className="font-medium text-primary underline underline-offset-4" onClick={() => setManaging(null)}>
+                        Pendaftaran Koperasi
+                      </Link>{" "}
+                      untuk mengaktifkan koperasi ini.
                     </p>
                   )}
                 </div>
