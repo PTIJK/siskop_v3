@@ -12,6 +12,7 @@ import { applySeedToDraft, parsePricingSeed, type PricingSeed } from "../../lib/
 import { buildCatalogSnapshot, type CatalogSnapshot } from "../../lib/pricing/snapshot.js";
 import { snapshotToSeed } from "../../lib/pricing/transform.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { awaitingApproval } from "../onboarding/approval.js";
 import type { z } from "zod";
 import type {
   addonsSchema,
@@ -413,6 +414,9 @@ export async function setTenantSubscription(actorId: string, tenantId: string, i
   const result = await db.$transaction(async (tx) => {
     const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw notFound("Koperasi tidak ditemukan");
+    if (await awaitingApproval(tenantId, tx)) {
+      throw conflict("Koperasi ini masih menunggu persetujuan di menu Pendaftaran Koperasi.");
+    }
     const pkg = await tx.subscriptionPackage.findUniqueOrThrow({ where: { code: selection.packageCode } });
     const supportPlan = selection.supportPlanCode ? await tx.supportPlan.findUnique({ where: { code: selection.supportPlanCode } }) : null;
 

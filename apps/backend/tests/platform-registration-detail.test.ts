@@ -170,9 +170,9 @@ describe("GET /api/platform/registrations/:id", () => {
 
   it("names the platform admin in the decision history after trial approval", async () => {
     await register();
-    const { id, tenantId } = await onlyApplication();
+    const { id } = await onlyApplication();
     const owner = await createPlatformAdminSession();
-    await request(app()).post(`/api/platform/tenants/${tenantId}/approve-trial`).set("Authorization", `Bearer ${owner.accessToken}`);
+    await request(app()).post(`/api/platform/registrations/${id}/approve`).set("Authorization", `Bearer ${owner.accessToken}`);
 
     const res = await detail(owner.accessToken, id);
 

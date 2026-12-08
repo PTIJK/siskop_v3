@@ -56,6 +56,8 @@ export interface RegistrationInvoice {
 
 /** Where a new koperasi's registration stands. Free registrations await trial approval. */
 export interface RegistrationStatus {
+  /** A platform admin has not yet decided; there is no invoice or access until then. */
+  awaitingApproval: boolean;
   tenantId?: string;
   trial?: {
     state: "LEGACY" | "PENDING_APPROVAL" | "ACTIVE" | "PAYMENT_ONLY";

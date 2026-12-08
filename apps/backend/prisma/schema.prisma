@@ -749,6 +749,8 @@ model RegistrationApplication {
   decidedById     String?
   rejectionReason String?
   rejectionNote   String?
+  // Set when the unpaid-registration job removes an approved tenant; starts the retention clock.
+  tenantRemovedAt DateTime?
 
   @@index([status, submittedAt])
   @@index([submittedAt])

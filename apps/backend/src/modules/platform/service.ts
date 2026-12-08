@@ -13,6 +13,7 @@ import { withManagedIdentity } from "../identity-provisioning/service.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { toPublicUser } from "../../lib/user-mapper.js";
 import { provisionTenantInTx } from "../tenants/provision.js";
+import { awaitingApproval } from "../onboarding/approval.js";
 import {
   createTenantSchema,
   type CreatePackageInput,
@@ -38,7 +39,7 @@ function toPublicTenant(tenant: DbTenant): Tenant {
 }
 
 export async function listTenants(): Promise<PlatformTenantSummary[]> {
-  const [tenants, subscriptions, openRegInvoices, staffUsers] = await Promise.all([
+  const [tenants, subscriptions, openRegInvoices, staffUsers, waiting] = await Promise.all([
     db.tenant.findMany({
       include: { _count: { select: { units: true, users: true } }, package: true },
       orderBy: { createdAt: "desc" }
@@ -59,8 +60,10 @@ export async function listTenants(): Promise<PlatformTenantSummary[]> {
         distinct: ["tenantId"],
         orderBy: [{ tenantId: "asc" }, { createdAt: "asc" }]
       })
-    )
+    ),
+    db.registrationApplication.findMany({ where: { status: "PENDING" }, select: { tenantId: true } })
   ]);
+  const waitingByTenant = new Set(waiting.map((w) => w.tenantId));
 
   const subStatusByTenant = new Map(subscriptions.map((s) => [s.tenantId, s.status]));
   const openRegByTenant = new Set(openRegInvoices.map((i) => i.tenantId));
@@ -79,7 +82,7 @@ export async function listTenants(): Promise<PlatformTenantSummary[]> {
       city: t.city,
       subscriptionStatus: subStatusByTenant.get(t.id) ?? null,
       hasOpenRegistrationInvoice: openRegByTenant.has(t.id),
-      trialPending: Boolean(t.trialRequestedAt && !t.trialApprovedAt),
+      trialPending: waitingByTenant.has(t.id) || Boolean(t.trialRequestedAt && !t.trialApprovedAt),
       ownerName: owner?.name ?? null,
       ownerEmail: owner?.email ?? null
     };
@@ -141,8 +144,8 @@ export async function updateTenantStatus(tenantId: string, data: UpdateTenantSta
   if (!tenant) throw notFound("Koperasi tidak ditemukan");
 
   if (data.isActive === true && !tenant.isActive) {
-    if (tenant.trialRequestedAt && !tenant.trialApprovedAt) {
-      throw conflict("Setujui permintaan trial terlebih dahulu di panel Persetujuan Trial.");
+    if ((tenant.trialRequestedAt && !tenant.trialApprovedAt) || await awaitingApproval(tenantId)) {
+      throw conflict("Setujui pendaftaran terlebih dahulu di menu Pendaftaran Koperasi.");
     }
     const [sub, openRegInvoice] = await withoutTenantScope(() =>
       Promise.all([

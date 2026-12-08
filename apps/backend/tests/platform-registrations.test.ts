@@ -176,7 +176,7 @@ describe("recording applications", () => {
     const { tenantId } = (await db.registrationApplication.findFirstOrThrow());
     const owner = await createPlatformAdminSession();
 
-    const res = await request(app()).post(`/api/platform/tenants/${tenantId}/approve-trial`)
+    const res = await request(app()).post(`/api/platform/registrations/${(await db.registrationApplication.findFirstOrThrow()).id}/approve`)
       .set("Authorization", `Bearer ${owner.accessToken}`);
 
     expect(res.status).toBe(200);
