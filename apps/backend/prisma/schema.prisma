@@ -729,6 +729,26 @@ model RegistrationApplication {
   city            String?
   packageCode     String
   packageName     String
+  address         String?
+  firstUnitType   String?
+  referralCode    String?
+  billingCycle    BillingCycle?
+  featureKeys     String[]      @default([])
+  addons          Json          @default("{}")
+  supportPlanCode String?
+  // Price shown at registration; the invoice is priced again at approval.
+  quotedAmountPerCycle Decimal? @db.Decimal(15, 2)
+  adminName       String?
+  adminEmail      String?
+  // Admin NIK sealed with lib/pii.ts; never store it in plain text.
+  adminNikSealed  String?
+  registryStatus  String? // MATCH | MISMATCH | NOT_FOUND | NOT_CHECKED
+  registrySource  String?
+  registryName    String?
+  registryNo      String?
+  decidedById     String?
+  rejectionReason String?
+  rejectionNote   String?
 
   @@index([status, submittedAt])
   @@index([submittedAt])

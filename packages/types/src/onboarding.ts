@@ -22,6 +22,7 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   province?: string;
   city?: string;
   cooperativeKind?: CooperativeKind;
+  adminNik?: string;
 };
 
 export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;

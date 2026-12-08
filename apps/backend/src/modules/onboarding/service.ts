@@ -4,7 +4,8 @@ import { hashMigratedStaffPassword } from "../auth/staff-password-activation.js"
 import { trialAccess } from "./trial.js";
 import { matchesCooperativeRegistry } from "@siskop/types";
 import { lookupCooperative } from "./ods.js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { sealPii } from "../../lib/pii.js";
 import { addDays } from "date-fns";
 import { Prisma } from "@prisma/client";
 import type { ReferralCodeCheck, RegistrationStatus } from "@siskop/types";
@@ -82,6 +83,10 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
   const registryMatch = data.cooperativeNik ? await lookupCooperative(data.cooperativeNik).catch(() => null) : null;
   const registryVerified = registryMatch && matchesCooperativeRegistry(registryMatch, data.tenantName, data.registrationNo);
   const slug = workspaceSlug(data.tenantName, data.slug);
+  const registryStatus = !data.cooperativeNik ? "NOT_CHECKED" : !registryMatch ? "NOT_FOUND" : registryVerified ? "MATCH" : "MISMATCH";
+  // Chosen up front: the sealed NIK is bound to this id.
+  const applicationId = randomUUID();
+  const adminNikSealed = data.adminNik ? sealPii(data.adminNik, applicationId) : null;
   const free = new Prisma.Decimal(priced.subtotal).isZero();
   const settings = published.snapshot.settings;
 
@@ -158,7 +163,23 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
           province: data.province,
           city: data.city,
           packageCode: data.subscription.packageCode,
-          packageName: snapshot.packageName
+          packageName: snapshot.packageName,
+          id: applicationId,
+          address: data.address,
+          firstUnitType: firstUnit.type,
+          referralCode: data.referralCode || null,
+          billingCycle: data.subscription.billingCycle,
+          featureKeys: data.subscription.featureKeys ?? [],
+          addons: Object.fromEntries((data.subscription.addons ?? []).map((a) => [a.itemKey, a.qty])),
+          supportPlanCode: data.subscription.supportPlanCode ?? null,
+          quotedAmountPerCycle: new Prisma.Decimal(priced.amountPerCycle),
+          adminName: data.adminName,
+          adminEmail: email,
+          adminNikSealed,
+          registryStatus,
+          registrySource: registryMatch?.source ?? null,
+          registryName: registryMatch?.name ?? null,
+          registryNo: registryMatch?.registrationNo ?? null
         }
       });
       if (free) return { tenantId: tenant.id, invoiceEmail: null };

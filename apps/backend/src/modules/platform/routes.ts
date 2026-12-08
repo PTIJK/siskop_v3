@@ -14,7 +14,7 @@ import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
 import { platformDashboardRoutes } from "../platform-dashboard/routes.js";
-import { listRegistrations, registrationListQuerySchema } from "./registrations.js";
+import { getRegistration, listRegistrations, registrationListQuerySchema } from "./registrations.js";
 import { invoiceAdminRoutes } from "../billing/admin-routes.js";
 import { partnerAdminRoutes, referralAdminRoutes } from "../referrals/routes.js";
 import { migrationRoutes } from "../migration/routes.js";
@@ -149,6 +149,14 @@ export function platformRoutes(): Router {
   );
 
   router.get(
+    "/registrations/:id",
+    handle(async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: await getRegistration(requireParam(req, "id")), meta: res.locals.meta });
+    })
+  );
+
+  router.get(
     "/trials",
     handle(async (_req, res) => {
       const rows = await db.tenant.findMany({
@@ -194,7 +202,7 @@ export function platformRoutes(): Router {
         if (updated.count) {
           await tx.registrationApplication.updateMany({
             where: { tenantId, status: "PENDING" },
-            data: { status: "APPROVED", decidedAt: now }
+            data: { status: "APPROVED", decidedAt: now, decidedById: authClaims(req).userId }
           });
           await recordAudit(tx, {
             action: "trial.approve", entityType: "Tenant", entityId: tenantId,

@@ -25,3 +25,54 @@ export interface RegistrationApplicationList {
   /** Every waiting application, whatever the current filter. */
   pendingCount: number;
 }
+
+export type RegistryCheckStatus = "MATCH" | "MISMATCH" | "NOT_FOUND" | "NOT_CHECKED";
+
+/** Everything a platform admin reviews. Nulls are fields the applicant left blank or we did not yet record. */
+export interface RegistrationApplicationDetail {
+  id: string;
+  status: RegistrationApplicationStatus;
+  submittedAt: string;
+  cooperative: {
+    nik: string | null;
+    name: string;
+    registrationNo: string;
+    address: string | null;
+    province: string | null;
+    city: string | null;
+    kind: CooperativeKind | null;
+    operationType: "KONVENSIONAL" | "SYARIAH";
+    firstUnitType: string | null;
+    referralCode: string | null;
+  };
+  registry: {
+    status: RegistryCheckStatus | null;
+    source: "ODS" | "JATIM" | null;
+    name: string | null;
+    registrationNo: string | null;
+  };
+  admin: {
+    name: string | null;
+    email: string | null;
+    nik: string | null;
+    /** A NIK was submitted but the server key can no longer read it. */
+    nikUnreadable: boolean;
+  };
+  package: {
+    code: string;
+    name: string;
+    billingCycle: "MONTHLY" | "YEARLY" | null;
+    /** Decimal string; the price shown at registration, not the invoice. */
+    quotedAmountPerCycle: string | null;
+    features: string[];
+    addons: { item: string; qty: number }[];
+    supportPlan: string | null;
+  };
+  documents: { name: string; url: string }[];
+  decision: {
+    decidedAt: string | null;
+    decidedBy: string | null;
+    reason: string | null;
+    note: string | null;
+  };
+}
