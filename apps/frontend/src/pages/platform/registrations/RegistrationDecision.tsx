@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { approveDescription, rejectionProblem } from "./decision";
+import { approveDescription, rejectionProblem, shownProblem } from "./decision";
 
 /** Setujui and Tolak, offered only while the application is waiting. */
 export function RegistrationDecision({ detail }: { detail: RegistrationApplicationDetail }) {
@@ -21,7 +21,7 @@ export function RegistrationDecision({ detail }: { detail: RegistrationApplicati
   const [dialog, setDialog] = useState<"approve" | "reject" | null>(null);
   const [reason, setReason] = useState<RejectionReason | "">("");
   const [note, setNote] = useState("");
-  const [problem, setProblem] = useState("");
+  const [attempted, setAttempted] = useState(false);
 
   if (detail.status !== "PENDING") return null;
   const name = detail.cooperative.name;
@@ -50,9 +50,8 @@ export function RegistrationDecision({ detail }: { detail: RegistrationApplicati
 
   function submitRejection(event: FormEvent) {
     event.preventDefault();
-    const found = rejectionProblem(reason, note);
-    setProblem(found);
-    if (!found) void decide("reject", { reason, ...(note.trim() ? { note: note.trim() } : {}) });
+    setAttempted(true);
+    if (!rejectionProblem(reason, note))void decide("reject", { reason, ...(note.trim() ? { note: note.trim() } : {}) });
   }
 
   return (
@@ -99,7 +98,7 @@ export function RegistrationDecision({ detail }: { detail: RegistrationApplicati
               <Textarea id="reject-note" rows={3} maxLength={500} value={note} disabled={busy}
                 onChange={(event) => setNote(event.target.value)} />
             </div>
-            <FormError error={problem} />
+            <FormError error={shownProblem(attempted, reason, note)} />
             <DialogFooter>
               <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Batal</Button>
               <Button type="submit" variant="destructive" disabled={busy}>

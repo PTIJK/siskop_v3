@@ -64,7 +64,8 @@ function NavItem({ item, rail, onNavigate, setupLocked, waiting = 0 }: { item: R
       // NavLink sets aria-current="page" itself while active.
     >
       <Icon className="h-[18px] w-[18px] shrink-0 opacity-85" strokeWidth={1.75} aria-hidden="true" />
-      {!rail && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {/* With a count beside it the label wraps instead of being cut off. */}
+      {!rail && <span className={cn("min-w-0 flex-1", waiting > 0 ? "leading-tight" : "truncate")}>{item.label}</span>}
       {waiting > 0 && !rail && (
         <Badge variant="secondary" className="shrink-0 tabular-nums">
           {waiting}

@@ -7,6 +7,11 @@ export function rejectionProblem(reason: RejectionReason | "", note: string): st
   return "";
 }
 
+/** Recomputed from the current input, so a fixed field clears its message at once. */
+export function shownProblem(attempted: boolean, reason: RejectionReason | "", note: string): string {
+  return attempted ? rejectionProblem(reason, note) : "";
+}
+
 export function approveDescription(tenantName: string, packageCode: string): string {
   return packageCode === "free"
     ? `${tenantName} langsung aktif. Trial 3 hari mulai sekarang. Keputusan tidak bisa diubah.`

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activationMessage } from "@/features/onboarding/registration";
-import { approveDescription, rejectionProblem } from "./decision";
+import { approveDescription, rejectionProblem, shownProblem } from "./decision";
 
 describe("rejection input", () => {
   it("requires a reason, and a note only for Lainnya", () => {
@@ -8,6 +8,14 @@ describe("rejection input", () => {
     expect(rejectionProblem("PENDAFTARAN_GANDA", "")).toBe("");
     expect(rejectionProblem("LAINNYA", "   ")).toBe("Catatan wajib diisi untuk alasan Lainnya.");
     expect(rejectionProblem("LAINNYA", "Alamat fiktif")).toBe("");
+  });
+});
+
+describe("the message under the rejection form", () => {
+  it("appears only after a send attempt and disappears once the input is fixed", () => {
+    expect(shownProblem(false, "", "")).toBe("");
+    expect(shownProblem(true, "LAINNYA", "")).toBe("Catatan wajib diisi untuk alasan Lainnya.");
+    expect(shownProblem(true, "LAINNYA", "Alamat fiktif")).toBe("");
   });
 });
 
