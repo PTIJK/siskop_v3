@@ -255,7 +255,8 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
         : await authenticator.token("password", form.email.trim(), form.password, true);
       const registration = await onboardingApi<RegistrationStatus>("/register", {
         ...buildRegistration({ ...form, type: operationType }, selection, proof),
-        ...(cooperativeNik ? { cooperativeNik } : {})
+        ...(cooperativeNik ? { cooperativeNik } : {}),
+        cooperativeKind
       });
       track("form_submit", { form: "register", package: selection.packageCode });
       navigate("/checkout", { replace: true, state: { tenantId: registration.tenantId } });
