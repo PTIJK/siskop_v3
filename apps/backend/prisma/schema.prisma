@@ -1009,7 +1009,7 @@ model User {
   tenantId        String?
   tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   roleId          String?
-  role            Role?             @relation(fields: [roleId], references: [id])
+  role            Role?             @relation(fields: [roleId], references: [id], onDelete: Restrict)
   email           String
   passwordHash    String?
   firebaseUid     String?          @unique
