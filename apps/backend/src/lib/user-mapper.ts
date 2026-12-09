@@ -22,7 +22,7 @@ const noWorkspacePermissions: Permissions = {
 };
 
 export function staffPermissions(user: { isPlatformAdmin: boolean; role: { permissions: unknown } | null }): Permissions {
-  if (user.isPlatformAdmin) return noWorkspacePermissions;
+  if (user.isPlatformAdmin && !user.role) return noWorkspacePermissions;
   if (!user.role) throw unauthorized("Account has no workspace role");
   return user.role.permissions as Permissions;
 }
@@ -38,7 +38,7 @@ export function toPublicUser(user: UserWithRole): User {
     authProvider: user.authProvider,
     role: deriveUserRole(user),
     roleId: user.roleId,
-    roleName: user.isPlatformAdmin ? "Platform Administrator" : user.role?.name ?? "",
+    roleName: user.role?.name ?? "Platform Administrator",
     permissions: staffPermissions(user),
     unitIds: user.isPlatformAdmin ? [] : user.unitAssignments.map((a) => a.unitId),
     isActive: user.isActive,

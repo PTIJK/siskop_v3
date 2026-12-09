@@ -110,7 +110,7 @@ export function sessionClaims(req: Request): SessionClaims {
 
 export function authClaims(req: Request): AuthClaims {
   const auth = sessionClaims(req);
-  if (auth.role === "super_admin" || auth.tenantId === null) throw forbidden("Workspace access required");
+  if (auth.tenantId === null) throw forbidden("Workspace access required");
   return auth;
 }
 

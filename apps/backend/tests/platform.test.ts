@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
+import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { app, createPlatformAdminSession, setupTenant } from "./helpers.js";
 
 beforeAll(() => {
@@ -9,6 +10,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  await withoutTenantScope(() => db.user.deleteMany({ where: { tenantId: null, isPlatformAdmin: true, email: "admin-baru@siskop.test" } }));
   await db.tenant.deleteMany({});
 });
 
@@ -263,7 +265,7 @@ describe("GET/POST/PUT/DELETE /api/platform/admins", () => {
       .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
       .send(NEW_ADMIN);
     expect(created.status).toBe(201);
-    expect(created.body.data.isPlatformAdmin).toBe(true);
+    expect(created.body.data).toMatchObject({ isPlatformAdmin: true, tenantId: null, roleId: null });
     expect(created.body.data.passwordHash).toBeUndefined();
 
     const list = await request(app())
