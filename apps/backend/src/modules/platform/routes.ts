@@ -4,9 +4,7 @@ import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
 import { staffMfaDefault, staffMfaPolicy, staffMfaRolloutDeferred } from "../auth/staff-mfa.js";
 import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
 import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
-import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
 import { db } from "../../lib/db.js";
-import { TRIAL_MS } from "../onboarding/trial.js";
 import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
@@ -14,6 +12,8 @@ import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
 import { platformDashboardRoutes } from "../platform-dashboard/routes.js";
+import { getRegistration, listRegistrations, registrationListQuerySchema } from "./registrations.js";
+import { approveRegistration, rejectRegistration } from "./registration-decision.js";
 import { invoiceAdminRoutes } from "../billing/admin-routes.js";
 import { partnerAdminRoutes, referralAdminRoutes } from "../referrals/routes.js";
 import { migrationRoutes } from "../migration/routes.js";
@@ -139,56 +139,37 @@ export function platformRoutes(): Router {
   router.use(referralAdminRoutes());
 
   router.get(
-    "/trials",
-    handle(async (_req, res) => {
-      const rows = await db.tenant.findMany({
-        where: { trialRequestedAt: { not: null }, trialApprovedAt: null },
-        select: {
-          id: true,
-          name: true,
-          trialRequestedAt: true,
-          trialApprovedAt: true,
-          trialEndsAt: true,
-          users: {
-            where: { isPlatformAdmin: false },
-            select: { name: true, email: true },
-            orderBy: { createdAt: "asc" },
-            take: 1
-          }
-        },
-        orderBy: { trialRequestedAt: "desc" },
-        take: 100
-      });
-      const data = rows.map(({ users, ...rest }) => ({
-        ...rest,
-        ownerName: users[0]?.name ?? null,
-        ownerEmail: users[0]?.email ?? null
-      }));
+    "/registrations",
+    handle(async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      const data = await listRegistrations(registrationListQuerySchema.parse(req.query));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );
 
-  router.post(
-    "/tenants/:id/approve-trial",
+  router.get(
+    "/registrations/:id",
     handle(async (req, res) => {
-      const tenantId = requireParam(req, "id");
-      const now = new Date();
-      const data = await db.$transaction(async (tx) => {
-        const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
-        if (!tenant?.trialRequestedAt) throw conflict("Koperasi ini bukan pendaftar trial.");
-        if (tenant.trialApprovedAt) return tenant;
-        const updated = await tx.tenant.updateMany({
-          where: { id: tenantId, trialApprovedAt: null },
-          data: { isActive: true, trialApprovedAt: now, trialEndsAt: new Date(now.getTime() + TRIAL_MS) }
-        });
-        if (updated.count) await recordAudit(tx, {
-          action: "trial.approve", entityType: "Tenant", entityId: tenantId,
-          after: { approvedAt: now.toISOString() }
-        });
-        return tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-      });
-      if (data.trialEndsAt) await sendTrialAccessEmail(tenantId, data.trialEndsAt);
-      res.json({ success: true, data: { approvedAt: data.trialApprovedAt, endsAt: data.trialEndsAt }, meta: res.locals.meta });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: await getRegistration(requireParam(req, "id")), meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/registrations/:id/approve",
+    handle(async (req, res) => {
+      const id = requireParam(req, "id");
+      await approveRegistration(id, authClaims(req).userId);
+      res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/registrations/:id/reject",
+    handle(async (req, res) => {
+      const id = requireParam(req, "id");
+      await rejectRegistration(id, authClaims(req).userId, req.body);
+      res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
     })
   );
 

@@ -255,7 +255,9 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
         : await authenticator.token("password", form.email.trim(), form.password, true);
       const registration = await onboardingApi<RegistrationStatus>("/register", {
         ...buildRegistration({ ...form, type: operationType }, selection, proof),
-        ...(cooperativeNik ? { cooperativeNik } : {})
+        ...(cooperativeNik ? { cooperativeNik } : {}),
+        cooperativeKind,
+        ...(nik ? { adminNik: nik } : {})
       });
       track("form_submit", { form: "register", package: selection.packageCode });
       navigate("/checkout", { replace: true, state: { tenantId: registration.tenantId } });
@@ -434,7 +436,7 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
                     aria-describedby='nik-note' aria-invalid={nikTouched && nikInvalid}
                     onBlur={() => setNikTouched(true)} onChange={(event) => setNik(event.target.value)} />
                   <p id='nik-note' className='form-note'>
-                    {nikTouched && nikInvalid ? "NIK harus terdiri dari 16 digit angka." : "Pengecekan format dilakukan di perangkat Anda. NIK tidak dikirim."}
+                    {nikTouched && nikInvalid ? "NIK harus terdiri dari 16 digit angka." : "Disimpan terenkripsi dan dipakai admin platform untuk memverifikasi pendaftaran."}
                   </p>
                 </div>
                 <h2 className='registration-section-title field-wide'>Email dan kata sandi</h2>
@@ -545,7 +547,7 @@ function Wizard({ catalog, link, native }: { catalog: PublicPricingCatalog; link
           <Button form='cooperative-registration' type='submit' size='lg' className='confirmation-submit'
             disabled={pending || quote.isFetching || quote.isError || !compatible}>
             {pending ? <><Loader2 className='motion-safe:animate-spin' aria-hidden='true' /> Menyiapkan akun…</> :
-              <>{free ? "Daftarkan koperasi" : "Daftar dan lihat tagihan"} <ArrowRight aria-hidden='true' /></>}
+              <>Daftarkan koperasi <ArrowRight aria-hidden='true' /></>}
           </Button>
         </section> : <div className='order-summary'>
           <h2>Ringkasan paket</h2>

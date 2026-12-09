@@ -10,6 +10,7 @@ import { deriveUserRole } from '../../lib/user-mapper.js'
 import { sessionFor } from '../auth/service.js'
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../onboarding/firebase.js'
 import { trialAccess } from '../onboarding/trial.js'
+import { awaitingApproval } from '../onboarding/approval.js'
 import { status as registrationStatus } from '../onboarding/service.js'
 import { centralUrl, tenantOrigin } from './config.js'
 import { migrateStaffPassword } from '../auth/staff-password-migration.js'
@@ -169,7 +170,7 @@ async function beginLogin(proof: { uid: string; authTime: number; firebaseMfa: b
       (resume.tenantId && user.tenantId !== resume.tenantId))) throw unauthorized()
   if (user && !user.isPlatformAdmin) {
     const access = trialAccess(user.tenant)
-    const registration = resume || access === 'PENDING_APPROVAL' || access === 'PAYMENT_ONLY'
+    const registration = resume || access === 'PENDING_APPROVAL' || access === 'PAYMENT_ONLY' || await awaitingApproval(user.tenantId)
       ? await db.tenantSubscription.findFirst({ where: { tenantId: user.tenantId, createdVia: 'REGISTRATION' }, select: { id: true } })
       : null
     if (resume && !registration) throw unauthorized()

@@ -1,4 +1,5 @@
 import request from "supertest";
+import { approveFor } from "./approve-fixture.js";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
 import { clearEntitlementCache } from "../src/lib/pricing/entitlements.js";
@@ -83,6 +84,7 @@ describe("referral program, end to end", () => {
     const registered = await request(app()).post("/api/onboarding/register").send(registration(code.toLowerCase()));
     expect(registered.status).toBe(201);
     const tenant = await db.tenant.findUniqueOrThrow({ where: { slug: registered.body.data.slug } });
+    await approveFor(tenant.id);
     const invoice = await withoutTenantScope(async () => db.invoice.findFirstOrThrow({ where: { tenantId: tenant.id } }));
     expect(invoice.status).toBe("OPEN");
     expect(invoice.subtotal.eq(invoice.total)).toBe(false);
@@ -130,6 +132,7 @@ describe("referral program, end to end", () => {
     const res = await request(app()).post("/api/onboarding/register").send(registration());
     expect(res.status).toBe(201);
     const tenant = await db.tenant.findUniqueOrThrow({ where: { slug: res.body.data.slug } });
+    await approveFor(tenant.id);
     const invoice = await withoutTenantScope(async () => db.invoice.findFirstOrThrow({ where: { tenantId: tenant.id } }));
     await admin.post(`/invoices/${invoice.id}/mark-paid`, { method: "BANK_TRANSFER", reference: "TRF-NOREF" });
     expect(await withoutTenantScope(async () => db.referralCommission.count())).toBe(0);

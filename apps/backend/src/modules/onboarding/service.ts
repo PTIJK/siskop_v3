@@ -4,8 +4,8 @@ import { hashMigratedStaffPassword } from "../auth/staff-password-activation.js"
 import { trialAccess } from "./trial.js";
 import { matchesCooperativeRegistry } from "@siskop/types";
 import { lookupCooperative } from "./ods.js";
-import { randomBytes } from "node:crypto";
-import { addDays } from "date-fns";
+import { randomBytes, randomUUID } from "node:crypto";
+import { sealPii } from "../../lib/pii.js";
 import { Prisma } from "@prisma/client";
 import type { ReferralCodeCheck, RegistrationStatus } from "@siskop/types";
 import { db } from "../../lib/db.js";
@@ -13,7 +13,6 @@ import { conflict, notFound, unauthorized, validationError } from "../../lib/err
 import { attributeRegistration, findActivePartnerByCode } from "../../lib/referrals/attribute.js";
 import { getPublishedCatalog } from "../../lib/pricing/catalog.js";
 import { buildSubscriptionSnapshot, quote } from "../../lib/pricing/engine.js";
-import { createInvoice } from "../../lib/pricing/invoice.js";
 import { assertFirstUnitAllowed } from "../../lib/pricing/unit-rules.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { sessionFor } from "../auth/service.js";
@@ -21,11 +20,8 @@ import { tenantDomainsEnabled, tenantLoginUrl } from "../tenant-domains/config.j
 import { provisionTenantInTx } from "../tenants/provision.js";
 import { hasMigratedStaffPassword } from "../auth/staff-password-activation.js";
 import { verifyFirebaseIdentity } from "./firebase.js";
-import { sendInvoiceEmail, type InvoiceEmailData } from "./invoice-email.js";
+import { awaitingApproval } from "./approval.js";
 import { firebaseSignInSchema, nativeRegistrationSchema, registrationSchema } from "./schema.js";
-
-/** How long the registration response waits for the invoice email before moving on. */
-const EMAIL_WAIT_MS = 3000;
 
 function workspaceSlug(tenantName: string, requested: string | undefined): string {
   const fromName =
@@ -59,14 +55,13 @@ export function duplicateRegistrationMessage(target: unknown): string {
 }
 
 /**
- * Creates the koperasi, its first admin, its subscription and, when money is
- * owed, its first invoice, all in one transaction. The package arrives as a
- * selection: the price is recomputed here from the published catalog, and
- * a request that names a price is rejected by the schema before this runs.
+ * Creates the koperasi, its first admin and its subscription in one transaction. The
+ * package arrives as a selection: the price is recomputed here from the published
+ * catalog, and a request that names a price is rejected by the schema before this runs.
  *
- * Free registrations await trial approval. Paid registrations await payment.
+ * Every registration awaits approval. The invoice is created then, at the price in force then.
  */
-async function createRegistration(input: unknown, native: boolean): Promise<{ tenantId: string; invoiceEmail: InvoiceEmailData | null }> {
+async function createRegistration(input: unknown, native: boolean): Promise<string> {
   const data = native ? nativeRegistrationSchema.parse(input) : registrationSchema.parse(input);
   const published = await getPublishedCatalog();
   const priced = quote(data.subscription, published, { publicOnly: true });
@@ -82,8 +77,11 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
   const registryMatch = data.cooperativeNik ? await lookupCooperative(data.cooperativeNik).catch(() => null) : null;
   const registryVerified = registryMatch && matchesCooperativeRegistry(registryMatch, data.tenantName, data.registrationNo);
   const slug = workspaceSlug(data.tenantName, data.slug);
+  const registryStatus = !data.cooperativeNik ? "NOT_CHECKED" : !registryMatch ? "NOT_FOUND" : registryVerified ? "MATCH" : "MISMATCH";
+  // Chosen up front: the sealed NIK is bound to this id.
+  const applicationId = randomUUID();
+  const adminNikSealed = data.adminNik ? sealPii(data.adminNik, applicationId) : null;
   const free = new Prisma.Decimal(priced.subtotal).isZero();
-  const settings = published.snapshot.settings;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -102,7 +100,8 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
         firstUnit
       });
       await tx.tenant.update({ where: { id: tenant.id }, data: {
-        isActive: free && data.subscription.packageCode !== "free",
+        // Every self-registration waits for a platform admin (modules/platform/registration-decision.ts).
+        isActive: false,
         ...(data.subscription.packageCode === "free" ? { trialRequestedAt: new Date() } : {}),
         setupStep: data.firstUnit ? "CAPITAL" : "UNIT",
         province: data.province,
@@ -131,7 +130,7 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
         }
       });
 
-      const subscription = await tx.tenantSubscription.create({
+      await tx.tenantSubscription.create({
         data: {
           tenantId: tenant.id,
           packageId: pkg.id,
@@ -147,34 +146,37 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
           createdVia: "REGISTRATION"
         }
       });
-      if (free) return { tenantId: tenant.id, invoiceEmail: null };
-
-      const invoice = await createInvoice(tx, {
-        tenantId: tenant.id,
-        subscriptionId: subscription.id,
-        type: "REGISTRATION",
-        quote: priced,
-        dueDate: addDays(new Date(), settings.unpaidRegistrationPurgeDays)
-      });
-      return {
-        tenantId: tenant.id,
-        invoiceEmail: {
+      await tx.registrationApplication.create({
+        data: {
           tenantId: tenant.id,
-          to: email,
-          adminName: data.adminName,
           tenantName: data.tenantName,
+          registrationNo: data.registrationNo,
+          cooperativeNik: data.cooperativeNik,
+          cooperativeKind: data.cooperativeKind,
+          operationType: data.type,
+          province: data.province,
+          city: data.city,
+          packageCode: data.subscription.packageCode,
           packageName: snapshot.packageName,
+          id: applicationId,
+          address: data.address,
+          firstUnitType: firstUnit.type,
+          referralCode: data.referralCode || null,
           billingCycle: data.subscription.billingCycle,
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.number,
-          subtotal: invoice.subtotal.toString(),
-          taxRate: invoice.taxRate?.toString() ?? null,
-          taxAmount: invoice.taxAmount.toString(),
-          total: invoice.total.toString(),
-          dueDate: invoice.dueDate,
-          paymentInstructions: settings.paymentInstructions
+          featureKeys: data.subscription.featureKeys ?? [],
+          addons: Object.fromEntries((data.subscription.addons ?? []).map((a) => [a.itemKey, a.qty])),
+          supportPlanCode: data.subscription.supportPlanCode ?? null,
+          quotedAmountPerCycle: new Prisma.Decimal(priced.amountPerCycle),
+          adminName: data.adminName,
+          adminEmail: email,
+          adminNikSealed,
+          registryStatus,
+          registrySource: registryMatch?.source ?? null,
+          registryName: registryMatch?.name ?? null,
+          registryNo: registryMatch?.registrationNo ?? null
         }
-      };
+      });
+      return tenant.id;
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -184,13 +186,9 @@ async function createRegistration(input: unknown, native: boolean): Promise<{ te
   }
 }
 
-/** Registers a koperasi and returns its tenant id. The invoice email is sent but never blocks or fails the registration. */
+/** Registers a koperasi and returns its tenant id. It stays inactive until a platform admin approves it. */
 export async function register(input: unknown, native = false): Promise<string> {
-  const { tenantId, invoiceEmail } = await createRegistration(input, native);
-  if (invoiceEmail) {
-    await Promise.race([sendInvoiceEmail(invoiceEmail), new Promise<void>((resolve) => setTimeout(resolve, EMAIL_WAIT_MS))]);
-  }
-  return tenantId;
+  return createRegistration(input, native);
 }
 
 /** Public check behind the register form's "Kode Referral" field. Reveals only the display name. */
@@ -210,8 +208,11 @@ export async function status(tenantId: string): Promise<RegistrationStatus> {
   const instructions =
     invoice?.status === "OPEN" ? await getPublishedCatalog().then((c) => c.snapshot.settings.paymentInstructions, () => null) : null;
 
+  const waiting = await awaitingApproval(tenantId);
+
   return {
     tenantId: tenant.id,
+    awaitingApproval: waiting,
     trial: {
       state: trialAccess(tenant),
       endsAt: tenant.trialEndsAt?.toISOString() ?? null
@@ -235,7 +236,7 @@ export async function status(tenantId: string): Promise<RegistrationStatus> {
         }
       : null,
     paymentInstructions: instructions,
-    ...(sub.status === "ACTIVE" && tenantDomainsEnabled() ? { loginUrl: tenantLoginUrl(tenant.slug) } : {})
+    ...(!waiting && sub.status === "ACTIVE" && tenantDomainsEnabled() ? { loginUrl: tenantLoginUrl(tenant.slug) } : {})
   };
 }
 
@@ -275,7 +276,7 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
     const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, include: { subscription: true } });
     if (!tenant) throw unauthorized();
     const access = trialAccess(tenant);
-    if (access === "PENDING_APPROVAL" || access === "PAYMENT_ONLY" || tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly) {
+    if (access === "PENDING_APPROVAL" || access === "PAYMENT_ONLY" || tenant.subscription?.status === "PENDING_PAYMENT" || resumeOnly || await awaitingApproval(tenant.id)) {
       return { next: "awaiting_payment" as const, tenantId: tenant.id, status: await status(tenant.id) };
     }
     if (!tenant.isActive) throw unauthorized("Koperasi tidak aktif.");

@@ -204,6 +204,7 @@ async function purgeUnpaidRegistrations(asOf: Date): Promise<BillingJobsResult["
           await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${sub.tenantId} FOR UPDATE`;
           const fresh = await tx.tenantSubscription.findFirst({ where: { ...eligible, id: sub.id }, select: { id: true } });
           if (!fresh) return false;
+          await tx.registrationApplication.updateMany({ where: { tenantId: sub.tenantId }, data: { tenantRemovedAt: asOf } });
           await tx.trialUploadCleanup.create({ data: { tenantId: sub.tenantId } });
           await tx.tenant.delete({ where: { id: sub.tenantId } });
           return true;

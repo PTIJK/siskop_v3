@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { approveFor } from "./approve-fixture.js";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -63,6 +64,7 @@ describe("workspace gateway and authentication", () => {
     await expect(tenantDomains.resolve(tenant.slug)).rejects.toThrow("NOT_FOUND");
     expect(await registrationStatus(tenantId)).toMatchObject({ status: "PENDING_PAYMENT" });
     expect((await registrationStatus(tenantId)).loginUrl).toBeUndefined();
+    await approveFor(tenantId);
 
     // The platform owner confirming payment (Phase 4b adds the real confirmPayment).
     await withoutTenantScope(async () => db.tenantSubscription.update({ where: { tenantId }, data: { status: "ACTIVE" } }));

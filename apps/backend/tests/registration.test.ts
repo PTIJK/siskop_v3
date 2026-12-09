@@ -11,6 +11,8 @@ import type { CatalogSnapshot } from "../src/lib/pricing/snapshot.js";
 import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { verifyFirebaseIdentity } from "../src/modules/onboarding/firebase.js";
 import { seedJson } from "./pricing-fixture.js";
+import { approveFor } from "./approve-fixture.js";
+import { status as registrationStatus } from "../src/modules/onboarding/service.js";
 
 vi.mock("../src/modules/onboarding/firebase.js", () => ({ verifyFirebaseIdentity: vi.fn(), assertFirebaseSession: vi.fn() }));
 
@@ -28,6 +30,15 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 const register = (over: Record<string, unknown> = {}, app = createApp()) => request(app).post("/api/onboarding/register").send(body(over));
 const sub = (packageCode: string, extra: Record<string, unknown> = {}) => ({ subscription: { packageCode, billingCycle: "MONTHLY", ...extra } });
+
+/** Registers, has the platform approve it, and returns the response with the status as it now stands. */
+async function registerApproved(over: Record<string, unknown> = {}, app = createApp()) {
+  const res = await register(over, app);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  await approveFor(res.body.data.tenantId);
+  res.body.data = JSON.parse(JSON.stringify(await registrationStatus(res.body.data.tenantId)));
+  return res;
+}
 
 async function resetCatalog() {
   await withoutTenantScope(async () => db.invoice.deleteMany({}));
@@ -57,6 +68,7 @@ async function publishV2(mutate: (s: CatalogSnapshot) => void) {
 async function clean() {
   await withoutTenantScope(async () => db.payment.deleteMany({ where: { tenant: { registrationNo: { startsWith: PREFIX } } } }));
   await withoutTenantScope(async () => db.invoice.deleteMany({ where: { tenant: { registrationNo: { startsWith: PREFIX } } } }));
+  await db.registrationApplication.deleteMany({});
   await db.tenant.deleteMany({ where: { registrationNo: { startsWith: PREFIX } } });
 }
 const subscriptionOf = (slugOrId: { tenantId: string }) =>
@@ -171,10 +183,7 @@ describe("free registration", () => {
     const created = await register({}, app);
     expect(created.status).toBe(201);
     const tenant = await tenantBySlug(created);
-    const approvedAt = new Date();
-    await db.tenant.update({ where: { id: tenant.id }, data: {
-      isActive: true, trialApprovedAt: approvedAt, trialEndsAt: new Date(approvedAt.getTime() + 72 * 3600000)
-    } });
+    await approveFor(tenant.id);
     const login = await request(app).post("/api/onboarding/login").send({ idToken: "verified-test-token" });
     expect(login.status).toBe(200);
     const authorization = `Bearer ${login.body.data.session.accessToken}`;
@@ -235,7 +244,11 @@ describe("paid registration", () => {
     const agent = request.agent(server);
     const created = await agent.post("/api/onboarding/register").send(body(sub("small", { billingCycle })));
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const { tenantId, invoice } = created.body.data;
+    const { tenantId } = created.body.data;
+    expect(created.body.data).toMatchObject({ status: "PENDING_PAYMENT", awaitingApproval: true, invoice: null });
+    await approveFor(tenantId);
+    created.body.data = (await agent.get("/api/onboarding/status")).body.data;
+    const { invoice } = created.body.data;
     const storedInvoice = (await invoicesOf(tenantId))[0]!;
     expect(created.body.data).toMatchObject({ status: "PENDING_PAYMENT", billingCycle, paymentInstructions: null });
     expect(invoice.status).toBe("OPEN");
@@ -256,15 +269,14 @@ describe("paid registration", () => {
     expect(await invoicesOf(tenantId)).toHaveLength(1);
   });
 
-  it.each(["MONTHLY", "YEARLY"])("activates a zero-priced Small registration billed %s without an invoice or trial approval", async (billingCycle) => {
+  it.each(["MONTHLY", "YEARLY"])("activates a zero-priced Small registration billed %s on approval, without an invoice or trial", async (billingCycle) => {
     await publishV2(snapshot => {
       const pkg = snapshot.packages.find(pkg => pkg.code === "small")!;
       pkg.priceMonthly = "0.00";
       pkg.priceYearly = "0.00";
     });
     const server = createApp();
-    const res = await register(sub("small", { billingCycle }), server);
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const res = await registerApproved(sub("small", { billingCycle }), server);
     expect(res.body.data).toMatchObject({ status: "ACTIVE", invoice: null, trial: { state: "LEGACY", endsAt: null } });
     expect((await tenantBySlug(res)).isActive).toBe(true);
     expect(await invoicesOf(res.body.data.tenantId)).toHaveLength(0);
@@ -274,10 +286,9 @@ describe("paid registration", () => {
     expect(login.body.data.session.user.tenantId).toBe(res.body.data.tenantId);
   });
 
-  it("creates an inactive koperasi with its location, a PENDING_PAYMENT subscription and one OPEN invoice", async () => {
-    const res = await register({ ...sub("small"), province: "35", city: " Surabaya " });
+  it("after approval leaves a koperasi inactive with its location, a PENDING_PAYMENT subscription and one OPEN invoice", async () => {
+    const res = await registerApproved({ ...sub("small"), province: "35", city: " Surabaya " });
 
-    expect(res.status).toBe(201);
     expect(res.body.data.status).toBe("PENDING_PAYMENT");
     const tenant = await tenantBySlug(res);
     expect(tenant).toMatchObject({ province: "35", city: "Surabaya" });
@@ -299,7 +310,7 @@ describe("paid registration", () => {
       s.settings.paymentInstructions = "Transfer ke BCA 123456 a.n. SISKOP";
     });
 
-    const res = await register(sub("small"));
+    const res = await registerApproved(sub("small"));
 
     expect(res.body.data.paymentInstructions).toBe("Transfer ke BCA 123456 a.n. SISKOP");
     expect(res.body.data.invoice).toMatchObject({ subtotal: "500000", total: "500000", status: "OPEN" });
@@ -308,36 +319,36 @@ describe("paid registration", () => {
   });
 
   it("leaves paymentInstructions null until the owner enters them", async () => {
-    const res = await register(sub("small"));
+    const res = await registerApproved(sub("small"));
     expect(res.body.data.paymentInstructions).toBeNull();
   });
 
   it("adds the owner's VAT to the invoice total", async () => {
     await seed(true);
 
-    const res = await register(sub("small"));
+    const res = await registerApproved(sub("small"));
 
     expect(res.body.data.invoice).toMatchObject({ subtotal: "500000", taxRate: "0.11", taxAmount: "55000", total: "555000" });
   });
 
   it("bills the yearly support fee with the first invoice", async () => {
-    const res = await register(sub("small", { supportPlanCode: "SP1" }));
+    const res = await registerApproved(sub("small", { supportPlanCode: "SP1" }));
 
     expect(res.body.data.invoice.subtotal).toBe("5500000");
     const tenant = await tenantBySlug(res);
     expect((await subscriptionOf({ tenantId: tenant.id })).supportPlanId).not.toBeNull();
   });
 
-  it("treats a free package with a paid support plan as awaiting payment", async () => {
-    const res = await register(sub("free", { supportPlanCode: "SP1" }));
+  it("gives a free package with a paid support plan a trial and an invoice", async () => {
+    const res = await registerApproved(sub("free", { supportPlanCode: "SP1" }));
 
     expect(res.body.data.status).toBe("PENDING_PAYMENT");
     expect(res.body.data.invoice.total).toBe("5000000");
-    expect((await tenantBySlug(res)).isActive).toBe(false);
+    expect((await tenantBySlug(res)).isActive).toBe(true);
   });
 
   it("quotes a Custom selection and stores its features", async () => {
-    const res = await register(
+    const res = await registerApproved(
       sub("custom", { featureKeys: ["unit_konsumen", "unit_pasar", "reports_market"] })
     );
 
@@ -350,22 +361,22 @@ describe("paid registration", () => {
 
   it("numbers invoices in sequence", async () => {
     vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({ uid: "u1", email: "u1@reg-test.example", provider: "password", authTime: Math.floor(Date.now() / 1000), emailVerified: true });
-    const a = await register({ ...sub("small"), registrationNo: `${PREFIX}-A` });
+    const a = await registerApproved({ ...sub("small"), registrationNo: `${PREFIX}-A` });
     vi.mocked(verifyFirebaseIdentity).mockResolvedValueOnce({ uid: "u2", email: "u2@reg-test.example", provider: "password", authTime: Math.floor(Date.now() / 1000), emailVerified: true });
-    const b = await register({ ...sub("small"), registrationNo: `${PREFIX}-B` });
+    const b = await registerApproved({ ...sub("small"), registrationNo: `${PREFIX}-B` });
 
     const n = (r: request.Response) => Number(r.body.data.invoice.number.split("-")[2]);
     expect(n(b)).toBe(n(a) + 1);
   });
 
   it("uses the newest published version, and leaves earlier subscriptions on theirs", async () => {
-    const first = await register({ ...sub("small"), registrationNo: `${PREFIX}-V1` });
+    const first = await registerApproved({ ...sub("small"), registrationNo: `${PREFIX}-V1` });
     await publishV2((s) => {
       s.packages.find((p) => p.code === "small")!.priceMonthly = "600000";
     });
     vi.mocked(verifyFirebaseIdentity).mockResolvedValue({ uid: "u-v2", email: "v2@reg-test.example", provider: "password", authTime: Math.floor(Date.now() / 1000), emailVerified: true });
 
-    const second = await register({ ...sub("small"), registrationNo: `${PREFIX}-V2` });
+    const second = await registerApproved({ ...sub("small"), registrationNo: `${PREFIX}-V2` });
 
     expect(second.body.data.invoice.total).toBe("600000");
     const s1 = await subscriptionOf({ tenantId: (await tenantBySlug(first)).id });
@@ -522,7 +533,7 @@ describe("registration status and resuming", () => {
 
   it("recovers the registration with the same Firebase identity and sets the cookie again", async () => {
     const app = createApp();
-    await register(sub("small"), app);
+    await registerApproved(sub("small"), app);
 
     const other = request.agent(app);
     const resumed = await other.post("/api/onboarding/firebase-resume").send({ idToken: "verified-test-token" });
@@ -612,7 +623,7 @@ describe("invoice email", () => {
     });
     const sent = stubResend();
 
-    const res = await register(sub("small"));
+    const res = await registerApproved(sub("small"));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
 
     const mail = sent[0]!;
@@ -623,9 +634,9 @@ describe("invoice email", () => {
     expect(mail.headers["Idempotency-Key"]).toMatch(/^registration-invoice\//);
   });
 
-  it("does not email a free registration", async () => {
+  it("emails nothing at registration; the invoice waits for approval", async () => {
     const sent = stubResend();
-    await register(sub("free"));
+    await register(sub("small"));
     await new Promise((r) => setTimeout(r, 100));
     expect(sent).toHaveLength(0);
   });

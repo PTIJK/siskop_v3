@@ -5,9 +5,11 @@ type Package = PublicPricingCatalog["packages"][number];
 
 export function activationMessage(packageCode: string, requiresPayment: boolean): string {
   if (packageCode === "free") return requiresPayment
-    ? "Trial memerlukan persetujuan admin platform. Selesaikan pembayaran sesuai faktur."
+    ? "Trial memerlukan persetujuan admin platform. Faktur dikirim setelah disetujui."
     : "Trial gratis 3 hari dimulai setelah persetujuan admin platform.";
-  return requiresPayment ? "Paket aktif setelah pembayaran dikonfirmasi." : "Paket aktif setelah pendaftaran.";
+  return requiresPayment
+    ? "Menunggu persetujuan admin platform. Faktur dikirim setelah disetujui dan harga final mengikuti faktur."
+    : "Paket aktif setelah pendaftaran disetujui admin platform.";
 }
 
 /**
