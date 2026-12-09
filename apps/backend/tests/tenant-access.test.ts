@@ -9,7 +9,8 @@ import { inviteMembership, acceptInvitation } from '../src/modules/tenant-access
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
 import { registerTenant } from '../src/modules/auth/service.js'
 import { unauthorized } from '../src/lib/errors.js'
-import { issueGoogleStaffTemporaryPassword } from '../src/modules/auth/staff-password-activation.js'
+import { withoutTenantScope } from '../src/lib/tenant-scope.js'
+import { hashMigratedStaffPassword, issueGoogleStaffTemporaryPassword } from '../src/modules/auth/staff-password-activation.js'
 import { openTotp, totpAt } from '../src/modules/auth/local-totp.js'
 import { verifyAccessToken } from '../src/middleware/auth.js'
 import { verifyFinancialActor } from '../src/modules/financial-approval/service.js'
@@ -341,6 +342,51 @@ describe('tenant selection and browser-bound handoff', () => {
     expect((await refresh()).status).toBe(401)
     await db.user.update({ where: { id: a.user.id, tenantId: a.user.tenantId }, data: { isActive: false } })
     expect((await refresh()).status).toBe(401)
+  })
+
+  it('signs in and refreshes a local platform admin after removing its workspace membership', async () => {
+    const testApp = createApp()
+    const { a, identity } = await fixtures()
+    const tenantId = a.user.tenantId!
+    const password = 'platform-fixture-123'
+    const email = 'platform-admin@example.test'
+    vi.stubEnv('SISKOP_HOSTING', 'hostinger-production')
+    vi.stubEnv('STAFF_LOCAL_PASSWORD_ENABLED', 'true')
+    vi.stubEnv('STAFF_MFA_REQUIRED', 'false')
+    await db.platformSecuritySetting.deleteMany({})
+    await db.accountIdentity.update({
+      where: { id: identity.id },
+      data: { localEmail: email, localPasswordHash: await hashMigratedStaffPassword(password), localPasswordChangedAt: new Date() }
+    })
+    await db.user.update({
+      where: { id: a.user.id, tenantId },
+      data: { isPlatformAdmin: true, authProvider: 'password' }
+    })
+    const signIn = () => request(testApp).post('/api/tenant-access/local-login').set('Origin', central).send({ email, password })
+    const linked = await signIn().expect(200)
+    expect(linked.body.data.session.user.tenantId).toBe(tenantId)
+
+    await db.user.update({
+      where: { id: a.user.id, tenantId, isPlatformAdmin: true },
+      data: { tenantId: null, roleId: null }
+    })
+    try {
+      await db.tenant.delete({ where: { id: tenantId } })
+      await request(testApp).post('/api/auth/refresh').set('Cookie', cookie(linked)).send({}).expect(401)
+      const detached = await signIn().expect(200)
+      expect(detached.body.data.session.user).toMatchObject({
+        id: a.user.id, isPlatformAdmin: true, tenantId: null, roleId: null, unitIds: []
+      })
+      const refreshed = await request(testApp).post('/api/auth/refresh').set('Cookie', cookie(detached)).send({}).expect(200)
+      const authorization = `Bearer ${refreshed.body.data.accessToken}`
+      await request(testApp).get('/api/platform/admins').set('Authorization', authorization).expect(200)
+      await request(testApp).get('/api/auth/me').set('Authorization', authorization).expect(200)
+      const workspacePath = '/api/config/roles'
+      await request(testApp).get(workspacePath).set(signed('GET', workspacePath, 'beta'))
+        .set('Authorization', authorization).expect(403)
+    } finally {
+      await withoutTenantScope(() => db.user.delete({ where: { id: a.user.id, isPlatformAdmin: true, tenantId: null } }))
+    }
   })
 
   it('disables staff switching even when the legacy flag is enabled', async () => {

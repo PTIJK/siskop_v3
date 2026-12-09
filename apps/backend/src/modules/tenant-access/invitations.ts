@@ -36,15 +36,17 @@ async function openInvitation(token: string, email?: string) {
   })
   if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date())
     throw forbidden('Undangan tidak valid atau kedaluwarsa.')
+  const membership = invitation.membership
+  const { tenant, tenantId } = membership
   if (
     (email !== undefined && invitation.email !== email) ||
-    invitation.membership.email.toLowerCase() !== invitation.email ||
-    !invitation.membership.tenant.isActive ||
-    invitation.membership.identityId ||
-    invitation.membership.isPlatformAdmin
+    membership.email.toLowerCase() !== invitation.email ||
+    !tenant?.isActive || !tenantId ||
+    membership.identityId ||
+    membership.isPlatformAdmin
   )
     throw forbidden('Undangan bukan untuk akun ini.')
-  return invitation
+  return { ...invitation, membership: { ...membership, tenant, tenantId } }
 }
 
 export async function sendLocalInvitation(token: string) {

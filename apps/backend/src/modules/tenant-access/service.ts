@@ -21,6 +21,12 @@ export const digest = (value: string) => createHash('sha256').update(value).dige
 const future = (ms: number) => new Date(Date.now() + ms)
 const include = { role: true, unitAssignments: true, tenant: true } as const
 
+function isWorkspaceMember<T extends { isPlatformAdmin: boolean; tenantId: string | null; tenant: unknown; role: unknown }>(
+  user: T | null | undefined
+): user is T & { tenantId: string; tenant: NonNullable<T['tenant']>; role: NonNullable<T['role']> } {
+  return !!user && !user.isPlatformAdmin && !!user.tenantId && !!user.tenant && !!user.role
+}
+
 export async function identitySession(token: string | undefined) {
   if (!token) throw unauthorized()
   const session = await db.identitySession.findUnique({
@@ -94,7 +100,7 @@ export async function memberships(identityId: string, search = '', page = 1): Pr
           total,
           filteredTotal,
           page,
-          items: users.map((u) => ({
+          items: users.filter(isWorkspaceMember).map((u) => ({
             tenantId: u.tenantId,
             membershipId: u.id,
             name: u.tenant.name,
@@ -116,7 +122,7 @@ export async function selectTenant(
   const user = await withoutTenantScope(() =>
     db.user.findFirst({ where: { AND: [eligibleWhere(session.identityId), { tenantId }] }, include })
   )
-  if (!user || (expectedMembershipId && user.id !== expectedMembershipId))
+  if (!isWorkspaceMember(user) || (expectedMembershipId && user.id !== expectedMembershipId))
     throw forbidden('Akun ini tidak cocok dengan akses yang dipilih. Masuk dengan akun yang membuka pemilih koperasi.')
   const attempt = await db.tenantLoginAttempt.create({
     data: {
@@ -166,20 +172,22 @@ async function beginLogin(proof: { uid: string; authTime: number; firebaseMfa: b
   )
   if (bindings.length > 1) throw forbidden('Akun terhubung ke beberapa koperasi. Hubungi pengelola koperasi.')
   const user = bindings.find((binding) => binding.isActive)
-  if (resume && (!user || user.isPlatformAdmin || user.role.name !== 'Super Admin' ||
-      (resume.tenantId && user.tenantId !== resume.tenantId))) throw unauthorized()
-  if (user && !user.isPlatformAdmin) {
-    const access = trialAccess(user.tenant)
-    const registration = resume || access === 'PENDING_APPROVAL' || access === 'PAYMENT_ONLY' || await awaitingApproval(user.tenantId)
-      ? await db.tenantSubscription.findFirst({ where: { tenantId: user.tenantId, createdVia: 'REGISTRATION' }, select: { id: true } })
+  const member = isWorkspaceMember(user) ? user : null
+  if (resume && (!member || member.role.name !== 'Super Admin' ||
+      (resume.tenantId && member.tenantId !== resume.tenantId))) throw unauthorized()
+  if (user && !user.isPlatformAdmin && !member) throw unauthorized()
+  if (member) {
+    const access = trialAccess(member.tenant)
+    const registration = resume || access === 'PENDING_APPROVAL' || access === 'PAYMENT_ONLY' || await awaitingApproval(member.tenantId)
+      ? await db.tenantSubscription.findFirst({ where: { tenantId: member.tenantId, createdVia: 'REGISTRATION' }, select: { id: true } })
       : null
     if (resume && !registration) throw unauthorized()
-    if (registration) return { result: { next: 'awaiting_payment' as const, tenantId: user.tenantId, status: await registrationStatus(user.tenantId) } }
+    if (registration) return { result: { next: 'awaiting_payment' as const, tenantId: member.tenantId, status: await registrationStatus(member.tenantId) } }
   }
   if (user?.isPlatformAdmin)
     return { result: { next: 'dashboard' as const, session: await sessionFor(user, proof.authTime, proof.firebaseMfa, proof.localPasswordVersion) } }
-  if (user && user.tenant.isActive)
-    await assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa, proof.localPasswordVersion !== undefined && user.authProvider === "google.com")
+  if (member?.tenant.isActive)
+    await assertStaffMfa(deriveUserRole(member), member.role.permissions as unknown as Permissions, proof.firebaseMfa, proof.localPasswordVersion !== undefined && member.authProvider === "google.com")
   await db.identitySession.deleteMany({
     where: { OR: [{ expiresAt: { lt: new Date() } }, { lastSeenAt: { lt: new Date(Date.now() - 30 * 60_000) } }] }
   })
@@ -203,7 +211,7 @@ async function beginLogin(proof: { uid: string; authTime: number; firebaseMfa: b
       where: { identityId: identity.id, isActive: true, tenant: { subscription: { status: 'PENDING_PAYMENT' } } }
     })
   )
-  if (pending)
+  if (pending?.tenantId)
     return { token, result: { next: 'awaiting_payment' as const, tenantId: pending.tenantId, status: await registrationStatus(pending.tenantId) } }
   return { token, result: { next: 'no_access' as const } }
 }
@@ -217,16 +225,16 @@ async function attemptFor(id: string, origin?: string) {
   if (origin && origin !== attempt.origin) throw forbidden('Alamat koperasi tidak cocok.')
   const u = attempt.membership
   if (
+    !isWorkspaceMember(u) ||
     !u.isActive ||
     !u.tenant.isActive ||
-    u.isPlatformAdmin ||
     u.identityId !== attempt.identitySession.identityId ||
     tenantOrigin(u.tenant.slug) !== attempt.origin ||
     !(await getEffectiveUnitIds(u.id, u.tenantId)).length
   )
     throw forbidden('Akses atau alamat koperasi berubah. Silakan masuk kembali.')
   await validateIdentitySession(attempt.identitySession)
-  return attempt
+  return { ...attempt, membership: u }
 }
 export async function startAttempt(id: string, origin: string) {
   await attemptFor(id, origin)

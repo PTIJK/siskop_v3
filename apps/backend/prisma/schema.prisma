@@ -1006,10 +1006,10 @@ model Role {
 model User {
   tellerCashSessions TellerCashSession[]
   id              String           @id @default(cuid())
-  tenantId        String
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  roleId          String
-  role            Role             @relation(fields: [roleId], references: [id])
+  tenantId        String?
+  tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  roleId          String?
+  role            Role?             @relation(fields: [roleId], references: [id])
   email           String
   passwordHash    String?
   firebaseUid     String?          @unique
@@ -1890,8 +1890,8 @@ model CalkNarrative {
 // have no actor at all.
 model AuditLog {
   id          String   @id @default(cuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId    String?
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actorUserId String?
   action      String
   entityType  String?

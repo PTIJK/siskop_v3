@@ -34,7 +34,7 @@ async function actor(tenantId: string, userId: string, client: Pick<typeof db, "
   return user ? {
     firebaseUid: user.identity?.firebaseUid ?? user.firebaseUid,
     isActive: user.isActive && (user.identity?.isActive ?? true),
-    canUpdate: canUpdate(user.role.permissions),
+    canUpdate: canUpdate(user.role?.permissions),
     localPasswordVersion: user.identity?.localPasswordChangedAt?.getTime()
   } : null;
 }

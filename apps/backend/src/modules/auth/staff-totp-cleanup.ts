@@ -1,4 +1,4 @@
-import type { AuthClaims } from "@siskop/types";
+import { staffPermissions } from "../../lib/user-mapper.js";
 import { db, type TxClient } from "../../lib/db.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { forbidden } from "../../lib/errors.js";
@@ -12,12 +12,12 @@ const SELECT_STAFF = {
   role: { select: { permissions: true } }
 } as const;
 type Staff = {
-  id: string; tenantId: string; isActive: boolean; isPlatformAdmin: boolean; firebaseUid: string | null;
+  id: string; tenantId: string | null; isActive: boolean; isPlatformAdmin: boolean; firebaseUid: string | null;
   identity: { firebaseUid: string; isActive: boolean } | null;
-  role: { permissions: unknown };
+  role: { permissions: unknown } | null;
 };
 function protectedStaff(user: Staff) {
-  return preservesStaffTotp(user.isPlatformAdmin, user.role.permissions as AuthClaims["permissions"]);
+  return preservesStaffTotp(user.isPlatformAdmin, staffPermissions(user));
 }
 
 function staffUid(user: Staff) {

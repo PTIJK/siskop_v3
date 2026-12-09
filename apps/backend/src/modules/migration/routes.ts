@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { ErrorCode } from "@siskop/types";
 import { AppError } from "../../lib/errors.js";
-import { authClaims } from "../../middleware/auth.js";
+import { sessionClaims } from "../../middleware/auth.js";
 import { executeMigration, previewMigration } from "./service.js";
 import { buildTemplate } from "./template.js";
 import { kopkarRatQuery, readKopkarRat } from "./kopkar-rat.js";
@@ -81,7 +81,7 @@ export function migrationRoutes(): Router {
         tenantId: body.tenantId,
         adminPassword: body.adminPassword,
         actor: {
-          userId: authClaims(req).userId,
+          userId: sessionClaims(req).userId,
           requestId: String(res.locals.meta?.requestId ?? ""),
           ip: req.ip ?? null,
           userAgent: req.get("user-agent") ?? null

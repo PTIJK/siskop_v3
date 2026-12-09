@@ -13,6 +13,7 @@ export function requirePermission(module: PermissionModule, action: PermissionAc
   return (req: Request, _res: Response, next: NextFunction): void => {
     const auth = req.auth;
     if (!auth) throw unauthorized();
+    if (auth.role === "super_admin") throw forbidden("Workspace access required");
 
     const modulePerms = auth.permissions[module] as Record<string, boolean> | undefined;
     if (!modulePerms?.[action]) {

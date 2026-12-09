@@ -12,7 +12,7 @@ declare module "express-serve-static-core" {
   interface Request { workspace?: WorkspaceContext; workspaceHost?: string }
 }
 
-export function assertWorkspaceTenant(req: Request, tenantId: string, platformAdmin = false): void {
+export function assertWorkspaceTenant(req: Request, tenantId: string | null, platformAdmin = false): void {
   if (req.workspace && req.workspace.tenantId !== tenantId) throw forbidden("Akun ini tidak memiliki akses ke workspace ini.");
   if (req.workspace && platformAdmin) throw forbidden("Gunakan situs pusat untuk akun admin platform.");
 }

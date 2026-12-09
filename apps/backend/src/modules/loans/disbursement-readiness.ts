@@ -24,7 +24,7 @@ export async function enrolledLoanApprovers(tenantId: string, unitId?: string): 
   const verified = new Map<string, boolean>();
   let unavailable = false;
   for (const person of staff) {
-    const loans = (person.role.permissions as { loans?: { create?: boolean; update?: boolean } }).loans;
+    const loans = (person.role?.permissions as { loans?: { create?: boolean; update?: boolean } }).loans;
     const uid = person.identity ? (person.identity.isActive ? person.identity.firebaseUid : null) : person.firebaseUid;
     if (!loans?.create || !loans.update || !uid) continue;
     const assigned = person.unitAssignments.length ? person.unitAssignments.map((unit) => unit.unitId) : activeUnits;
