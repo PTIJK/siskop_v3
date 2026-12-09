@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { Permissions } from "@siskop/types";
-import { deriveUserRole } from "../../lib/user-mapper.js";
+import { deriveUserRole, staffPermissions } from "../../lib/user-mapper.js";
 import { requiresStaffMfa } from "./staff-mfa.js";
 import { db } from "../../lib/db.js";
 import { conflict, unauthorized } from "../../lib/errors.js";
@@ -73,7 +72,7 @@ export async function migrateStaffPassword(input: unknown) {
   if (!account?.user || (account.localEmail !== null && account.localEmail !== identity.email))
     return { next: "legacy_login" as const };
   await assertExistingPassword(identity, password);
-  const requiresTotp = identity.firebaseMfa || await requiresStaffMfa(deriveUserRole(account.user), account.user.role.permissions as unknown as Permissions);
+  const requiresTotp = identity.firebaseMfa || await requiresStaffMfa(deriveUserRole(account.user), staffPermissions(account.user));
   const binding = "staff-migration:" + createHash("sha256").update(idToken).update("\0").update(password).digest("hex");
   if (requiresTotp && !staffLocalTotpEnabled()) throw conflict("Verifikasi dua langkah NexKop belum tersedia.");
   if (requiresTotp && !enrollment) {

@@ -33,7 +33,7 @@ export async function setAssignments(tenantId: string, data: SetAssignmentsInput
 
       const collector = await tx.user.findFirst({ where: { id: collectorUserId, tenantId }, include: { role: true } });
       if (!collector) throw notFound(`Pengguna ${collectorUserId} tidak ditemukan`);
-      if (collector.role.name !== "Kolektor") {
+      if (collector.role?.name !== "Kolektor") {
         throw validationError(`${collector.name} tidak memiliki role Kolektor`);
       }
 

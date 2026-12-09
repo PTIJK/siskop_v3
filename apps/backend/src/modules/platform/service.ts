@@ -224,11 +224,7 @@ export async function deactivatePackage(id: string): Promise<SubscriptionPackage
 
 // ── Platform Admin Users ───────────────────────────────────────────────────────
 //
-// Platform admins are User rows with isPlatformAdmin=true. User requires a
-// tenantId + roleId (tenant-scoped RBAC) that is meaningless here — access is
-// gated purely on isPlatformAdmin (see middleware/rbac.ts#requirePlatformAdmin),
-// never on role.permissions — so a new platform admin is attached to the
-// creating admin's own tenantId/roleId purely to satisfy the FK constraint.
+// A platform admin has global access through isPlatformAdmin, with no cooperative membership.
 //
 // These are the one legitimate class of cross-tenant User query, so they run
 // through withoutTenantScope() to opt out of the tenant-scope guard in
@@ -245,25 +241,24 @@ export async function listPlatformAdmins(): Promise<PlatformAdmin[]> {
   return users.map(toPublicUser);
 }
 
-export async function createPlatformAdmin(
-  creator: { tenantId: string; roleId: string },
-  data: CreatePlatformAdminRequest
-): Promise<PlatformAdmin> {
+export async function createPlatformAdmin(data: CreatePlatformAdminRequest): Promise<PlatformAdmin> {
   const existing = await withoutTenantScope(() =>
-    db.user.findFirst({ where: { email: data.email, isPlatformAdmin: true } })
+    db.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" }, isPlatformAdmin: true } })
   );
   if (existing) throw conflict(`Email ${data.email} sudah terdaftar sebagai platform admin`);
 
-  const created = await withManagedIdentity(data, (identity, tx) => tx.user.create({
-    data: {
-      tenantId: creator.tenantId,
-      roleId: creator.roleId,
-      name: data.name,
-      ...identity,
-      isPlatformAdmin: true
-    },
-    include: { role: true, unitAssignments: true }
-  }));
+  const created = await withManagedIdentity(data, (identity, tx) => withoutTenantScope(async () => {
+    const firebaseIdentity = identity.firebaseUid && !identity.identityId
+      ? await tx.accountIdentity.create({ data: { firebaseUid: identity.firebaseUid } })
+      : null;
+    return tx.user.create({
+      data: { name: data.name, ...identity, ...(firebaseIdentity ? { identityId: firebaseIdentity.id } : {}), isPlatformAdmin: true },
+      include: { role: true, unitAssignments: true }
+    });
+  })).catch((error: unknown) => {
+    if (isUniqueViolation(error)) throw conflict(`Email ${data.email} sudah terdaftar sebagai platform admin`);
+    throw error;
+  });
   return toPublicUser(created);
 }
 
@@ -274,7 +269,7 @@ export async function updatePlatformAdmin(id: string, data: UpdatePlatformAdminR
   if (data.email && data.email !== user.email) {
     if (user.firebaseUid || user.identityId) throw validationError("Email masuk dikelola melalui Firebase.");
     const duplicate = await withoutTenantScope(() =>
-      db.user.findFirst({ where: { email: data.email, isPlatformAdmin: true } })
+      db.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" }, isPlatformAdmin: true } })
     );
     if (duplicate) throw conflict(`Email ${data.email} sudah digunakan`);
   }

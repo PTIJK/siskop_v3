@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
+import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { IdentityProvisioner } from "../src/modules/identity-provisioning/service.js";
 import { provisionTenant } from "../src/modules/tenants/provision.js";
 import { createUser } from "../src/modules/users/service.js";
@@ -9,7 +10,8 @@ const { createFirebaseUser, deleteFirebaseUser } = vi.hoisted(() => ({ createFir
 vi.mock("../src/modules/onboarding/firebase.js", () => ({ firebaseAuth: () => ({ createUser: createFirebaseUser, deleteUser: deleteFirebaseUser }) }));
 const input = { email: "NewAdmin@example.test", name: "New Admin", password: "Fixture-only-123" };
 beforeEach(async () => {
-  await db.tenant.deleteMany({}); await db.identityProvisioning.deleteMany({});
+  await withoutTenantScope(() => db.user.deleteMany({ where: { isPlatformAdmin: true, tenantId: null } }));
+  await db.tenant.deleteMany({}); await db.accountIdentity.deleteMany({}); await db.identityProvisioning.deleteMany({});
   createFirebaseUser.mockReset().mockResolvedValue({}); deleteFirebaseUser.mockReset().mockResolvedValue(undefined);
   vi.stubEnv("FIREBASE_ACCOUNT_PROVISIONING_ENABLED", "true");
 });
@@ -20,7 +22,7 @@ describe("managed Firebase account provisioning", () => {
     const { tenant, roles } = await fixture();
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: tenant.id } });
     const staff = await createUser(tenant.id, { ...input, roleId: roles[0]!.id, unitIds: [unit.id] });
-    const admin = await createPlatformAdmin({ tenantId: tenant.id, roleId: roles[0]!.id }, { ...input, email: "platform@example.test" });
+    const admin = await createPlatformAdmin({ ...input, email: "platform@example.test" });
     const koperasi = await createTenant({ tenantName: "New koperasi", slug: "new-koperasi", registrationNo: "NEW", address: "Jakarta", type: "KONVENSIONAL", firstUnit: { type: "KSP", name: "KSP" }, adminName: input.name, adminEmail: "owner@example.test", adminPassword: input.password });
     const owner = await db.user.findFirstOrThrow({ where: { tenantId: koperasi.id } });
     for (const id of [staff.id, admin.id, owner.id]) {
@@ -28,6 +30,8 @@ describe("managed Firebase account provisioning", () => {
       expect(user.firebaseUid).toBe(`siskop-${id}`); expect(user.authProvider).toBe("password"); expect(user.passwordHash).toBeNull();
       expect((await db.identityProvisioning.findUniqueOrThrow({ where: { uid: user.firebaseUid! } })).status).toBe("LINKED");
     }
+    expect(admin).toMatchObject({ tenantId: null, roleId: null, isPlatformAdmin: true });
+    expect(await db.accountIdentity.findFirst({ where: { user: { is: { id: admin.id } } } })).not.toBeNull();
     expect(createFirebaseUser).toHaveBeenCalledTimes(3);
     expect(createFirebaseUser.mock.calls[0]![0]).toMatchObject({ email: "newadmin@example.test", password: input.password });
     expect(staff).not.toHaveProperty("passwordHash");

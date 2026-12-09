@@ -1,8 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import type { Permissions } from "@siskop/types";
-import { deriveUserRole } from "../../lib/user-mapper.js";
+import { deriveUserRole, staffPermissions } from "../../lib/user-mapper.js";
 import { nativeStaffUidPrefix } from "./native-staff-identity.js";
 import { preservesStaffTotp, requiresStaffMfa } from "./staff-mfa.js";
 import { db } from "../../lib/db.js";
@@ -89,7 +88,7 @@ export async function authenticateStaffPassword(input: unknown) {
   }
   if (!account.localPasswordChangedAt) throw unauthorized();
   if (!account.localTotpSecret && account.user && account.localEmailVerifiedAt && account.firebaseUid.startsWith(nativeStaffUidPrefix) &&
-      await requiresStaffMfa(deriveUserRole(account.user), account.user.role.permissions as unknown as Permissions)) {
+      await requiresStaffMfa(deriveUserRole(account.user), staffPermissions(account.user))) {
     if (!enrollment) return { next: "setup_authenticator" as const, enrollment: startTotpEnrollment(account.id, email, account.localPasswordHash) };
     const totp = finishTotpEnrollment(account.id, account.localPasswordHash, enrollment.challenge, enrollment.code);
     const recovery = createRecoveryCodes();
@@ -133,10 +132,10 @@ export async function assertLocalStaffSession(uid: string, version: Date, verifi
   })) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
 }
 
-export async function assertLocalStaffAccess(userId: string, tenantId: string, version: number, verified: boolean) {
+export async function assertLocalStaffAccess(userId: string, tenantId: string | null, version: number, verified: boolean) {
   if (!staffLocalPasswordEnabled() || (verified && !staffLocalTotpEnabled()) || !await db.accountIdentity.findFirst({
     where: { ...localStaff, localPasswordChangedAt: new Date(version),
-      user: { is: { ...staff.is, id: userId, tenantId } },
+      user: { is: { ...staff.is, id: userId, tenantId, ...(tenantId === null ? { isPlatformAdmin: true } : {}) } },
       ...(verified ? { localTotpSecret: { not: null } } : { localTotpSecret: null }) }, select: { id: true }
   })) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
 }
@@ -199,9 +198,9 @@ export async function issueGoogleStaffTemporaryPassword(identityId: string) {
   return { password, expiresAt };
 }
 
-export function requiresAuthenticator(user: { isPlatformAdmin: boolean; role: { name: string; permissions: unknown } } | null) {
+export function requiresAuthenticator(user: { isPlatformAdmin: boolean; role: { name: string; permissions: unknown } | null } | null) {
   return user !== null && (deriveUserRole(user) !== "accountant" ||
-    preservesStaffTotp(user.isPlatformAdmin, user.role.permissions as Permissions));
+    preservesStaffTotp(user.isPlatformAdmin, staffPermissions(user)));
 }
 
 const temporaryCredentials = z.object({ email: emailSchema, temporaryPassword: z.string().regex(/^[\w-]{24}$/) });

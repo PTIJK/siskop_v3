@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
-import { authClaims, requireAuth } from "../../middleware/auth.js";
+import { authClaims, sessionClaims, requireAuth } from "../../middleware/auth.js";
 import { forbidden, unauthorized } from "../../lib/errors.js";
 import { slugFromHost } from "./tenant-host.js";
 import { assertWorkspaceTenant, trustedRequestOrigin } from "../tenant-domains/middleware.js";
@@ -95,10 +95,9 @@ export function authRoutes(): Router {
     "/me",
     requireAuth,
     handle(async (req, res) => {
-      const auth = authClaims(req);
+      const auth = sessionClaims(req);
 
-      // Scoped by tenantId as well as id: rule 1 holds even when the id alone
-      // would be sufficient, so the pattern stays uniform across every module.
+      // Bind the profile lookup to the original session scope.
       const user = await getMe(auth.userId, auth.tenantId);
       if (!user) throw unauthorized();
 
@@ -122,7 +121,7 @@ export function authRoutes(): Router {
     "/me",
     requireAuth,
     handle(async (req, res) => {
-      const auth = authClaims(req);
+      const auth = sessionClaims(req);
       const data = updateProfileBody.parse(req.body);
       const user = await updateProfile(auth.userId, auth.tenantId, data);
       res.json({ success: true, data: user, meta: res.locals.meta });
@@ -133,7 +132,7 @@ export function authRoutes(): Router {
     "/me/password",
     requireAuth,
     handle(async (req, res) => {
-      const auth = authClaims(req);
+      const auth = sessionClaims(req);
       const { currentPassword, newPassword } = changePasswordBody.parse(req.body);
       await changePassword(auth.userId, auth.tenantId, currentPassword, newPassword);
       res.json({ success: true, data: { changed: true }, meta: res.locals.meta });

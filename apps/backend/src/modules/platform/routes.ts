@@ -8,7 +8,8 @@ import { db } from "../../lib/db.js";
 import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { authClaims, requireAuth } from "../../middleware/auth.js";
+import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { sessionClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
 import { platformDashboardRoutes } from "../platform-dashboard/routes.js";
@@ -67,8 +68,8 @@ export function platformRoutes(): Router {
   router.put("/security/staff-mfa", handle(async (req, res) => {
     if (staffMfaRolloutDeferred()) throw conflict("Perubahan kebijakan dan penghapusan autentikator staf masih ditunda.");
     const { required, idToken } = approvalProof.extend({ required: z.boolean() }).strict().parse(req.body);
-    const { userId, tenantId } = authClaims(req);
-    const admin = await db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } });
+    const { userId, tenantId } = sessionClaims(req);
+    const admin = await withoutTenantScope(() => db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } }));
     if (!admin) throw forbidden("Hanya admin platform aktif yang dapat mengubah pengaturan autentikator.");
     const proof = await verifyAuthenticatorFor(await readAuthenticatorProof(idToken), admin);
     if (!required) await requireFirebaseUserUpdatePermission();
@@ -159,7 +160,7 @@ export function platformRoutes(): Router {
     "/registrations/:id/approve",
     handle(async (req, res) => {
       const id = requireParam(req, "id");
-      await approveRegistration(id, authClaims(req).userId);
+      await approveRegistration(id, sessionClaims(req).userId);
       res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
     })
   );
@@ -168,7 +169,7 @@ export function platformRoutes(): Router {
     "/registrations/:id/reject",
     handle(async (req, res) => {
       const id = requireParam(req, "id");
-      await rejectRegistration(id, authClaims(req).userId, req.body);
+      await rejectRegistration(id, sessionClaims(req).userId, req.body);
       res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
     })
   );
@@ -184,7 +185,7 @@ export function platformRoutes(): Router {
   router.put(
     "/tenants/:id/subscription",
     handle(async (req, res) => {
-      const data = await setTenantSubscription(authClaims(req).userId, requireParam(req, "id"), tenantSubscriptionSchema.parse(req.body));
+      const data = await setTenantSubscription(sessionClaims(req).userId, requireParam(req, "id"), tenantSubscriptionSchema.parse(req.body));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );
@@ -264,8 +265,7 @@ export function platformRoutes(): Router {
     "/admins",
     handle(async (req, res) => {
       const data = createPlatformAdminSchema.parse(req.body);
-      const auth = authClaims(req);
-      const admin = await createPlatformAdmin({ tenantId: auth.tenantId, roleId: auth.roleId }, data);
+      const admin = await createPlatformAdmin(data);
       res.status(201).json({ success: true, data: admin, meta: res.locals.meta });
     })
   );
@@ -282,7 +282,7 @@ export function platformRoutes(): Router {
   router.delete(
     "/admins/:id",
     handle(async (req, res) => {
-      const auth = authClaims(req);
+      const auth = sessionClaims(req);
       await deactivatePlatformAdmin(requireParam(req, "id"), auth.userId);
       res.json({ success: true, data: { deactivated: true }, meta: res.locals.meta });
     })

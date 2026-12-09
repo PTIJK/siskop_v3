@@ -273,6 +273,7 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
   if (expectedTenantId && user.isPlatformAdmin) throw unauthorized("Gunakan situs pusat untuk akun admin platform.");
 
   if (!user.isPlatformAdmin) {
+    if (!user.tenantId) throw unauthorized();
     const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, include: { subscription: true } });
     if (!tenant) throw unauthorized();
     const access = trialAccess(tenant);
@@ -284,6 +285,10 @@ export async function firebaseSignIn(input: unknown, resumeOnly = false, expecte
   if (identity.provider === "password" && await hasMigratedStaffPassword(identity.uid))
     throw unauthorized("Gunakan halaman masuk pusat NexKop.");
   const session = await sessionFor(user, identity.authTime, identity.firebaseMfa);
-  await db.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
+  if (user.isPlatformAdmin) {
+    await withoutTenantScope(() => db.user.update({ where: { id: user.id, isPlatformAdmin: true }, data: { lastLoginAt: new Date() } }));
+  } else {
+    await db.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
+  }
   return { next: "dashboard" as const, session };
 }

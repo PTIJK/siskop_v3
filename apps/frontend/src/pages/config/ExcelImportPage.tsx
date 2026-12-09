@@ -322,7 +322,7 @@ export default function ExcelImportPage() {
   const { id } = useParams();
   const { can } = usePermissions();
   const user = useAuth((state) => state.user);
-  if (!user || user.role !== "tenant_admin" || !can("config", "update")) {
+  if (!user?.tenantId || user.role !== "tenant_admin" || !can("config", "update")) {
     return <PageHeader title="Impor Data Excel" description="Halaman ini tersedia untuk admin koperasi." />;
   }
   return id ? <ImportReview key={id} id={id} tenantId={user.tenantId} /> : <ImportInbox tenantId={user.tenantId} />;

@@ -1,6 +1,5 @@
-import type { Permissions } from "@siskop/types";
 import { db } from "../../lib/db.js";
-import { deriveUserRole } from "../../lib/user-mapper.js";
+import { deriveUserRole, staffPermissions } from "../../lib/user-mapper.js";
 import { sealImportedStaffPassword } from "./imported-staff-password.js";
 import { requiresStaffMfa } from "./staff-mfa.js";
 import { staffLocalPasswordEnabled, staffLocalTotpEnabled } from "./staff-password-activation.js";
@@ -55,7 +54,7 @@ export async function importAllowlistedStaffPasswords(
       !record.passwordHash || !record.passwordSalt || (account.localEmail !== null && account.localEmail !== email)) {
       throw new Error("An allowlisted account has no matching exportable password");
     }
-    if (record.multiFactor?.enrolledFactors.length || await requiresStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions)) {
+    if (record.multiFactor?.enrolledFactors.length || await requiresStaffMfa(deriveUserRole(user), staffPermissions(user))) {
       throw new Error("An allowlisted account requires authenticator enrollment before offline migration");
     }
     changes.push({ account, email, record, hash: sealImportedStaffPassword(account.id, {
