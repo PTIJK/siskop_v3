@@ -64,13 +64,31 @@ export async function hasMigratedStaffPassword(uid: string) {
 }
 
 export async function authenticateStaffPassword(input: unknown) {
+  return authenticateLocalPassword(input, false);
+}
+
+export async function authenticatePartnerPassword(input: unknown) {
+  return authenticateLocalPassword(input, true);
+}
+
+async function authenticateLocalPassword(input: unknown, partnerLogin: boolean) {
   if (!staffLocalPasswordEnabled()) throw unauthorized();
   const { email, password, code, enrollment } = z.object({
     email: emailSchema, password: existingStaffPasswordSchema, code: totpCode.optional(),
     enrollment: enrollmentProof.optional()
   }).strict().parse(input);
+  const partners = partnerLogin ? await db.referralPartner.count({
+    where: { email: { equals: email, mode: "insensitive" }, status: "ACTIVE" }
+  }) : 0;
+  const linkedAccount = partnerLogin ? {
+    isActive: true,
+    OR: [{ user: { is: null } }, { user: staff }],
+    ...(partners !== 1 ? { id: "" } : {})
+  } : linkedStaff;
+  const localAccount = { ...linkedAccount, localPasswordHash: { not: null },
+    localTemporaryPasswordExpiresAt: null, localPasswordChangedAt: { not: null } };
   const account = await db.accountIdentity.findFirst({
-    where: { ...linkedStaff, localEmail: email },
+    where: { ...linkedAccount, localEmail: email },
     select: { id: true, firebaseUid: true, localPasswordHash: true, localPasswordChangedAt: true,
       localTemporaryPasswordExpiresAt: true, localTotpSecret: true, localEmailVerifiedAt: true,
       user: { select: { isPlatformAdmin: true, role: { select: { name: true, permissions: true } } } } }
@@ -93,7 +111,7 @@ export async function authenticateStaffPassword(input: unknown) {
     const totp = finishTotpEnrollment(account.id, account.localPasswordHash, enrollment.challenge, enrollment.code);
     const recovery = createRecoveryCodes();
     const updated = await db.accountIdentity.updateMany({
-      where: { ...localStaff, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt, localTotpSecret: null },
+      where: { ...localAccount, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt, localTotpSecret: null },
       data: { ...totp, localTotpRecoveryHashes: recovery.hashes }
     });
     if (updated.count !== 1) throw unauthorized("Akun berubah. Masuk kembali.");
@@ -104,7 +122,7 @@ export async function authenticateStaffPassword(input: unknown) {
     if (!code) return { next: "authenticator_code" as const };
     const step = verifyTotp(openTotp(account.localTotpSecret, `staff:${account.id}`), code);
     const updated = await db.accountIdentity.updateMany({
-      where: { ...localStaff, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt,
+      where: { ...localAccount, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt,
         localTotpSecret: account.localTotpSecret, localTotpLastStep: { lt: step } },
       data: { localTotpLastStep: step }
     });
@@ -112,12 +130,12 @@ export async function authenticateStaffPassword(input: unknown) {
   }
   if (imported) {
     const upgraded = await db.accountIdentity.updateMany({
-      where: { ...localStaff, id: account.id, localPasswordHash: account.localPasswordHash,
+      where: { ...localAccount, id: account.id, localPasswordHash: account.localPasswordHash,
         localPasswordChangedAt: account.localPasswordChangedAt },
       data: { localPasswordHash: await hashMigratedStaffPassword(password) }
     });
     if (upgraded.count !== 1 && !await db.accountIdentity.findFirst({
-      where: { ...localStaff, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt,
+      where: { ...localAccount, id: account.id, localPasswordChangedAt: account.localPasswordChangedAt,
         localPasswordHash: { not: { startsWith: importedStaffPasswordPrefix } } }, select: { id: true }
     })) throw unauthorized("Kata sandi berubah. Silakan masuk kembali.");
   }

@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { nexcoopEmailLink, type LocalStaffLoginResult } from "@siskop/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiRequestError } from "@/api/client";
-import { AuthMethodSwitch } from "../components/AuthMethodSwitch";
-import { AuthenticatorCancelled, useAuthenticator } from "../components/useAuthenticator";
-import { clearFirebaseIdentity, firebaseError, resetPassword, verifyInvitationEmail, type AuthMethod } from "../firebase";
 import { partnersApi } from "../api";
 import { useOnboardingMetadata } from "../metadata";
 import "../styles.css";
@@ -16,47 +15,42 @@ const SOFT_INPUT =
   "h-11 rounded-[12px] border-border/80 bg-white shadow-[0_1px_2px_rgba(11,27,79,0.03)] transition-colors focus-visible:border-[hsl(var(--brand))]";
 
 export default function PartnerLoginPage() {
-  const [method, setMethod] = useState<AuthMethod>("password");
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
+  const [setup, setSetup] = useState<{ challenge: string; secret: string; url: string } | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const busy = useRef(false);
-  const authenticator = useAuthenticator();
   const navigate = useNavigate();
   useOnboardingMetadata("/mitra/login");
-  useEffect(() => () => { void clearFirebaseIdentity().catch(() => {}); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     const form = new FormData(event.currentTarget);
-    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
     busy.current = true;
     setPending(true);
     setError("");
-    setNotice("");
     try {
-      if (action === "reset") {
-        if (!email.trim()) {
-          setError("Isi email Anda terlebih dahulu.");
-          return;
-        }
-        await resetPassword(email.trim());
-        setNotice("Tautan atur ulang kata sandi telah dikirim jika email terdaftar.");
-      } else if (action === "verify") {
-        await verifyInvitationEmail(email.trim(), String(form.get("password") ?? ""), true);
-        setNotice("Periksa email verifikasi Anda, lalu kembali ke sini untuk masuk.");
-      } else {
-        const idToken = await authenticator.token(method, email.trim(), String(form.get("password") ?? ""));
-        await partnersApi("/login", { idToken });
-        navigate("/mitra/dashboard", { replace: true });
+      type Result = { signedIn: true; recoveryCodes?: string[] } | Extract<LocalStaffLoginResult, { next: string }>;
+      const code = String(form.get("code") ?? "");
+      const result = await partnersApi<Result>("/login", {
+        email: email.trim(), password: String(form.get("password") ?? ""),
+        ...(setup ? { enrollment: { challenge: setup.challenge, code } } : needsCode ? { code } : {})
+      });
+      if ("next" in result) {
+        if (result.next === "authenticator_code") setNeedsCode(true);
+        else if (result.next === "setup_authenticator") setSetup(result.enrollment);
+        else setError("Ubah kata sandi awal melalui halaman masuk NexKop atau hubungi pengelola.");
+        return;
       }
+      setSetup(null);
+      if (result.recoveryCodes?.length) { setRecoveryCodes(result.recoveryCodes); return; }
+      navigate("/mitra/dashboard", { replace: true });
     } catch (err) {
-      if (!(err instanceof AuthenticatorCancelled))
-        setError(err instanceof ApiRequestError ? err.message : firebaseError(err) ?? "Belum dapat masuk. Coba lagi.");
+      setError(err instanceof ApiRequestError ? err.message : "Belum dapat masuk. Coba lagi.");
     } finally {
-      await clearFirebaseIdentity().catch(() => {});
       busy.current = false;
       setPending(false);
     }
@@ -64,7 +58,6 @@ export default function PartnerLoginPage() {
 
   return (
     <div className="marketing flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      {authenticator.dialog}
 
       <div className="w-full max-w-[420px] space-y-5">
         <div className="flex items-center justify-between px-1">
@@ -111,11 +104,11 @@ export default function PartnerLoginPage() {
             <p className="text-sm text-muted-foreground">Gunakan email mitra yang telah disetujui.</p>
           </div>
 
-          <form onSubmit={submit} className="space-y-4">
-            <AuthMethodSwitch value={method} onChange={setMethod} disabled={pending} />
-
-            {method === "password" ? (
-              <>
+          {recoveryCodes.length ? <div className="space-y-4">
+            <p>Simpan kode pemulihan autentikator ini di tempat aman. Setiap kode hanya dapat digunakan sekali.</p>
+            <pre className="whitespace-pre-wrap rounded-md border p-3 text-sm">{recoveryCodes.join("\n")}</pre>
+            <Button onClick={() => navigate("/mitra/dashboard", { replace: true })}>Sudah disimpan, lanjutkan</Button>
+          </div> : <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="mitra-email">Email</Label>
                   <Input
@@ -135,15 +128,12 @@ export default function PartnerLoginPage() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="mitra-password">Kata sandi</Label>
-                    <button
-                      type="submit"
-                      value="reset"
-                      formNoValidate
-                      disabled={pending}
+                    <a
+                      href={nexcoopEmailLink("Bantuan akses Mitra NexKop", `Saya membutuhkan bantuan akses akun mitra: ${email.trim()}`)}
                       className="cursor-pointer text-xs font-semibold text-[hsl(var(--brand))] hover:underline disabled:opacity-50"
                     >
-                      Lupa kata sandi?
-                    </button>
+                      Lupa kata sandi? Hubungi pengelola
+                    </a>
                   </div>
                   <Input
                     id="mitra-password"
@@ -156,12 +146,15 @@ export default function PartnerLoginPage() {
                     disabled={pending}
                   />
                 </div>
-              </>
-            ) : (
-              <p className="rounded-[12px] border border-border/60 bg-muted/35 px-3.5 py-3 text-xs text-muted-foreground">
-                Lanjutkan dengan akun Google yang terdaftar sebagai mitra NexKop.
-              </p>
-            )}
+            {setup && <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm">Tambahkan akun ini ke aplikasi autentikator Anda.</p>
+              <div className="inline-flex bg-white p-2"><QRCodeSVG value={setup.url} size={144} /></div>
+              <code className="block break-all text-sm">{setup.secret}</code>
+            </div>}
+            {(needsCode || setup) && <div className="space-y-1.5">
+              <Label htmlFor="mitra-code">Kode autentikator</Label>
+              <Input id="mitra-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required disabled={pending} />
+            </div>}
 
             {error && (
               <p
@@ -171,14 +164,6 @@ export default function PartnerLoginPage() {
                 {error}
               </p>
             )}
-            {notice && (
-              <p
-                role="status"
-                className="rounded-[12px] border border-border/70 bg-muted/50 px-3.5 py-2.5 text-xs font-medium text-foreground"
-              >
-                {notice}
-              </p>
-            )}
 
             <Button
               type="submit"
@@ -186,22 +171,10 @@ export default function PartnerLoginPage() {
               disabled={pending}
               loading={pending}
             >
-              {method === "google" ? "Lanjutkan dengan Google" : "Masuk"}
+              Masuk
             </Button>
 
-            {method === "password" && (
-              <div className="pt-1 text-center">
-                <button
-                  type="submit"
-                  value="verify"
-                  disabled={pending}
-                  className="cursor-pointer text-xs font-semibold text-muted-foreground transition-colors hover:text-[hsl(var(--brand))] hover:underline disabled:opacity-50"
-                >
-                  Belum aktivasi akun? Kirim verifikasi email
-                </button>
-              </div>
-            )}
-          </form>
+          </form>}
 
           <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-border/60 pt-4 text-[11px] font-medium text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5 text-success" aria-hidden="true" />

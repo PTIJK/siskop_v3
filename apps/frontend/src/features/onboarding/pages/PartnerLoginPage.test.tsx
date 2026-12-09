@@ -3,56 +3,67 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PartnerLoginPage from "./PartnerLoginPage";
 
-const mocks = vi.hoisted(() => ({ api: vi.fn(), token: vi.fn(), clear: vi.fn(), verify: vi.fn(), reset: vi.fn() }));
+const mocks = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/stores/auth", () => ({ useAuth: vi.fn(), getAccessToken: () => null }));
 vi.mock("../api", () => ({ partnersApi: mocks.api }));
 vi.mock("../metadata", () => ({ useOnboardingMetadata: vi.fn() }));
-vi.mock("../components/useAuthenticator", () => ({ useAuthenticator: () => ({ token: mocks.token, dialog: null }), AuthenticatorCancelled: class extends Error {} }));
-vi.mock("../firebase", () => ({ clearFirebaseIdentity: mocks.clear, verifyInvitationEmail: mocks.verify, resetPassword: mocks.reset, firebaseError: () => null }));
+vi.mock("../firebase", () => { throw new Error("Mitra login must not load Firebase"); });
 
 let view: ReactTestRenderer;
 beforeEach(async () => {
   vi.resetAllMocks();
-  mocks.clear.mockResolvedValue(undefined);
-  mocks.token.mockResolvedValue("firebase-proof");
-  vi.stubGlobal("FormData", class { get(key: string) { return key === "password" ? "Test-password-123" : null; } });
+  mocks.api.mockResolvedValue({ signedIn: true });
+  vi.stubGlobal("FormData", class { get(key: string) { return key === "password" ? "Test-password-123" : key === "code" ? "123456" : null; } });
   await act(async () => { view = create(<MemoryRouter initialEntries={["/mitra/login"]}><Routes><Route path="/mitra/login" element={<PartnerLoginPage />} /><Route path="/mitra/dashboard" element={<p>Private dashboard</p>} /></Routes></MemoryRouter>); });
   act(() => { view.root.findByProps({ id: "mitra-email" }).props.onChange({ target: { value: "mitra@example.com" } }); });
 });
 afterEach(() => { act(() => view.unmount()); vi.unstubAllGlobals(); });
-async function submit(action?: string) {
-  await act(async () => { await view.root.findByType("form").props.onSubmit({ preventDefault() {}, currentTarget: {}, nativeEvent: { submitter: { getAttribute: () => action } } }); });
+async function submit() {
+  await act(async () => { await view.root.findByType("form").props.onSubmit({ preventDefault() {}, currentTarget: {} }); });
 }
 
-it("exchanges Firebase proof only with the partner endpoint and opens its dashboard", async () => {
+it("uses only native email and password and opens the Mitra dashboard", async () => {
+  const html = JSON.stringify(view.toJSON());
+  expect(html).not.toMatch(/Google|Metode masuk|Kirim verifikasi email/);
+  expect(view.root.findAllByType("a").some(a => a.props.href === "/mitra/daftar")).toBe(true);
   await submit();
-  expect(mocks.api).toHaveBeenCalledWith("/login", { idToken: "firebase-proof" });
-  expect(mocks.token).toHaveBeenCalledWith("password", "mitra@example.com", "Test-password-123");
-  expect(mocks.clear).toHaveBeenCalled();
+  expect(mocks.api).toHaveBeenCalledWith("/login", { email: "mitra@example.com", password: "Test-password-123" });
   expect(JSON.stringify(view.toJSON())).toContain("Private dashboard");
 });
-it("creates/verifies login credentials without submitting another partner application", async () => {
-  await submit("verify");
-  expect(mocks.verify).toHaveBeenCalledWith("mitra@example.com", "Test-password-123", true);
-  expect(mocks.api).not.toHaveBeenCalled();
-  expect(JSON.stringify(view.toJSON())).toContain("Periksa email verifikasi");
-});
-it("keeps failed login on the form and clears Firebase credentials", async () => {
+it("keeps failed login on the form", async () => {
   mocks.api.mockRejectedValueOnce(new Error("offline"));
   await submit();
   expect(view.root.findByProps({ role: "alert" }).children.join("")).toContain("Belum dapat masuk");
-  expect(mocks.clear).toHaveBeenCalled();
   expect(JSON.stringify(view.toJSON())).not.toContain("Private dashboard");
 });
-it("supports password recovery without a partner session", async () => {
-  await submit("reset");
-  expect(mocks.reset).toHaveBeenCalledWith("mitra@example.com");
-  expect(mocks.api).not.toHaveBeenCalled();
-  expect(view.root.findByProps({ role: "status" }).children.join("")).toContain("Tautan atur ulang kata sandi");
+it("provides an account-support link instead of Firebase password recovery", () => {
+  expect(view.root.findAllByType("a").some(a => a.props.href?.startsWith("mailto:") && a.props.href.includes("mitra%40example.com"))).toBe(true);
 });
-it("supports Google login with the existing authenticator flow", async () => {
-  act(() => { view.root.findAllByType("input").find(n => n.props.value === "google")!.props.onChange(); });
+it("requests the existing native authenticator code before completing login", async () => {
+  mocks.api.mockResolvedValueOnce({ next: "authenticator_code" });
   await submit();
-  expect(mocks.token).toHaveBeenCalledWith("google", "mitra@example.com", "Test-password-123");
-  expect(mocks.api).toHaveBeenCalledWith("/login", { idToken: "firebase-proof" });
+  expect(view.root.findByProps({ id: "mitra-code" })).toBeTruthy();
+  expect(JSON.stringify(view.toJSON())).not.toContain("Private dashboard");
+  await submit();
+  expect(mocks.api).toHaveBeenLastCalledWith("/login", { email: "mitra@example.com", password: "Test-password-123", code: "123456" });
+  expect(JSON.stringify(view.toJSON())).toContain("Private dashboard");
+});
+it("keeps authenticator recovery codes visible until acknowledged", async () => {
+  mocks.api.mockResolvedValueOnce({ signedIn: true, recoveryCodes: ["fixture-recovery-code"] });
+  await submit();
+  expect(JSON.stringify(view.toJSON())).toContain("fixture-recovery-code");
+  expect(JSON.stringify(view.toJSON())).not.toContain("Private dashboard");
+  await act(async () => { view.root.findByType("button").props.onClick(); });
+  expect(JSON.stringify(view.toJSON())).toContain("Private dashboard");
+});
+it("submits the native authenticator enrollment challenge with its code", async () => {
+  mocks.api.mockResolvedValueOnce({ next: "setup_authenticator", enrollment: {
+    challenge: "fixture-challenge", secret: "FIXTUREKEY", url: "otpauth://totp/NexKop?secret=FIXTUREKEY"
+  } });
+  await submit();
+  expect(JSON.stringify(view.toJSON())).toContain("FIXTUREKEY");
+  await submit();
+  expect(mocks.api).toHaveBeenLastCalledWith("/login", { email: "mitra@example.com", password: "Test-password-123",
+    enrollment: { challenge: "fixture-challenge", code: "123456" } });
+  expect(JSON.stringify(view.toJSON())).toContain("Private dashboard");
 });
