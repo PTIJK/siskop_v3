@@ -62,6 +62,7 @@ export function schedulerRoutes(): Router {
         data.auditThreshold.failed > 0 ||
         data.auditLogPurge.failed > 0 ||
         data.payoutApprovalRedaction.failed > 0 ||
+        data.registrationRedaction.failed > 0 ||
         Object.values(data.billing ?? {}).some((step) => step.failed > 0);
       res.status(failed ? 503 : 200).json({
         success: !failed, data, meta: res.locals.meta,

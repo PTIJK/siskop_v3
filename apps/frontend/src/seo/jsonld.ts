@@ -1,33 +1,41 @@
 import type { PublicPricingCatalog } from "@siskop/types";
 import { FAQS, PAGE_DESCRIPTION, PUBLISHER, SITE_NAME } from "./content";
 import type { Site } from "./site";
+import { packagesForBillingCycle, priceOf, registrationBillingCycle } from "../features/onboarding/registration";
 
 type Json = Record<string, unknown>;
 const drop = (object: Json): Json => Object.fromEntries(Object.entries(object).filter(([, v]) => v !== undefined && v !== null));
-const priceOf = (value: string | null) => String(Number(value ?? 0));
+
 
 export function buildJsonLd(site: Site, catalog: PublicPricingCatalog | null): Json[] {
   const url = site.url;
   const contact = PUBLISHER.email || PUBLISHER.phone
     ? { "@type": "ContactPoint", contactType: "customer support", email: PUBLISHER.email ?? undefined, telephone: PUBLISHER.phone ?? undefined, availableLanguage: "id" }
     : undefined;
-  const offers = catalog?.packages
+  const cycle = catalog ? registrationBillingCycle(catalog) : "MONTHLY";
+  const offers = catalog && packagesForBillingCycle(catalog, cycle)
     .filter((p) => !p.isCustom)
-    .map((p) => ({
-      "@type": "Offer",
-      name: p.name,
-      price: priceOf(p.priceMonthly),
-      priceCurrency: catalog.currency,
-      priceSpecification: { "@type": "UnitPriceSpecification", price: priceOf(p.priceMonthly), priceCurrency: catalog.currency, unitText: "MONTH" },
-      url: url ? `${url}/#paket` : undefined
-    }));
+    .map((p) => {
+      const price = String(Number(priceOf(p, cycle) ?? 0));
+      return {
+        "@type": "Offer",
+        name: p.name,
+        price,
+        priceCurrency: catalog.currency,
+        priceSpecification: p.code === "free" ? undefined : {
+          "@type": "UnitPriceSpecification", price, priceCurrency: catalog.currency,
+          unitText: cycle === "MONTHLY" ? "MONTH" : "YEAR"
+        },
+        url: url ? `${url}/#paket` : undefined
+      };
+    });
   return [
     drop({
       "@context": "https://schema.org",
       "@type": "Organization",
       name: PUBLISHER.name ?? SITE_NAME,
       url: url ?? undefined,
-      logo: url ? `${url}/logo.png` : undefined,
+      logo: url ? `${url}/nexkop-app-icon.png` : undefined,
       contactPoint: contact
     }),
     drop({

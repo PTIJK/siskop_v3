@@ -70,7 +70,6 @@ const form = (over: Partial<RegistrationForm> = {}): RegistrationForm => ({
   city: " Surabaya ",
   unitType: "KSP",
   adminName: "Budi Santoso",
-  method: "password",
   email: "budi@koperasi.id",
   password: "rumput awan layar",
   confirmPassword: "rumput awan layar",
@@ -188,17 +187,21 @@ describe("referral capture", () => {
 });
 
 describe("startingSelection", () => {
-  it("uses annual billing even when a legacy link requests monthly", () => {
-    expect(startingSelection(catalog, parseDeepLink(new URLSearchParams("package=medium&cycle=monthly"), catalog))).toEqual({
+  it("uses monthly billing even when a legacy link requests yearly", () => {
+    expect(startingSelection(catalog, parseDeepLink(new URLSearchParams("package=medium&cycle=yearly"), catalog))).toEqual({
       packageCode: "medium",
-      billingCycle: "YEARLY",
+      billingCycle: "MONTHLY",
       featureKeys: [],
       addons: []
     });
   });
 
-  it("falls back to the default package with annual billing", () => {
-    expect(startingSelection(catalog, { packageCode: null })).toMatchObject({ packageCode: "free", billingCycle: "YEARLY" });
+  it("keeps the default trial and supports catalogs with a single enabled cycle", () => {
+    expect(startingSelection(catalog, { packageCode: null })).toMatchObject({ packageCode: "free", billingCycle: "MONTHLY" });
+    const yearlyOnly: PublicPricingCatalog = {
+      ...catalog, settings: { ...catalog.settings, enabledCycles: ["YEARLY"] }
+    };
+    expect(startingSelection(yearlyOnly, { packageCode: null })).toMatchObject({ packageCode: "free", billingCycle: "YEARLY" });
   });
 });
 
@@ -232,7 +235,6 @@ describe("stepProblems", () => {
     expect(stepProblems(4, form({ email: "bukan-email" }), ok)).toContain("Email pengelola tidak valid.");
     expect(stepProblems(4, form({ password: "pendek", confirmPassword: "pendek" }), ok)).toContain("Kata sandi minimal 15 karakter.");
     expect(stepProblems(4, form({ confirmPassword: "lain-lain-123" }), ok)).toContain("Konfirmasi kata sandi belum cocok.");
-    expect(stepProblems(4, form({ method: "google", email: "", password: "", confirmPassword: "" }), ok)).toEqual([]);
   });
 });
 

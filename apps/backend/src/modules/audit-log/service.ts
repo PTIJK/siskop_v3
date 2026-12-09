@@ -18,7 +18,7 @@ export interface RecordAuditInput {
 
 /** Only needed for events that happen before req.auth/the ambient context exist — e.g. login. */
 export interface AuditActor {
-  tenantId: string;
+  tenantId: string | null;
   actorUserId: string | null;
   requestId: string;
   ip?: string | null;
@@ -51,7 +51,7 @@ export async function recordAudit(tx: TxClient, input: RecordAuditInput, explici
   const actor = explicitActor ?? currentRequestContext();
   if (!actor) throw new Error("recordAudit: no ambient request context and no explicit actor provided");
 
-  await tx.auditLog.create({
+  const write = () => tx.auditLog.create({
     data: {
       tenantId: actor.tenantId,
       actorUserId: actor.actorUserId,
@@ -65,6 +65,8 @@ export async function recordAudit(tx: TxClient, input: RecordAuditInput, explici
       userAgent: actor.userAgent ?? null
     }
   });
+  if (actor.tenantId === null) await withoutTenantScope(write);
+  else await write();
 }
 
 export async function listAuditLogs(tenantId: string, query: ListAuditLogQueryInput) {

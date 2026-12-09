@@ -1,0 +1,64 @@
+name: nexkop-hostinger-production
+services:
+  postgres:
+    image: ${NEXKOP_POSTGRES_IMAGE:?Pin a PostgreSQL image digest}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siskop_bootstrap
+      POSTGRES_DB: nexkop_production
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-bootstrap
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+    volumes:
+      - /srv/nexcoop/production/postgres:/var/lib/postgresql/data
+      - /srv/nexcoop/production/secrets/postgres-bootstrap:/run/secrets/postgres-bootstrap:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD, pg_isready, -U, siskop_bootstrap, -d, nexkop_production]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 2g
+
+  app:
+    profiles: [application]
+    image: ${NEXKOP_API_IMAGE:?Pin the verified NexKop API image digest}
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: '1000:1000'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres: {condition: service_healthy}
+    env_file:
+      - path: /srv/nexcoop/production/secrets/app.env
+        format: raw
+    environment:
+      NODE_ENV: production
+      SISKOP_HOSTING: hostinger-production
+      PUBLIC_APP_URL: https://nexkop.id
+      CORS_ORIGIN: https://nexkop.id
+      TENANT_BASE_DOMAIN: nexkop.id
+      TENANT_DOMAINS_ENABLED: 'true'
+      TENANT_LOGIN_SELECTION_ENABLED: 'true'
+      FIREBASE_AUTH_DISABLED: 'true'
+      FIREBASE_ACCOUNT_PROVISIONING_ENABLED: 'false'
+      TENANT_STATIC_DIR: /app/infra/tenant-web/static
+      STORAGE_DRIVER: local
+      STORAGE_PATH: /srv/uploads
+    command: [node, /app/infra/tenant-web/hostinger-production.mjs]
+    ports: ['127.0.0.1:18085:8081']
+    volumes:
+      - /srv/nexcoop/production/web:/app/infra/tenant-web:ro
+      - /srv/nexcoop/production/uploads:/srv/uploads
+    tmpfs: ['/tmp:size=256m,uid=1000,gid=1000']
+    networks: [database, egress]
+    mem_limit: 1g
+    stop_grace_period: 90s
+
+networks:
+  database:
+    internal: true
+  egress: {}

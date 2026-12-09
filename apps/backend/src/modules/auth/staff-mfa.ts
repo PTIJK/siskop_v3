@@ -41,19 +41,27 @@ export async function staffMfaEnabled(): Promise<boolean> {
   return policy?.staffMfaRequired ?? (staffMfaDefault() === "required");
 }
 
+export async function requiresStaffMfa(
+  role: AuthClaims["role"],
+  permissions: AuthClaims["permissions"],
+  localGooglePassword = false
+): Promise<boolean> {
+  const preservesTotp = preservesStaffTotp(role === "super_admin", permissions);
+  if (localGooglePassword && (role === "tenant_admin" || preservesTotp)) return true;
+  if (role !== "tenant_admin" && !preservesTotp) return false;
+  const policy = await staffMfaPolicy();
+  const defaultMode = staffMfaDefault();
+  return policy ? preservesTotp || policy.staffMfaRequired
+    : defaultMode === "required" || (defaultMode === "ordinary-off" && preservesTotp);
+}
+
 export async function assertStaffMfa(
   role: AuthClaims["role"],
   permissions: AuthClaims["permissions"],
-  firebaseMfa?: boolean
+  firebaseMfa?: boolean,
+  localGooglePassword = false
 ): Promise<void> {
-  if (firebaseMfa === true) return;
-  const preservesTotp = preservesStaffTotp(role === "super_admin", permissions);
-  if (role !== "tenant_admin" && !preservesTotp) return;
-  const policy = await staffMfaPolicy();
-  const defaultMode = staffMfaDefault();
-  const required = policy ? preservesTotp || policy.staffMfaRequired
-    : defaultMode === "required" || (defaultMode === "ordinary-off" && preservesTotp);
-  if (required) throw mfaRequired();
+  if (firebaseMfa !== true && await requiresStaffMfa(role, permissions, localGooglePassword)) throw mfaRequired();
 }
 
 export async function assertAuthenticatorVerified(firebaseMfa?: boolean): Promise<void> {

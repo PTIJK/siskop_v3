@@ -5,7 +5,6 @@ import { buildFeatureRows, toggleCustomFeature } from "@/lib/featureTree";
 import { rupiah } from "../api";
 import { formatTaxRate, requiredCustomFeatures, unitAllowed, UNIT_CHOICES, type UnitChoiceType } from "../registration";
 import { LandingPackageCard } from "./LandingPackageCard";
-import "../landing.css";
 
 type Package = PublicPricingCatalog["packages"][number];
 
@@ -88,7 +87,7 @@ export function PackagePicker({
   };
 
   const card = (pkg: Package) => (
-    <LandingPackageCard key={pkg.code} pkg={pkg} catalog={catalog} cycle="YEARLY"
+    <LandingPackageCard key={pkg.code} pkg={pkg} catalog={catalog} cycle={selection.billingCycle}
       choice={{
         selected: selection.packageCode === pkg.code,
         disabled,

@@ -16,29 +16,15 @@ SISKOP (branded **NexCoop**) is a multi-tenant cooperative (*koperasi*) core ban
 | `apps/mobile` | React Native / Expo | Member & field-collector mobile application |
 | `packages/types` | TypeScript | Shared API contracts, enums, permissions, and domain helpers (`isMultiUnit`, etc.) |
 | `packages/eslint-config` | ESLint | Shared lint rules across workspaces |
-| `infra/` | Cloud Build, Firebase Hosting, Cloud Run, Docker, Caddy/Nginx | Deployment pipelines, gateways, and Contabo runtime |
+| `infra/` | GitHub Actions, Hostinger, Docker, Nginx | Deployment pipeline, tenant gateway, and runtime configuration |
 
 ---
 
 ## 2. Infrastructure & Deployment Topology
 
-SISKOP uses a **hybrid cloud + VPS** topology: static marketing & SPA assets live on **Firebase Hosting** and **Cloud Run**, while stateful API & PostgreSQL workloads run on **Contabo** behind TLS reverse proxies.
+NexKop production serves the central site, tenant site, member portal, and API from Hostinger. Cloudflare handles public HTTPS, the tenant gateway routes requests by hostname, and PostgreSQL runs on a private Docker network.
 
-```mermaid
-flowchart LR
-  User["Browser / Mobile App"] -->|"Central: siskop-d0f8c.web.app"| FH["Firebase Hosting\n(Landing + Onboarding)"]
-  User -->|"Tenant: &lt;slug&gt;.koperasi.inovasijayakarsa.id"| TW["Cloud Run: tenant-web\n(SPA + /api proxy)"]
-  FH -->|"/api/*"| CG["Cloud Run: central-gateway"]
-  CG -->|"HTTPS :18443"| Proxy["Contabo Reverse Proxy\n(siskop-api.inovasijayakarsa.id)"]
-  TW -->|"HTTPS :18443"| Proxy
-  CS["Google Cloud Scheduler"] -->|"POST /api/scheduler/*\n(x-scheduler-token)"| Proxy
-  Proxy --> API["Docker: siskop-api\n(Express + Prisma)"]
-  API --> DB[("Docker: siskop-postgres\n(PostgreSQL)")]
-```
-
-### Release & Smoke Verification (`infra/firebase/release.py`)
-1. **Build & Deploy**: Cloud Build builds frontend static assets (`vite build` + prerendered landing page via `vite-plugins/seo.ts`), deploys Firebase Hosting, updates `tenant-web` / `central-gateway`, and rolls the `siskop-api` Docker image on Contabo.
-2. **Coordinated Verification**: `release.py` checks `/release.json` on Firebase Hosting, `TENANT_ORIGIN`, and the wildcard tenant origin, then verifies `GET /api/workspace` against `RELEASE_TENANT_SMOKE_SLUG` before unpausing Cloud Scheduler jobs.
+GitHub Actions builds an image after verification on `main`. The Hostinger receiver verifies the commit, takes a backup, applies pending Prisma migrations, switches the application, and checks release ID, pricing, and native auth. See the [deployment runbook](../infra/hostinger/production/README.md).
 
 ---
 
@@ -52,7 +38,7 @@ flowchart LR
 
 ### Key Backend Flows
 - **Auth & Session**: Short-lived JWT access token + `HttpOnly; Secure; SameSite=Lax` refresh cookie (`POST /api/auth/refresh`).
-- **Tenant Subdomain Handoff (`tenant-access`)**: Central `/login` authenticates the user and issues a short-lived handoff code to redirect cleanly into `<slug>.koperasi.inovasijayakarsa.id/auth/callback`.
+- **Tenant Subdomain Handoff (`tenant-access`)**: Central `/login` authenticates the user and issues a short-lived handoff code to redirect cleanly into `<slug>.nexkop.id/auth/callback`.
 - **Onboarding & ODS Verification (`onboarding`)**: Supports self-registration with package pricing snapshots, invoice generation, referral attribution, and optional cooperative NIK verification against Kemenkop ODS.
 - **Excel / Kopkar RAT Migration (`migration`)**: Parses uploaded Excel workbooks into `ExcelImportDraft` / `KopkarRatSourceArchive` (cached in-memory per workbook), auto-fills missing member identities, combines stacked loan slots (`Pembiayaan 1 + 2`), and generates monthly `LoanInstallment` schedules.
 

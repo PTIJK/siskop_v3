@@ -24,10 +24,22 @@ export type StaffLoginResult =
   | { next: 'no_access' }
   | { next: 'dashboard'; session: import('./user.js').LoginResponse }
   | { next: 'awaiting_payment'; status: import('./onboarding.js').RegistrationStatus }
+export type LocalStaffLoginResult = (StaffLoginResult & { recoveryCodes?: string[] })
+  | { next: 'change_password'; enrollment: { challenge: string; secret: string; url: string } | null }
+  | { next: 'authenticator_code' }
+  | { next: 'setup_authenticator'; enrollment: { challenge: string; secret: string; url: string } }
+export type StaffPasswordMigrationResult = (StaffLoginResult & { recoveryCodes: string[] })
+  | { next: 'legacy_login' }
+  | { next: 'setup_authenticator'; enrollment: { challenge: string; secret: string; url: string } }
 export interface TenantAccessConfig {
+  localAccounts?: boolean
+  legacyFirebase?: boolean
   enabled: boolean
   switching: boolean
   centralUrl: string
+  localStaffPassword?: boolean
+  localStaffTotp?: boolean
+  staffPasswordMigration?: boolean
 }
 export interface MembershipInvitationResponse {
   invitationUrl: string

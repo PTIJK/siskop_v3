@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { QuotaMeter } from "@/components/shared/QuotaMeter";
 import { buildNav, type NavSection, type ResolvedNavEntry } from "./nav";
 import { BrandMark } from "./BrandMark";
+import { Badge } from "@/components/ui/badge";
+import { usePendingRegistrations } from "@/pages/platform/registrations/usePendingRegistrations";
 
 /** Menu for the current user: role permissions hide entries, package features lock them. */
 export function useNavSections(): NavSection[] {
@@ -20,7 +22,7 @@ export function useNavSections(): NavSection[] {
   return buildNav({ can, isLocked, isPlatformAdmin, isMultiUnit });
 }
 
-function NavItem({ item, rail, onNavigate, setupLocked }: { item: ResolvedNavEntry; rail: boolean; onNavigate?: () => void; setupLocked?: boolean }) {
+function NavItem({ item, rail, onNavigate, setupLocked, waiting = 0 }: { item: ResolvedNavEntry; rail: boolean; onNavigate?: () => void; setupLocked?: boolean; waiting?: number }) {
   const Icon = item.icon;
   const blockedBySetup = Boolean(setupLocked && item.href !== "/dashboard");
   const isLocked = item.locked || blockedBySetup;
@@ -49,7 +51,7 @@ function NavItem({ item, rail, onNavigate, setupLocked }: { item: ResolvedNavEnt
       end={item.href === "/dashboard" || item.href === "/loans" || item.href === "/reports" || item.href === "/savings" || item.href === "/members"}
       onClick={onNavigate}
       title={rail ? item.label : isLocked ? lockTitle : undefined}
-      aria-label={rail ? (isLocked ? `${item.label} (terkunci)` : item.label) : undefined}
+      aria-label={rail ? (isLocked ? `${item.label} (terkunci)` : waiting ? `${item.label}, ${waiting} menunggu` : item.label) : undefined}
       className={({ isActive }) =>
         cn(
           "relative flex min-h-[44px] items-center gap-[11px] rounded-[10px] px-2.5 py-2 text-[15px] font-semibold transition-colors duration-150 hover:bg-sidebar-active/70",
@@ -62,7 +64,15 @@ function NavItem({ item, rail, onNavigate, setupLocked }: { item: ResolvedNavEnt
       // NavLink sets aria-current="page" itself while active.
     >
       <Icon className="h-[18px] w-[18px] shrink-0 opacity-85" strokeWidth={1.75} aria-hidden="true" />
-      {!rail && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {/* With a count beside it the label wraps instead of being cut off. */}
+      {!rail && <span className={cn("min-w-0 flex-1", waiting > 0 ? "leading-tight" : "truncate")}>{item.label}</span>}
+      {waiting > 0 && !rail && (
+        <Badge variant="secondary" className="shrink-0 tabular-nums">
+          {waiting}
+          <span className="sr-only"> menunggu</span>
+        </Badge>
+      )}
+      {waiting > 0 && rail && <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand" />}
       {isLocked && !rail && (
         <>
           <Lock className="h-[14px] w-[14px] shrink-0 opacity-65" aria-hidden="true" />
@@ -96,11 +106,13 @@ interface SidebarContentProps {
 function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarContentProps) {
   const sections = useNavSections();
   const isPlatformAdmin = useAuth((s) => s.user?.role === "super_admin");
+  const pending = usePendingRegistrations(isPlatformAdmin);
+  const waitingFor = (id: string) => (id === "p-registrations" ? pending : 0);
   return (
     <div className="flex h-full flex-col gap-1.5 overflow-y-auto border-r bg-sidebar px-3 py-4 text-sidebar-foreground">
       <div className={cn("flex items-center gap-2.5 px-2 pb-3.5 pt-1", rail && "justify-center px-0")}>
-        <BrandMark alt={rail ? "NexCoop" : ""} />
-        {!rail && <span className="flex-1 text-[17px] font-extrabold tracking-[-0.01em]">NexCoop</span>}
+        <BrandMark alt={rail ? "NexKop" : ""} />
+        {!rail && <span className="flex-1 text-[20px] font-extrabold leading-none tracking-tight">NexKop</span>}
         {onClose && (
           <button
             type="button"
@@ -126,7 +138,7 @@ function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarConte
               >
                 {index > 0 && <div aria-hidden="true" className="mx-1.5 my-2.5 h-px bg-border" />}
                 {section.items.map((item) => (
-                  <NavItem key={item.id} item={item} rail={rail} onNavigate={onNavigate} setupLocked={setupLocked} />
+                  <NavItem key={item.id} item={item} rail={rail} onNavigate={onNavigate} setupLocked={setupLocked} waiting={waitingFor(item.id)} />
                 ))}
               </div>
             );
@@ -138,7 +150,7 @@ function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarConte
                   {section.label}
                 </p>
                 {section.items.map((item) => (
-                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
+                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} waiting={waitingFor(item.id)} />
                 ))}
               </div>
             );
@@ -155,7 +167,7 @@ function SidebarContent({ rail, onNavigate, onClose, setupLocked }: SidebarConte
               </summary>
               <div className="flex flex-col gap-0.5 pl-2">
                 {section.items.map((item) => (
-                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} />
+                  <NavItem key={item.id} item={item} rail={false} onNavigate={onNavigate} setupLocked={setupLocked} waiting={waitingFor(item.id)} />
                 ))}
               </div>
             </details>

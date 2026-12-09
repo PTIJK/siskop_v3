@@ -12,6 +12,7 @@ const dailyResult = {
   auditThreshold: { checked: 0, notified: 0, failed: 0 },
   auditLogPurge: { deleted: 0, failed: 0 },
   payoutApprovalRedaction: { redacted: 0, failed: 0 },
+  registrationRedaction: { redacted: 0, failed: 0 },
   chargeGeneration: { checked: 0, created: 0, skipped: 0, failed: 0 },
   billing: {
     renewals: { checked: 0, created: 0, failed: 0 },

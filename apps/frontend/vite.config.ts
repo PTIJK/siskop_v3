@@ -3,8 +3,8 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { seoPlugin } from "./vite-plugins/seo";
 
-// Production hosting rewrites /anggota/** to the separate member app
-// (firebase.json). In dev that app runs on its own port (apps/mobile, 3002), so
+// The production tenant gateway serves the member app under /anggota.
+// In dev that app runs on its own port (apps/mobile, 3002), so
 // hand the request over to it, keeping the hostname so the tenant subdomain
 // survives.
 const MEMBER_APP_DEV_PORT = 3002;

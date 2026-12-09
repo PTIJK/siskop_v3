@@ -10,13 +10,12 @@ import "@fontsource/manrope/latin-400.css";
 import "@fontsource/manrope/latin-500.css";
 import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/latin-700.css";
-import "../styles.css";
 
-export function Brand() {
+function Brand() {
   return (
-    <Link to='/' className='brand' aria-label='NexCoop beranda'>
-      <img src='/nexcoop-mark.png' className='brand-symbol' width={36} height={26} alt='' />
-      <span>NexCoop</span>
+    <Link to='/' className='brand' aria-label='NexKop beranda'>
+      <img src='/nexkop-app-icon.png' className='brand-symbol' width={31} height={31} alt='' />
+      <span>NexKop</span>
     </Link>
   );
 }
@@ -88,7 +87,7 @@ export function MarketingShell({ children, landing = false }: { children: ReactN
       {children}
       <footer className='marketing-footer content-width'>
         <Brand />
-        <p>Tumbuh bersama, dikelola lebih baik.</p>
+        {!landing && <p>Tumbuh bersama, dikelola lebih baik.</p>}
         {PUBLISHER.name || PUBLISHER.email || PUBLISHER.phone ? (
           <address className='footer-contact'>
             {PUBLISHER.name ? <span>{PUBLISHER.name}</span> : null}

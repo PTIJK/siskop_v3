@@ -5,7 +5,10 @@ import { escapeHtml, resendConfiguration, sendResendEmail } from "./resend.js";
 export async function sendTrialAccessEmail(tenantId: string, endsAt: Date): Promise<void> {
   try {
     const config = resendConfiguration();
-    if (!config) return;
+    if (!config) {
+      console.warn("Trial approval email skipped: Resend is not configured", { tenantId });
+      return;
+    }
     const contact = await findBillingContact(tenantId);
     if (!contact) return;
     const url = registrationUrl(tenantId);

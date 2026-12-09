@@ -31,7 +31,8 @@ export function MemberChangePasswordPage() {
     setPending(true);
 
     try {
-      await memberApiPut("/member-auth/me/password", { currentPassword, newPassword });
+      const { accessToken } = await memberApiPut<{ accessToken: string }>("/member-auth/me/password", { currentPassword, newPassword });
+      useMemberAuth.getState().setAccessToken(accessToken);
       if (member) setMember({ ...member, mustChangePassword: false });
       navigate("/anggota/dashboard", { replace: true });
     } catch (err) {
@@ -48,7 +49,7 @@ export function MemberChangePasswordPage() {
     >
       <form onSubmit={onSubmit}>
         <p className="mb-4 text-[13px] text-muted-foreground">
-          Kata sandi saat ini adalah kata sandi yang baru Anda gunakan untuk masuk. Jika ini login pertama, gunakan kata sandi awal dari petugas.
+          Kata sandi saat ini adalah kata sandi yang baru Anda gunakan untuk masuk. Jika ini login pertama, gunakan kata sandi awal yang Anda terima.
         </p>
         <label className={labelClass} htmlFor="currentPassword">
           Kata sandi saat ini

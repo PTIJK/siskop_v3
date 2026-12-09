@@ -3,7 +3,12 @@ import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { login, sessionFor } from "../src/modules/auth/service.js";
 import { conflict } from "../src/lib/errors.js";
+import { createLocalFinancialProof } from "../src/modules/auth/fresh-verification.js";
+import { hashMigratedStaffPassword } from "../src/modules/auth/staff-password-activation.js";
+import { sealTotp, totpAt } from "../src/modules/auth/local-totp.js";
+import { verifyFirebaseIdentity } from "../src/modules/onboarding/firebase.js";
 import { reconcileOrdinaryStaffTotp } from "../src/modules/auth/staff-totp-cleanup.js";
+import { enrolledLoanApprovers } from "../src/modules/loans/disbursement-readiness.js";
 import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
 import { cleanReferrals, makePartner } from "./referral-fixture.js";
 
@@ -49,6 +54,26 @@ async function attach(session: Session, uid: string, platform = false) {
     data: { firebaseUid: uid, ...(platform ? { isPlatformAdmin: true } : {}) }
   });
 }
+
+it("counts two locally enrolled loan approvers without querying Firebase", async () => {
+  const maker = await setupTenant();
+  const checker = await createStaffSession(maker.user.tenantId, "demo", "Manager", "local-checker@test.example");
+  vi.stubEnv("SISKOP_HOSTING", "hostinger-production");
+  vi.stubEnv("STAFF_LOCAL_PASSWORD_ENABLED", "true");
+  vi.stubEnv("STAFF_LOCAL_TOTP_KEY", Buffer.alloc(32, 17).toString("base64url"));
+  getUser.mockRejectedValue(new Error("Firebase offline"));
+  for (const [i, session] of [maker, checker].entries()) {
+    const identity = await db.accountIdentity.create({ data: { firebaseUid: `local-fixture-${i}`, localEmail: session.user.email,
+      localEmailVerifiedAt: i === 0 ? new Date() : null, localPasswordHash: "fixture-hash",
+      localPasswordChangedAt: new Date(), localTotpSecret: "fixture-encrypted-secret", localTotpLastStep: 1 } });
+    await db.user.update({ where: { id: session.user.id, tenantId: session.user.tenantId },
+      data: { identityId: identity.id, authProvider: i === 0 ? "google.com" : "password" } });
+  }
+  expect(await enrolledLoanApprovers(maker.user.tenantId)).toBe("ready");
+  await db.accountIdentity.update({ where: { firebaseUid: "local-fixture-1" }, data: { localTotpSecret: null } });
+  expect(await enrolledLoanApprovers(maker.user.tenantId)).toBe("missing");
+  expect(getUser).not.toHaveBeenCalled();
+});
 
 it("requires fresh verification from two staff, blocks cross-koperasi approval and posts a loan only once", async () => {
   const maker = await setupTenant();
@@ -97,6 +122,55 @@ it("requires fresh verification from two staff, blocks cross-koperasi approval a
   const approval = await db.financialApproval.findUniqueOrThrow({ where: { id } });
   expect(approval).toMatchObject({ requestedBy: maker.user.id, approvedBy: checker.user.id });
   expect(await db.auditLog.count({ where: { entityId: id, tenantId: maker.user.tenantId } })).toBe(2);
+});
+
+it("posts a loan after two migrated password accounts approve with NexKop proofs", async () => {
+  const maker = await setupTenant();
+  const tenantId = maker.user.tenantId;
+  const checker = await createStaffSession(tenantId, "demo", "Manager", "local-checker@test.example");
+  const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+  const member = await createMemberWithPokokSaving(maker.accessToken);
+  const config = await call().post(`${loanPath}/configs`).set("Authorization", auth(maker))
+    .send({ name: "Local verification loan", type: "KONVENSIONAL", rateType: "BUNGA", rate: 12, maxTermMonths: 12 });
+  expect(config.status).toBe(201);
+
+  vi.stubEnv("SISKOP_HOSTING", "hostinger-production");
+  vi.stubEnv("STAFF_LOCAL_PASSWORD_ENABLED", "true");
+  vi.stubEnv("STAFF_LOCAL_TOTP_KEY", Buffer.alloc(32, 17).toString("base64url"));
+  getUser.mockRejectedValue(new Error("Firebase offline"));
+  vi.mocked(verifyFirebaseIdentity).mockClear();
+  const password = "fixture-local-loan-password";
+  const hash = await hashMigratedStaffPassword(password);
+  const version = new Date();
+  const local = [];
+  for (const [i, staff] of [maker, checker].entries()) {
+    const uid = `local-loan-${i}`;
+    const seed = Buffer.alloc(20, 18 + i);
+    const identity = await db.accountIdentity.create({ data: {
+      firebaseUid: uid, localEmail: staff.user.email, localPasswordHash: hash, localPasswordChangedAt: version
+    } });
+    await db.accountIdentity.update({ where: { id: identity.id },
+      data: { localTotpSecret: sealTotp(seed, `staff:${identity.id}`), localTotpLastStep: 0 } });
+    const user = await db.user.update({ where: { id: staff.user.id, tenantId },
+      data: { identityId: identity.id, authProvider: "password" }, include: { role: true, unitAssignments: true } });
+    const proof = await createLocalFinancialProof(
+      { password, code: totpAt(seed, Math.floor(Date.now() / 30_000)) }, staff.user.email, uid, version.getTime()
+    );
+    local.push({ proof, session: await sessionFor(user, Math.floor(Date.now() / 1000), true, version) });
+  }
+
+  const submitted = await call().post(loanPath).set("Authorization", auth(local[0]!.session)).send({
+    memberId: member.id, loanConfigId: config.body.data.id, unitId: unit.id, principalAmount: 500000, termMonths: 3,
+    acknowledgeBmpp: true, disbursedAt: "2026-12-04", idToken: local[0]!.proof
+  });
+  expect(submitted.status, JSON.stringify(submitted.body.error)).toBe(202);
+  const id = submitted.body.data.approvalId;
+  const approved = await call().post(`${loanPath}/approvals/${id}/approve`).set("Authorization", auth(local[1]!.session))
+    .send({ idToken: local[1]!.proof });
+  expect(approved.status, JSON.stringify(approved.body.error)).toBe(201);
+  expect(await db.loan.count({ where: { tenantId, unitId: unit.id, status: "ACTIVE" } })).toBe(1);
+  expect(verifyFirebaseIdentity).not.toHaveBeenCalled();
+  expect(getUser).not.toHaveBeenCalled();
 });
 
 it("keeps a partner's payout account unchanged until another platform admin approves the exact request", async () => {

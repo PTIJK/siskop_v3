@@ -705,6 +705,57 @@ enum TenantSetupStep {
   LOANS
 }
 
+enum RegistrationApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Platform ledger of self-service registrations, read only by platform admins. It outlives
+// the tenant (SetNull), so it is deliberately absent from TENANT_SCOPED_MODELS.
+model RegistrationApplication {
+  id              String                        @id @default(cuid())
+  tenantId        String?                       @unique
+  tenant          Tenant?                       @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  status          RegistrationApplicationStatus @default(PENDING)
+  submittedAt     DateTime                      @default(now())
+  decidedAt       DateTime?
+  tenantName      String
+  registrationNo  String
+  cooperativeNik  String?
+  cooperativeKind String?
+  operationType   TenantType
+  province        String?
+  city            String?
+  packageCode     String
+  packageName     String
+  address         String?
+  firstUnitType   String?
+  referralCode    String?
+  billingCycle    BillingCycle?
+  featureKeys     String[]      @default([])
+  addons          Json          @default("{}")
+  supportPlanCode String?
+  // Price shown at registration; the invoice is priced again at approval.
+  quotedAmountPerCycle Decimal? @db.Decimal(15, 2)
+  adminName       String?
+  adminEmail      String?
+  // Admin NIK sealed with lib/pii.ts; never store it in plain text.
+  adminNikSealed  String?
+  registryStatus  String? // MATCH | MISMATCH | NOT_FOUND | NOT_CHECKED
+  registrySource  String?
+  registryName    String?
+  registryNo      String?
+  decidedById     String?
+  rejectionReason String?
+  rejectionNote   String?
+  // Set when the unpaid-registration job removes an approved tenant; starts the retention clock.
+  tenantRemovedAt DateTime?
+
+  @@index([status, submittedAt])
+  @@index([submittedAt])
+}
+
 // No tenant FK: file cleanup must survive the workspace deletion and retry on storage failure.
 model TrialUploadCleanup {
   tenantId  String   @id
@@ -795,6 +846,7 @@ model Tenant {
   ppobTransactions        PPOBTransaction[]
   memberCreditRepayments  MemberCreditRepayment[]
   onboardingOrder         OnboardingOrder?
+  registrationApplication RegistrationApplication?
   slugReservations        TenantSlugReservation[]
   slugChanges             TenantSlugChange[]
   auditLogs               AuditLog[]
@@ -954,10 +1006,10 @@ model Role {
 model User {
   tellerCashSessions TellerCashSession[]
   id              String           @id @default(cuid())
-  tenantId        String
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  roleId          String
-  role            Role             @relation(fields: [roleId], references: [id])
+  tenantId        String?
+  tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  roleId          String?
+  role            Role?             @relation(fields: [roleId], references: [id], onDelete: Restrict)
   email           String
   passwordHash    String?
   firebaseUid     String?          @unique
@@ -995,6 +1047,10 @@ model User {
 model AccountIdentity {
   localEmail String? @unique
   localPasswordHash String?
+  localTemporaryPasswordExpiresAt DateTime?
+  localTotpSecret String?
+  localTotpLastStep Int?
+  localTotpRecoveryHashes String[] @default([])
   localEmailVerifiedAt DateTime?
   localPasswordChangedAt DateTime?
   id          String            @id @default(cuid())
@@ -1011,6 +1067,7 @@ model IdentitySession {
   identityId String
   identity   AccountIdentity      @relation(fields: [identityId], references: [id], onDelete: Cascade)
   authTime   Int
+  localPasswordVersion DateTime?
   firebaseMfa Boolean            @default(false)
   expiresAt  DateTime
   lastSeenAt DateTime             @default(now())
@@ -1108,6 +1165,7 @@ model Member {
   // modules/member-auth/service.ts#activatePortalAccess.
   passwordHash       String?
   mustChangePassword Boolean   @default(false)
+  portalPasswordExpiresAt DateTime?
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -1832,8 +1890,8 @@ model CalkNarrative {
 // have no actor at all.
 model AuditLog {
   id          String   @id @default(cuid())
-  tenantId    String
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId    String?
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actorUserId String?
   action      String
   entityType  String?

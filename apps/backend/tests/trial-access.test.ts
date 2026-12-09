@@ -5,28 +5,60 @@ import { app, createPlatformAdminSession, setupTenant } from "./helpers.js";
 import { db } from "../src/lib/db.js";
 import { precheckQuota } from "../src/lib/pricing/entitlements.js";
 import { TRIAL_MS } from "../src/modules/onboarding/trial.js";
+import { withoutTenantScope } from "../src/lib/tenant-scope.js";
+import { resetCatalog, seedCatalog } from "./registration-fixture.js";
+
+/** A Free self-registration waiting for its decision, on a tenant the fixtures made. */
+async function waitingTrial(tenantId: string, requestedAt = new Date()): Promise<string> {
+  const pkg = await db.subscriptionPackage.findUniqueOrThrow({ where: { code: "free" } });
+  await db.tenant.update({ where: { id: tenantId }, data: { trialRequestedAt: requestedAt, isActive: false } });
+  await withoutTenantScope(async () => db.tenantSubscription.create({
+    data: {
+      tenantId, packageId: pkg.id, pricingVersion: 1, billingCycle: "MONTHLY", snapshot: { packageCode: "free" },
+      amountPerCycle: 0, status: "ACTIVE", startsAt: requestedAt, createdVia: "REGISTRATION"
+    }
+  }));
+  const application = await db.registrationApplication.create({
+    data: {
+      tenantId, tenantName: "Trial", registrationNo: tenantId, operationType: "KONVENSIONAL",
+      packageCode: "free", packageName: "Free", billingCycle: "MONTHLY", firstUnitType: "KSP"
+    }
+  });
+  return application.id;
+}
 
 beforeEach(async () => {
+  await db.registrationApplication.deleteMany({});
+  await seedCatalog();
   vi.stubEnv("TENANT_LOGIN_SELECTION_ENABLED", "false");
   vi.stubEnv("RESEND_API_KEY", "");
   await db.tenant.deleteMany({});
 });
-afterEach(async () => { await db.tenant.deleteMany({}); vi.unstubAllEnvs(); });
+afterEach(async () => {
+  await db.registrationApplication.deleteMany({});
+  await withoutTenantScope(async () => db.tenantSubscription.deleteMany({}));
+  await db.tenant.deleteMany({});
+  await resetCatalog();
+  vi.unstubAllEnvs();
+});
 
-it("requires platform approval and repeated approval never restarts the trial", async () => {
+it("requires platform approval, and a second approval is refused without restarting the trial", async () => {
   const owner = await createPlatformAdminSession();
   const member = await setupTenant({ slug: "trial-api", registrationNo: "TRIAL-API", adminEmail: "trial-api@example.test" });
   const id = member.user.tenantId;
-  await db.tenant.update({ where: { id }, data: { trialRequestedAt: new Date(Date.now() - 10 * 86_400_000), isActive: false } });
+  const applicationId = await waitingTrial(id, new Date(Date.now() - 10 * 86_400_000));
   const server = app();
+  const url = `/api/platform/registrations/${applicationId}/approve`;
   expect((await request(server).get("/api/config/setup").auth(member.accessToken, { type: "bearer" })).status).toBe(403);
-  expect((await request(server).post("/api/platform/tenants/" + id + "/approve-trial").auth(member.accessToken, { type: "bearer" })).status).toBe(403);
-  const approve = () => request(server).post("/api/platform/tenants/" + id + "/approve-trial").auth(owner.accessToken, { type: "bearer" });
+  expect((await request(server).post(url).auth(member.accessToken, { type: "bearer" })).status).toBe(403);
+  const approve = () => request(server).post(url).auth(owner.accessToken, { type: "bearer" });
   const first = await approve();
   expect(first.status, JSON.stringify(first.body)).toBe(200);
-  expect(Math.abs(Date.now() - new Date(first.body.data.approvedAt).getTime())).toBeLessThan(5000);
-  expect(new Date(first.body.data.endsAt).getTime() - new Date(first.body.data.approvedAt).getTime()).toBe(TRIAL_MS);
-  expect((await approve()).body.data).toEqual(first.body.data);
+  const approved = await db.tenant.findUniqueOrThrow({ where: { id } });
+  expect(Math.abs(Date.now() - approved.trialApprovedAt!.getTime())).toBeLessThan(5000);
+  expect(approved.trialEndsAt!.getTime() - approved.trialApprovedAt!.getTime()).toBe(TRIAL_MS);
+  expect((await approve()).status).toBe(409);
+  expect((await db.tenant.findUniqueOrThrow({ where: { id } })).trialEndsAt).toEqual(approved.trialEndsAt);
   expect((await request(server).get("/api/config/setup").auth(member.accessToken, { type: "bearer" })).status).toBe(200);
 });
 
@@ -78,14 +110,10 @@ it("enforces the one-user trial limit even when pricing enforcement is off", asy
 it("approves simultaneous requests once without extending the trial or duplicating the audit", async () => {
   const owner = await createPlatformAdminSession();
   const trial = await setupTenant({ slug: "trial-concurrent", registrationNo: "TRIAL-CONCURRENT" });
-  const tenantId = trial.user.tenantId;
-  await db.tenant.update({ where: { id: tenantId }, data: { trialRequestedAt: new Date(), isActive: false } });
+  const applicationId = await waitingTrial(trial.user.tenantId);
   const server = app();
   const results = await Promise.all(Array.from({ length: 4 }, () => request(server)
-    .post(`/api/platform/tenants/${tenantId}/approve-trial`).auth(owner.accessToken, { type: "bearer" })));
-  for (const result of results) {
-    expect(result.status, JSON.stringify(result.body)).toBe(200);
-    expect(result.body.data).toEqual(results[0]!.body.data);
-  }
-  expect(await db.auditLog.count({ where: { tenantId: owner.user.tenantId, entityId: tenantId, action: "trial.approve" } })).toBe(1);
+    .post(`/api/platform/registrations/${applicationId}/approve`).auth(owner.accessToken, { type: "bearer" })));
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
+  expect(await db.auditLog.count({ where: { tenantId: owner.user.tenantId, entityId: applicationId, action: "registration.approve" } })).toBe(1);
 });

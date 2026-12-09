@@ -14,6 +14,8 @@ import { PageLoading } from "@/components/shared/LoadingSpinner";
 import { CreditRepaymentDialog } from "@/components/konsumen/CreditRepaymentDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -44,7 +46,10 @@ export function MemberDetailPage() {
   const queryClient = useQueryClient();
   const [ktpLightbox, setKtpLightbox] = useState(false);
   const [portalDialog, setPortalDialog] = useState(false);
+  const [portalEmail, setPortalEmail] = useState("");
+  const [manualReset, setManualReset] = useState(false);
   const [portalResult, setPortalResult] = useState<PortalAccessResponse | null>(null);
+  const [portalEmailSent, setPortalEmailSent] = useState(false);
   const [isActivatingPortal, setIsActivatingPortal] = useState(false);
   const [repayDialog, setRepayDialog] = useState(false);
 
@@ -76,16 +81,19 @@ export function MemberDetailPage() {
     enabled: Boolean(id) && canReadMarket
   });
 
-  async function handleActivatePortal() {
+  async function handleActivatePortal(email?: string) {
     setIsActivatingPortal(true);
     try {
-      const result = await apiPost<PortalAccessResponse>(`/members/${id}/portal-access`, {});
-      setPortalResult(result);
+      if (email) {
+        await apiPost(`/members/${id}/portal-access/email`, { email });
+        setPortalEmailSent(true);
+      } else {
+        setPortalResult(await apiPost<PortalAccessResponse>(`/members/${id}/portal-access`, {}));
+      }
       await queryClient.invalidateQueries({ queryKey: ["members", id] });
     } catch (err) {
       const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
       toast({ title: "Gagal", description: message, variant: "destructive" });
-      setPortalDialog(false);
     } finally {
       setIsActivatingPortal(false);
     }
@@ -119,7 +127,10 @@ export function MemberDetailPage() {
               {!member.identityUnverified && <Button
                 variant="outline"
                 onClick={() => {
+                  setManualReset(false);
                   setPortalResult(null);
+                  setPortalEmail("");
+                  setPortalEmailSent(false);
                   setPortalDialog(true);
                 }}
               >
@@ -419,36 +430,41 @@ export function MemberDetailPage() {
           <DialogHeader>
             <DialogTitle>Akses Mobile Anggota</DialogTitle>
           </DialogHeader>
-          {portalResult ? (
-            <div className="space-y-3 text-sm">
-              <p>Akses portal mobile anggota berhasil diaktifkan/direset.</p>
-              <div className="rounded-md border bg-muted p-3">
-                <p className="text-xs text-muted-foreground">NIK (untuk login)</p>
-                <p className="font-mono font-semibold">{member.nik}</p>
-                <p className="mt-2 text-xs text-muted-foreground">Kata sandi awal</p>
-                <p className="font-mono font-semibold">{portalResult.defaultPassword}</p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Sampaikan ke anggota. Anggota wajib mengganti kata sandi saat login pertama.
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Aktifkan atau reset akses portal mobile untuk anggota ini? Kata sandi akan diatur ulang ke tanggal
-              lahir anggota (format DDMMYYYY).
+          {portalEmailSent ? <p role="status" className="text-sm">Email kata sandi awal dikirim ke {portalEmail}.</p> : portalResult ? (
+            <p className="text-sm">Kata sandi sementara untuk disampaikan langsung kepada anggota{" "}
+              <code className="font-semibold">{portalResult.defaultPassword}</code>
             </p>
+          ) : manualReset ? (
+            <p className="text-sm">Atur ulang akses yang sudah aktif ke kata sandi tanggal lahir (DDMMYYYY)?</p>
+          ) : (
+            <form id="member-activation-email" className="space-y-2" onSubmit={(event) => {
+              event.preventDefault();
+              if (!isActivatingPortal) void handleActivatePortal(portalEmail.trim());
+            }}>
+              <Label htmlFor="member-portal-email">Email anggota</Label>
+              <Input id="member-portal-email" type="email" value={portalEmail} autoComplete="off" maxLength={254}
+                onChange={event => setPortalEmail(event.target.value)} required disabled={isActivatingPortal} />
+              <p className="text-sm text-muted-foreground">Pastikan email ini milik anggota. Kata sandi awal berlaku 24 jam.</p>
+            </form>
+          )}
+          {!manualReset && !portalEmailSent && (
+            <Button variant="link" className="justify-self-start px-0" onClick={() => setManualReset(true)} disabled={isActivatingPortal}>
+              Reset akun yang sudah aktif
+            </Button>
           )}
           <DialogFooter>
-            {portalResult ? (
+            {portalEmailSent || portalResult ? (
               <Button onClick={() => setPortalDialog(false)}>Selesai</Button>
             ) : (
               <>
-                <Button variant="outline" onClick={() => setPortalDialog(false)}>
-                  Batal
-                </Button>
-                <Button onClick={handleActivatePortal} disabled={isActivatingPortal}>
-                  {isActivatingPortal ? "Memproses..." : "Konfirmasi"}
-                </Button>
+                <Button variant="outline" onClick={() => setPortalDialog(false)}>Batal</Button>
+                {manualReset ? (
+                  <Button onClick={() => void handleActivatePortal()} disabled={isActivatingPortal}>Reset kata sandi</Button>
+                ) : (
+                  <Button type="submit" form="member-activation-email" disabled={isActivatingPortal || !portalEmail.trim()}>
+                    {isActivatingPortal ? "Mengirim…" : "Kirim kata sandi awal"}
+                  </Button>
+                )}
               </>
             )}
           </DialogFooter>

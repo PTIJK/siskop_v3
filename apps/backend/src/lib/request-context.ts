@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * fills in who/where from here.
  */
 export interface RequestContext {
-  tenantId: string;
+  tenantId: string | null;
   actorUserId: string | null;
   requestId: string;
   ip: string | null;

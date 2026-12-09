@@ -29,3 +29,12 @@
 **/*.log
 **/*.tsbuildinfo
 apps/backend/prisma/seed*
+
+# Hostinger production target copies the compiled web bundle only.
+!infra/
+!infra/tenant-web/
+!infra/tenant-web/server.mjs
+!infra/tenant-web/hostinger-production.mjs
+!apps/frontend/
+!apps/frontend/dist/
+!apps/frontend/dist/**

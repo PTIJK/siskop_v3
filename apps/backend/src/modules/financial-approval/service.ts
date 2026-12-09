@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { AuthClaims } from "@siskop/types";
+import type { AuthClaims, SessionClaims } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
 import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
@@ -13,16 +13,18 @@ export const financialApprovalEnabled = () => process.env.FINANCIAL_APPROVAL_REQ
 export const loanApprovalScope = (tenantId: string) => `tenant:${tenantId}`;
 export const platformApprovalScope = "platform";
 
-export async function verifyFinancialActor(auth: AuthClaims, input: unknown, kind: Kind, approving = false): Promise<Actor> {
+export async function verifyFinancialActor(auth: SessionClaims, input: unknown, kind: Kind, approving = false): Promise<Actor> {
   const proof = await readAuthenticatorProof(input);
+  if (proof.localPasswordVersion !== auth.localPasswordVersion)
+    throw forbidden("Gunakan autentikator dari sesi yang sedang masuk.");
   const user = await withoutTenantScope(() => db.user.findFirst({
     where: { id: auth.userId, tenantId: auth.tenantId, isActive: true }, include: { role: true }
   }));
   if (!user || (kind === "PARTNER_PAYOUT_ACCOUNT" ? !user.isPlatformAdmin : user.isPlatformAdmin || !auth.permissions.loans.create))
     throw forbidden("Anda tidak memiliki izin untuk tindakan ini.");
   if (kind === "LOAN_DISBURSEMENT") {
-    const permissions = user.role.permissions as unknown as AuthClaims["permissions"];
-    if (!permissions.loans?.create || (approving && !permissions.loans.update)) throw forbidden("Anda tidak memiliki izin pencairan pinjaman.");
+    const permissions = user.role?.permissions as unknown as AuthClaims["permissions"];
+    if (!permissions?.loans?.create || (approving && !permissions.loans.update)) throw forbidden("Anda tidak memiliki izin pencairan pinjaman.");
   }
   return { id: user.id, name: user.name, ...await verifyAuthenticatorFor(proof, user) };
 }

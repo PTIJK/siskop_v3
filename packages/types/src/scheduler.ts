@@ -12,6 +12,7 @@ export interface DailySchedulerResult {
   auditThreshold: AuditThresholdCheckResult;
   auditLogPurge: AuditLogPurgeResult;
   payoutApprovalRedaction: { redacted: number; failed: number };
+  registrationRedaction: { redacted: number; failed: number };
   chargeGeneration: ChargeGenerationResult;
   billing: BillingJobsResult;
 }

@@ -51,6 +51,10 @@ export function validateSelection(selection: PricingSelection, published: Publis
   if (!c.settings.enabledCycles.includes(selection.billingCycle)) {
     throw validationError(`Billing cycle "${selection.billingCycle}" is not enabled`);
   }
+  const packagePrice = selection.billingCycle === "MONTHLY" ? pkg.priceMonthly : pkg.priceYearly;
+  if (opts.publicOnly && packagePrice === null && (pkg.priceMonthly !== null || pkg.priceYearly !== null)) {
+    throw validationError(`Package "${pkg.code}" has no price for billing cycle "${selection.billingCycle}"`);
+  }
 
   const supportPlan = selection.supportPlanCode ? (c.supportPlans.find((s) => s.code === selection.supportPlanCode) ?? null) : null;
   if (selection.supportPlanCode && !supportPlan) throw validationError(`Unknown support plan "${selection.supportPlanCode}"`);

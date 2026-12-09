@@ -1,23 +1,24 @@
 import { assertStagingSession, stagingLocalIdentityEnabled, verifyStagingIdentity } from "./staging-local.js";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { z } from "zod";
 import { conflict, unauthorized } from "../../lib/errors.js";
 
-export function firebaseAuth() {
-  if (stagingLocalIdentityEnabled()) throw new Error("Firebase is disabled on Hostinger staging");
+export async function firebaseAuth() {
+  if (stagingLocalIdentityEnabled() || process.env.FIREBASE_AUTH_DISABLED === "true") throw new Error("Firebase Auth is disabled");
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("FIREBASE_PROJECT_ID is required");
   // Emulator tokens are unsigned. Never accept them in a deployed runtime.
   if (process.env.NODE_ENV === "production" && process.env.FIREBASE_AUTH_EMULATOR_HOST)
     throw new Error("Firebase Auth emulator is forbidden in production");
+  const [{ getApps, initializeApp }, { getAuth }] = await Promise.all([
+    import("firebase-admin/app"), import("firebase-admin/auth")
+  ]);
   const app = getApps().find((item) => item.name === "siskop-auth") ??
     initializeApp({ projectId }, "siskop-auth");
   return getAuth(app);
 }
 
 export async function requireFirebaseUserUpdatePermission(): Promise<void> {
-  const { projectId, credential } = firebaseAuth().app.options;
+  const { projectId, credential } = (await firebaseAuth()).app.options;
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return;
 
   const permission = "firebaseauth.users.update";
@@ -48,7 +49,7 @@ export async function requireFirebaseUserUpdatePermission(): Promise<void> {
 export async function verifyFirebaseIdentity(idToken: string) {
   if (stagingLocalIdentityEnabled()) return verifyStagingIdentity(idToken);
   try {
-    const token = await firebaseAuth().verifyIdToken(idToken, true);
+    const token = await (await firebaseAuth()).verifyIdToken(idToken, true);
     const provider = z.enum(["google.com", "password"]).parse(token.firebase.sign_in_provider);
     const email = z.string().email().max(254).parse(token.email).toLowerCase();
     // Registration/session exchange requires a deliberate recent sign-in.
@@ -65,7 +66,7 @@ export async function assertFirebaseSession(uid: string, authTime: number | unde
   if (stagingLocalIdentityEnabled()) return assertStagingSession(uid, authTime);
   try {
     if (!authTime) throw new Error("Missing authentication time");
-    const user = await firebaseAuth().getUser(uid);
+    const user = await (await firebaseAuth()).getUser(uid);
     if (user.disabled || (user.tokensValidAfterTime && authTime * 1000 < Date.parse(user.tokensValidAfterTime)))
       throw new Error("Revoked session");
   } catch {

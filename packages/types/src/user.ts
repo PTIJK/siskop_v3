@@ -5,15 +5,16 @@ export type UserRole = "super_admin" | "tenant_admin" | "accountant" | "member";
 
 export interface User {
   id: string;
-  tenantId: string;
+  tenantId: string | null;
   email: string;
   name: string;
   /** Firebase manages credentials when set. Older staff accounts use local bcrypt. */
   authProvider?: string | null;
+  localAuthenticator?: boolean;
   /** Coarse role, derived at login from `isPlatformAdmin`/`role.name` — not a stored column. */
   role: UserRole;
   /** The tenant-scoped `Role` row this user has — see `role.ts`. */
-  roleId: string;
+  roleId: string | null;
   /** Display name of that Role row, e.g. "Super Admin"/"Teller" — for UI chrome only. */
   roleName: string;
   permissions: Permissions;
@@ -118,10 +119,18 @@ export interface AuthClaims {
   tenantId: string;
   role: UserRole;
   firebaseMfa?: boolean;
+  localPasswordVersion?: number;
   unitIds: string[];
   roleId: string;
   permissions: Permissions;
 }
+
+/** Platform sessions carry no cooperative membership. */
+export type SessionClaims = AuthClaims | (Omit<AuthClaims, "tenantId" | "roleId" | "role"> & {
+  tenantId: null;
+  roleId: null;
+  role: "super_admin";
+});
 
 // ── MEMBER PORTAL (mobile self-service) ────────────────────────────────────
 // A cooperative Member's own read-only login — entirely separate from staff
@@ -133,6 +142,7 @@ export interface MemberAuthClaims {
   memberId: string;
   tenantId: string;
   role: "member";
+  initialPassword?: true;
 }
 
 /** The member types their NIK, not an email — Member has no email field. */

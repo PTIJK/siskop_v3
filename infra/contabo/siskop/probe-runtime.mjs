@@ -21,10 +21,10 @@ try {
   const after = await db.tenant.findUniqueOrThrow({ where: { id }, select: { isActive: true } });
   if (before.isActive !== after.isActive) throw new Error('Rollback verification failed');
   stage = 'firebase';
-  try { await firebaseAuth().getUser('siskop-runtime-permission-probe-not-an-account'); }
+  try { await (await firebaseAuth()).getUser('siskop-runtime-permission-probe-not-an-account'); }
   catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
   stage = 'storage';
-  const file = uploadBucket().file('migration-probes/' + randomUUID() + '.txt');
+  const file = (await uploadBucket()).file('migration-probes/' + randomUUID() + '.txt');
   const contents = Buffer.from('SISKOP storage connectivity check');
   await file.save(contents, { resumable: false, validation: 'crc32c', preconditionOpts: { ifGenerationMatch: 0 },
     metadata: { contentType: 'text/plain', cacheControl: 'private,no-store' } });

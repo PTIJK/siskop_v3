@@ -89,7 +89,7 @@ export function UsersTab() {
     // every unit pre-checked, matching what it actually resolves to today.
     // Saving the form then locks that in as an explicit assignment.
     const unitIds = user.unitIds.length > 0 ? user.unitIds : (units ?? []).map((u) => u.id);
-    editForm.reset({ name: user.name, email: user.email, roleId: user.roleId, unitIds });
+    editForm.reset({ name: user.name, email: user.email, roleId: user.roleId ?? "", unitIds });
     setDialogOpen(true);
   };
 

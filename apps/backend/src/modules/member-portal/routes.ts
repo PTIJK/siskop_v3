@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { memberAuthClaims, requireMemberAuth } from "../../middleware/member-auth.js";
+import { forbidden } from "../../lib/errors.js";
 import { requireParam } from "../../lib/http.js";
 import {
   listSavingsQuerySchema,
@@ -27,7 +28,10 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
 
 export function memberPortalRoutes(): Router {
   const router = Router();
-  router.use(requireMemberAuth);
+  router.use(requireMemberAuth, (req, _res, next) => {
+    if (memberAuthClaims(req).initialPassword) return next(forbidden("Ganti kata sandi awal sebelum membuka portal anggota."));
+    next();
+  });
 
   router.get(
     "/dashboard",

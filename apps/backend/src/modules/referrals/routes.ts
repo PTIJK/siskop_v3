@@ -10,7 +10,7 @@ import {
 } from "../financial-approval/service.js";
 import { requireParam } from "../../lib/http.js";
 import { handle, limiter, publicJsonGuard } from "../../lib/public-guards.js";
-import { authClaims } from "../../middleware/auth.js";
+import { sessionClaims } from "../../middleware/auth.js";
 import {
   assignTenantReferral,
   createPartner,
@@ -50,20 +50,20 @@ export function partnerAdminRoutes(): Router {
   router.post(
     "/",
     handle(async (req, res) => {
-      res.status(201).json({ success: true, data: await createPartner(authClaims(req).userId, req.body), meta: res.locals.meta });
+      res.status(201).json({ success: true, data: await createPartner(sessionClaims(req).userId, req.body), meta: res.locals.meta });
     })
   );
   const payoutKind = "PARTNER_PAYOUT_ACCOUNT";
   const bankRequest = z.object({ account: payoutAccountSchema, idToken: z.string().min(1).max(10000) });
   router.get("/:id/payout-account-approvals", handle(async (req, res) => {
-    const data = await pendingFinancialApprovals(platformApprovalScope, payoutKind, authClaims(req).userId, requireParam(req, "id"));
+    const data = await pendingFinancialApprovals(platformApprovalScope, payoutKind, sessionClaims(req).userId, requireParam(req, "id"));
     res.json({ success: true, data, meta: res.locals.meta });
   }));
   router.post("/:id/payout-account-approvals", handle(async (req, res) => {
     if (!financialApprovalEnabled()) throw notFound();
     const id = requireParam(req, "id");
     const { account, idToken } = bankRequest.parse(req.body);
-    const actor = await verifyFinancialActor(authClaims(req), idToken, payoutKind);
+    const actor = await verifyFinancialActor(sessionClaims(req), idToken, payoutKind);
     const data = await db.$transaction(async (tx) => {
       const partner = await tx.referralPartner.findUnique({ where: { id } });
       if (!partner) throw notFound("Mitra tidak ditemukan");
@@ -75,7 +75,7 @@ export function partnerAdminRoutes(): Router {
   }));
   router.post("/:id/payout-account-approvals/:approvalId/approve", handle(async (req, res) => {
     const id = requireParam(req, "id");
-    const actor = await verifyFinancialActor(authClaims(req), approvalProof.parse(req.body).idToken, payoutKind);
+    const actor = await verifyFinancialActor(sessionClaims(req), approvalProof.parse(req.body).idToken, payoutKind);
     const row = await loadFinancialApproval(platformApprovalScope, payoutKind, requireParam(req, "approvalId"), actor, id);
     const { before, account } = z.object({ before: payoutAccountSchema, account: payoutAccountSchema }).parse(row.payload);
     const data = await updatePartner(actor.id, id, account, async (tx, current) => {
@@ -88,7 +88,7 @@ export function partnerAdminRoutes(): Router {
   router.patch(
     "/:id",
     handle(async (req, res) => {
-      res.json({ success: true, data: await updatePartner(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await updatePartner(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.get(
@@ -109,13 +109,13 @@ export function partnerAdminRoutes(): Router {
   router.post(
     "/:id/approve",
     handle(async (req, res) => {
-      res.json({ success: true, data: await approvePartner(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await approvePartner(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.post(
     "/:id/reject",
     handle(async (req, res) => {
-      res.json({ success: true, data: await rejectPartner(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await rejectPartner(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   return router;
@@ -127,13 +127,13 @@ export function referralAdminRoutes(): Router {
   router.put(
     "/tenants/:id/referral",
     handle(async (req, res) => {
-      res.json({ success: true, data: await assignTenantReferral(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await assignTenantReferral(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.patch(
     "/referrals/:id",
     handle(async (req, res) => {
-      res.json({ success: true, data: await updateTenantReferral(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await updateTenantReferral(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.get(
@@ -145,7 +145,7 @@ export function referralAdminRoutes(): Router {
   router.put(
     "/referral-settings",
     handle(async (req, res) => {
-      res.json({ success: true, data: await updateReferralSettings(authClaims(req).userId, req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await updateReferralSettings(sessionClaims(req).userId, req.body), meta: res.locals.meta });
     })
   );
   router.get(
@@ -157,25 +157,25 @@ export function referralAdminRoutes(): Router {
   router.post(
     "/payouts",
     handle(async (req, res) => {
-      res.status(201).json({ success: true, data: await createPayout(authClaims(req).userId, req.body), meta: res.locals.meta });
+      res.status(201).json({ success: true, data: await createPayout(sessionClaims(req).userId, req.body), meta: res.locals.meta });
     })
   );
   router.post(
     "/payouts/:id/mark-paid",
     handle(async (req, res) => {
-      res.json({ success: true, data: await markPayoutPaid(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await markPayoutPaid(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.post(
     "/payouts/:id/cancel",
     handle(async (req, res) => {
-      res.json({ success: true, data: await cancelPayout(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await cancelPayout(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   router.post(
     "/commissions/:id/void",
     handle(async (req, res) => {
-      res.json({ success: true, data: await voidCommission(authClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
+      res.json({ success: true, data: await voidCommission(sessionClaims(req).userId, requireParam(req, "id"), req.body), meta: res.locals.meta });
     })
   );
   return router;

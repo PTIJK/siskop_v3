@@ -14,7 +14,7 @@ async function downloadTemplate(mode: TemplateMode) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), {
     href: url,
-    download: `SISKOP-Template-Migrasi-${mode === "sistem" ? "Sistem" : "Laporan"}.xlsx`
+    download: `NexKop-Template-Migrasi-${mode === "sistem" ? "Sistem" : "Laporan"}.xlsx`
   });
   a.click();
   URL.revokeObjectURL(url);

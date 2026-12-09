@@ -18,7 +18,7 @@ const FEATURES: PublicPricingCatalog["features"] = [
 const PACKAGES: PublicPricingCatalog["packages"] = [
   {
     code: "free",
-    name: "Free",
+    name: "NexTry",
     isCustom: false,
     sortOrder: 1,
     priceMonthly: null,
@@ -59,23 +59,21 @@ const PACKAGES: PublicPricingCatalog["packages"] = [
 ];
 
 describe("PricingTable", () => {
-  it("handles unlimited-member paid packages and single-cycle pricing without mislabelling as free trial", () => {
-    const html = renderToStaticMarkup(<PricingTable packages={PACKAGES} features={FEATURES} />);
+  it("uses the published trial name and actual monthly rates", () => {
+    const packages = PACKAGES.filter((pkg) => pkg.code === "free" || pkg.priceMonthly !== null);
+    const html = renderToStaticMarkup(<PricingTable packages={packages} features={FEATURES} cycle="MONTHLY" />);
 
-    // Only the Free / Trial column should say Gratis 3 hari
+    expect(html).toContain("NexTry");
     expect(html.match(/Gratis 3 hari/g)).toHaveLength(1);
-    // Paid package with unlimited members (Enterprise) shows Tanpa batas anggota
     expect(html).toContain("Tanpa batas anggota");
-    // Yearly-only package (Starter) renders both yearly and effective monthly (/12) per-member rates
-    expect(html).toContain("Rp 20.000/tahun");
-    expect(html).toContain("Rp 1.667/bulan");
-    // Dual-cycle package (Pro) renders yearly and effective monthly (/12) per-member rates
-    expect(html).toContain("Rp 10.000/tahun");
-    expect(html).toContain("Rp 833/bulan");
+    expect(html).toContain("Harga per bulan");
+    expect(html).toContain("Rp 1.000/bulan");
+    expect(html).not.toContain("Rp 833/bulan");
+    expect(html).not.toContain("/tahun");
   });
 
   it("groups differentiating, shared, and add-on rows inside the table and clarifies Pengguna", () => {
-    const html = renderToStaticMarkup(<PricingTable packages={PACKAGES} features={FEATURES} />);
+    const html = renderToStaticMarkup(<PricingTable packages={PACKAGES} features={FEATURES} cycle="MONTHLY" />);
 
     expect(html).toContain("Perbedaan Fitur Antar Paket");
     expect(html).toContain("Termasuk di Semua Paket");

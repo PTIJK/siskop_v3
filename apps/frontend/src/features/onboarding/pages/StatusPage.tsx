@@ -26,6 +26,7 @@ export default function StatusPage() {
   const [status, setStatus] = useState<RegistrationStatus | null>(null);
   const [error, setError] = useState("");
   const [needsResume, setNeedsResume] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const [checking, setChecking] = useState(false);
   const [copyState, setCopyState] = useState<"copied" | "show-link" | null>(null);
   const running = useRef(false);
@@ -50,6 +51,9 @@ export default function StatusPage() {
       if (err instanceof ApiRequestError && err.status === 401) {
         setStatus(null);
         setNeedsResume(true);
+      } else if (err instanceof ApiRequestError && err.status === 404) {
+        setStatus(null);
+        setNotFound(true);
       } else setError(errorMessage(err));
     }
   }, []);
@@ -67,12 +71,12 @@ export default function StatusPage() {
       .catch(() => setNeedsResume(true));
   }, [registrationToken, update]);
   useEffect(() => {
-    if (status?.status !== "PENDING_PAYMENT" && status?.trial?.state !== "PENDING_APPROVAL") return;
+    if (status?.status !== "PENDING_PAYMENT" && status?.trial?.state !== "PENDING_APPROVAL" && !status?.awaitingApproval) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && !running.current) void update();
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [status?.status, status?.trial?.state, update]);
+  }, [status?.status, status?.trial?.state, status?.awaitingApproval, update]);
 
   async function check() {
     if (running.current) return;
@@ -95,7 +99,7 @@ export default function StatusPage() {
     else navigate("/login?registered=" + registered, { replace: true });
   }
 
-  const awaitingApproval = status?.trial?.state === "PENDING_APPROVAL";
+  const awaitingApproval = Boolean(status?.awaitingApproval) || status?.trial?.state === "PENDING_APPROVAL";
   const expiredTrial = status?.trial?.state === "PAYMENT_ONLY";
   const active = status?.status === "ACTIVE" && !awaitingApproval && !expiredTrial;
   const invoice = status?.invoice ?? null;
@@ -117,16 +121,16 @@ export default function StatusPage() {
     }
   }
 
-  const contactSubject = expiredTrial ? "Perpanjangan trial NexCoop" : "Pembayaran NexCoop";
+  const contactSubject = expiredTrial ? "Perpanjangan trial NexKop" : "Pembayaran NexKop";
   const gmailDraft = new URLSearchParams({
     view: "cm",
     fs: "1",
     to: NEXCOOP_CONTACT_EMAIL,
     su: contactSubject,
-    body: "Halo tim NexCoop,\n\nNama koperasi: \nNomor faktur (jika ada): \n\nMohon petunjuk pembayaran.\n"
+    body: "Halo tim NexKop,\n\nNama koperasi: \nNomor faktur (jika ada): \n\nMohon petunjuk pembayaran.\n"
   });
   const emailBody = status
-    ? `Halo tim NexCoop,\n\nNama koperasi: ${status.tenantName}\nPaket: ${status.packageName}${invoice ? `\nNomor faktur: ${invoice.number}` : ""}\n\nMohon petunjuk pembayaran.\n`
+    ? `Halo tim NexKop,\n\nNama koperasi: ${status.tenantName}\nPaket: ${status.packageName}${invoice ? `\nNomor faktur: ${invoice.number}` : ""}\n\nMohon petunjuk pembayaran.\n`
     : "";
 
   return (
@@ -134,15 +138,19 @@ export default function StatusPage() {
       <main id='main-content' className='checkout-main content-width'>
         <section className='checkout-panel checkout-status' aria-live='polite'>
           <div className='status-icon' aria-hidden='true'>{active ? <Check /> : <Clock3 />}</div>
-          <h1>{needsResume ? "Lanjutkan pendaftaran" : active ? status?.trial?.state === "ACTIVE" ? "Trial Anda sudah aktif" : status?.invoice?.status === "PAID" ? "Pembayaran berhasil" : "Workspace Anda sudah aktif" : error && !status ? "Status pendaftaran belum tersedia" : !status ? "Memeriksa pendaftaran…" : awaitingApproval ? "Menunggu persetujuan trial" : expiredTrial ? "Masa trial berakhir" : pendingInvoice ? "Selesaikan pembayaran" : "Tagihan belum tersedia"}</h1>
+          <h1>{notFound ? "Pendaftaran tidak ditemukan" : needsResume ? "Lanjutkan pendaftaran" : active ? status?.trial?.state === "ACTIVE" ? "Trial Anda sudah aktif" : status?.invoice?.status === "PAID" ? "Pembayaran berhasil" : "Workspace Anda sudah aktif" : error && !status ? "Status pendaftaran belum tersedia" : !status ? "Memeriksa pendaftaran…" : awaitingApproval ? "Menunggu persetujuan" : expiredTrial ? "Masa trial berakhir" : pendingInvoice ? "Selesaikan pembayaran" : "Tagihan belum tersedia"}</h1>
           <p className='checkout-description'>
-            {needsResume
+            {notFound
+              ? "Jika pendaftaran Anda ditolak, alasannya sudah dikirim ke email pengurus. Anda dapat mendaftar kembali."
+              : needsResume
               ? "Masuk dengan akun yang Anda gunakan saat mendaftar untuk melihat tagihan Anda."
               : active
                 ? "Masuk dengan akun yang digunakan saat mendaftar untuk membuka workspace koperasi Anda."
                 : pendingInvoice
-                  ? "Setelah tim NexCoop mengonfirmasi pembayaran, status di halaman ini akan diperbarui otomatis."
-                  : awaitingApproval ? "Admin platform sedang memverifikasi pendaftaran Anda. Trial tiga hari dimulai setelah disetujui." : expiredTrial ? "Hubungi tim NexCoop melalui email untuk melanjutkan langganan." : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
+                  ? "Setelah tim NexKop mengonfirmasi pembayaran, status di halaman ini akan diperbarui otomatis."
+                  : awaitingApproval ? (status?.trial?.state === "PENDING_APPROVAL"
+                    ? "Admin platform sedang memverifikasi pendaftaran Anda. Trial tiga hari dimulai setelah disetujui."
+                    : "Admin platform sedang memverifikasi pendaftaran Anda. Faktur dikirim ke email setelah disetujui.") : expiredTrial ? "Hubungi tim NexKop melalui email untuk melanjutkan langganan." : status ? "Rincian tagihan belum tersedia. Periksa kembali status pendaftaran Anda." : null}
           </p>
 
           {status && !needsResume ? (
@@ -206,7 +214,11 @@ export default function StatusPage() {
                 </a>
               </Button>
             )}
-            {needsResume ? (
+            {notFound ? (
+              <Button asChild size='lg'>
+                <Link to='/register'>Daftar kembali</Link>
+              </Button>
+            ) : needsResume ? (
               <Button asChild size='lg'>
                 <Link to={resumePath}>
                   Lanjutkan pendaftaran <ArrowUpRight />

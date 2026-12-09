@@ -1,5 +1,4 @@
-import { PhoneMultiFactorInfo } from "firebase-admin/auth";
-import type { AuthClaims } from "@siskop/types";
+import { staffPermissions } from "../../lib/user-mapper.js";
 import { db, type TxClient } from "../../lib/db.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { forbidden } from "../../lib/errors.js";
@@ -13,12 +12,12 @@ const SELECT_STAFF = {
   role: { select: { permissions: true } }
 } as const;
 type Staff = {
-  id: string; tenantId: string; isActive: boolean; isPlatformAdmin: boolean; firebaseUid: string | null;
+  id: string; tenantId: string | null; isActive: boolean; isPlatformAdmin: boolean; firebaseUid: string | null;
   identity: { firebaseUid: string; isActive: boolean } | null;
-  role: { permissions: unknown };
+  role: { permissions: unknown } | null;
 };
 function protectedStaff(user: Staff) {
-  return preservesStaffTotp(user.isPlatformAdmin, user.role.permissions as AuthClaims["permissions"]);
+  return preservesStaffTotp(user.isPlatformAdmin, staffPermissions(user));
 }
 
 function staffUid(user: Staff) {
@@ -61,19 +60,21 @@ async function clearOrdinaryTotp(tx: TxClient, uid: string, version: number): Pr
   `;
   const staff = await staffForFirebaseUid(tx, uid);
   if (!canClearTotp(staff, uid)) return;
-  const account = await firebaseAuth().getUser(uid);
+  const auth = await firebaseAuth();
+  const account = await auth.getUser(uid);
   if (account.disabled || !account.providerData.some((provider) => provider.providerId === "password")) return;
   const factors = account.multiFactor?.enrolledFactors ?? [];
   const retained = factors.filter((factor) => factor.factorId !== "totp");
   if (retained.length === factors.length) return;
   // Phone factors have an editable SDK shape. Refuse an unfamiliar factor to preserve it.
+  const { PhoneMultiFactorInfo } = await import("firebase-admin/auth");
   const phoneFactors = retained.filter((factor) => factor instanceof PhoneMultiFactorInfo);
   if (phoneFactors.length !== retained.length) throw new Error("Unsupported retained MFA factor");
   const target = staff.find((user) => user.isActive && staffUid(user) === account.uid)!;
   await withoutTenantScope(() => recordAudit(tx, { action: "platform.staff_totp.removed", entityType: "User", entityId: target.id }, {
     tenantId: target.tenantId, actorUserId: null, requestId: crypto.randomUUID()
   }));
-  await firebaseAuth().updateUser(account.uid, { multiFactor: {
+  await auth.updateUser(account.uid, { multiFactor: {
     enrolledFactors: phoneFactors.map(({ uid, phoneNumber, displayName, enrollmentTime, factorId }) =>
       ({ uid, phoneNumber, displayName, enrollmentTime, factorId }))
   } });
@@ -102,7 +103,7 @@ export async function reconcileOrdinaryStaffTotp(): Promise<boolean> {
   const deadline = Date.now() + 20_000;
   for (let from = 0; from < uids.length && Date.now() < deadline; from += 100) {
     const batch = uids.slice(from, from + 100);
-    const { users } = await firebaseAuth().getUsers(batch.map((uid) => ({ uid })));
+    const { users } = await (await firebaseAuth()).getUsers(batch.map((uid) => ({ uid })));
     const accounts = new Map(users.map((account) => [account.uid, account]));
     for (const uid of batch) {
       if (Date.now() >= deadline) break;

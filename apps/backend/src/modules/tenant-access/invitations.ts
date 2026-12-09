@@ -1,3 +1,7 @@
+import { z } from 'zod'
+import { accountEmail, localAccountPassword, localAccountsEnabled, readAccountEmailToken, sendAccountEmailToken } from '../auth/local-account-email.js'
+import { createNativeStaffIdentity } from '../auth/native-staff-identity.js'
+import { hashMigratedStaffPassword } from '../auth/staff-password-activation.js'
 import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js"
 import { withoutTenantScope } from "../../lib/tenant-scope.js"
 import { db } from '../../lib/db.js'
@@ -25,24 +29,60 @@ export async function inviteMembership(tenantId: string, membershipId: string): 
   })
   return { invitationUrl: centralUrl(`/invite#token=${token}`), expiresAt: expiresAt.toISOString() }
 }
-export async function acceptInvitation(token: string, idToken: string) {
-  const proof = await verifyFirebaseIdentity(idToken)
-  // Verify the intended recipient through the provider; email alone never links.
-  if (!proof.emailVerified) throw forbidden('Verifikasi alamat email Anda sebelum menerima undangan.')
+async function openInvitation(token: string, email?: string) {
   const invitation = await db.membershipInvitation.findUnique({
     where: { tokenHash: digest(token) },
     include: { membership: { include: { tenant: true } } }
   })
   if (!invitation || invitation.acceptedAt || invitation.expiresAt <= new Date())
     throw forbidden('Undangan tidak valid atau kedaluwarsa.')
+  const membership = invitation.membership
+  const { tenant, tenantId } = membership
   if (
-    invitation.email !== proof.email ||
-    invitation.membership.email.toLowerCase() !== proof.email ||
-    !invitation.membership.tenant.isActive ||
-    invitation.membership.identityId ||
-    invitation.membership.isPlatformAdmin
+    (email !== undefined && invitation.email !== email) ||
+    membership.email.toLowerCase() !== invitation.email ||
+    !tenant?.isActive || !tenantId ||
+    membership.identityId ||
+    membership.isPlatformAdmin
   )
     throw forbidden('Undangan bukan untuk akun ini.')
+  return { ...invitation, membership: { ...membership, tenant, tenantId } }
+}
+
+export async function sendLocalInvitation(token: string) {
+  if (!localAccountsEnabled()) throw forbidden()
+  const invitation = await openInvitation(token)
+  await sendAccountEmailToken('invitation', invitation.email, { invitation: token })
+}
+
+export async function acceptLocalInvitation(emailToken: string, inputPassword: string) {
+  const { email, invitation: token } = z.object({ email: accountEmail, invitation: z.string().regex(/^[\w-]{43}$/) })
+    .parse(readAccountEmailToken('invitation', emailToken))
+  const invitation = await openInvitation(token, email)
+  const passwordHash = await hashMigratedStaffPassword(localAccountPassword.parse(inputPassword))
+  await db.$transaction(async tx => {
+    await assertQuota(tx, invitation.membership.tenantId, 'USERS')
+    const used = await tx.membershipInvitation.updateMany({
+      where: { id: invitation.id, acceptedAt: null, expiresAt: { gt: new Date() } },
+      data: { acceptedAt: new Date() }
+    })
+    if (used.count !== 1) throw forbidden('Undangan sudah digunakan.')
+    const credentials = await createNativeStaffIdentity(tx, email, passwordHash, new Date())
+    const linked = await tx.user.updateMany({
+      where: { id: invitation.membershipId, tenantId: invitation.membership.tenantId, identityId: null,
+        firebaseUid: null, email: invitation.membership.email, isPlatformAdmin: false, tenant: { isActive: true } },
+      data: { ...credentials, isActive: true }
+    })
+    if (linked.count !== 1) throw conflict('Keanggotaan berubah. Minta undangan baru.')
+  })
+  return { tenantName: invitation.membership.tenant.name, loginUrl: centralUrl() }
+}
+
+export async function acceptInvitation(token: string, idToken: string) {
+  const proof = await verifyFirebaseIdentity(idToken)
+  // Verify the intended recipient through the provider; email alone never links.
+  if (!proof.emailVerified) throw forbidden('Verifikasi alamat email Anda sebelum menerima undangan.')
+  const invitation = await openInvitation(token, proof.email)
   await db
     .$transaction(async (tx) => {
       if (proof.firebaseMfa) await queueOrdinaryStaffTotpCleanup(tx)

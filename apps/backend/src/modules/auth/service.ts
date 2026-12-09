@@ -9,9 +9,8 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import {
   CooperativeType,
-  type AuthClaims,
+  type SessionClaims,
   type LoginResponse,
-  type Permissions,
   type RefreshResponse,
   type User
 } from "@siskop/types";
@@ -19,12 +18,14 @@ import { db } from "../../lib/db.js";
 import { provisionTenantInTx, slugSchema } from "../tenants/provision.js";
 import { signAccessToken } from "../../middleware/auth.js";
 import { unauthorized, conflict, validationError } from "../../lib/errors.js";
-import { deriveUserRole, toPublicUser, type UserWithRole } from "../../lib/user-mapper.js";
+import { deriveUserRole, staffPermissions, toPublicUser, type UserWithRole } from "../../lib/user-mapper.js";
+import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { getEffectiveUnitIds } from "../../lib/unit-access.js";
 import { assertTenantFeature } from "../../lib/pricing/entitlements.js";
 import { recordAudit } from "../audit-log/service.js";
 
 import { assertFirebaseSession } from "../onboarding/firebase.js";
+import { assertLocalStaffSession } from "./staff-password-activation.js";
 
 const BCRYPT_ROUNDS = 10;
 
@@ -57,7 +58,7 @@ function secret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET"): string {
   return value;
 }
 
-function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: string; refreshToken: string } {
+function issue(claims: SessionClaims, firebaseAuthTime?: number, localPasswordVersion?: Date): { accessToken: string; refreshToken: string } {
   return {
     accessToken: signAccessToken(claims, secret("JWT_SECRET"), process.env.JWT_EXPIRES_IN ?? "15m"),
     // The refresh token carries identity only. Units, role, and permissions are
@@ -65,37 +66,43 @@ function issue(claims: AuthClaims, firebaseAuthTime?: number): { accessToken: st
     // access-token lifetime instead of persisting for the refresh token's
     // whole validity.
     refreshToken: jwt.sign(
-      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(firebaseAuthTime ? { firebaseAuthTime } : {}), ...(claims.firebaseMfa ? { firebaseMfa: true } : {}) },
+      { userId: claims.userId, tenantId: claims.tenantId, typ: "refresh", ...(!localPasswordVersion && firebaseAuthTime ? { firebaseAuthTime } : {}),
+        ...(localPasswordVersion ? { localPasswordVersion: localPasswordVersion.getTime() } : {}), ...(claims.firebaseMfa ? { firebaseMfa: true } : {}) },
       secret("JWT_REFRESH_SECRET"),
       { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d" } as jwt.SignOptions
     )
   };
 }
 
-export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean): Promise<Session> {
+export async function sessionFor(user: UserWithRole, firebaseAuthTime?: number, firebaseMfa?: boolean, localPasswordVersion?: Date): Promise<Session> {
   const role = deriveUserRole(user);
-  const permissions = user.role.permissions as unknown as Permissions;
-  await assertStaffMfa(role, permissions, firebaseMfa);
-  const unitIds = user.isPlatformAdmin ? [] : await getEffectiveUnitIds(user.id, user.tenantId);
+  const permissions = staffPermissions(user);
+  await assertStaffMfa(role, permissions, firebaseMfa, localPasswordVersion !== undefined && user.authProvider === "google.com");
+  const { tenantId, roleId } = user;
+  if (!user.isPlatformAdmin && (!tenantId || !roleId)) throw unauthorized("Account has no workspace");
+  const unitIds = !user.isPlatformAdmin && tenantId ? await getEffectiveUnitIds(user.id, tenantId) : [];
   if (!user.isPlatformAdmin && unitIds.length === 0) {
     throw unauthorized("Account is not assigned to any unit");
   }
 
-  if (!user.isPlatformAdmin && user.role.name === "Kolektor") {
-    await assertTenantFeature(user.tenantId, "collector_access");
+  if (!user.isPlatformAdmin && tenantId && user.role?.name === "Kolektor") {
+    await assertTenantFeature(tenantId, "collector_access");
   }
 
-  const claims: AuthClaims = {
+  const identityClaims = {
     userId: user.id,
-    tenantId: user.tenantId,
-    role,
     ...(firebaseMfa ? { firebaseMfa: true } : {}),
+    ...(localPasswordVersion ? { localPasswordVersion: localPasswordVersion.getTime() } : {}),
     unitIds,
-    roleId: user.roleId,
     permissions
   };
+  const claims: SessionClaims = tenantId && roleId
+    ? { ...identityClaims, role, tenantId, roleId }
+    : { ...identityClaims, role: "super_admin", tenantId: null, roleId: null };
 
-  return { ...issue(claims, firebaseAuthTime), user: toPublicUser(user) };
+  return { ...issue(claims, firebaseAuthTime, localPasswordVersion), user: {
+    ...toPublicUser(user), ...(localPasswordVersion && firebaseMfa ? { localAuthenticator: true } : {})
+  } };
 }
 
 export async function registerTenant(input: RegisterTenantInput): Promise<Session> {
@@ -162,7 +169,15 @@ export async function login(
   auditContext: LoginAuditContext = {}
 ): Promise<Session> {
   if (!slug) {
-    throw validationError("Cooperative not identified — use your cooperative's subdomain");
+    if (selectionEnabled()) throw validationError("Cooperative not identified — use your cooperative's subdomain");
+    const admin = await withoutTenantScope(() => db.user.findFirst({
+      where: { ...staffScope(null), isActive: true, identityId: null, firebaseUid: null, authProvider: null,
+        email: { equals: email, mode: "insensitive" } },
+      include: { role: true, unitAssignments: true }
+    }));
+    const valid = await verifyPassword(password, admin?.passwordHash ?? "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinva");
+    if (!admin?.passwordHash || !valid) throw validationError("Cooperative not identified — use your cooperative's subdomain");
+    return sessionFor(admin);
   }
 
   const tenant = await db.tenant.findUnique({ where: { slug } });
@@ -198,10 +213,18 @@ export async function login(
 
   const session = await sessionFor(user);
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: user.id, tenantId: user.tenantId }, data: { lastLoginAt: new Date() } });
+    await tx.user.update({ where: { id: user.id, tenantId: tenant.id }, data: { lastLoginAt: new Date() } });
     await recordAudit(tx, { action: "auth.login_success" }, { ...auditActor, actorUserId: user.id });
   });
   return session;
+}
+
+function staffScope(tenantId: string | null) {
+  return tenantId === null ? { tenantId, isPlatformAdmin: true } : { tenantId };
+}
+
+function withinStaffScope<T>(tenantId: string | null, query: () => Promise<T>) {
+  return tenantId === null ? withoutTenantScope(query) : query();
 }
 
 export async function refreshSession(token: string, expectedTenantId?: string): Promise<RefreshedSession> {
@@ -212,70 +235,80 @@ export async function refreshSession(token: string, expectedTenantId?: string): 
     throw unauthorized("Invalid or expired refresh token");
   }
 
-  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1), typ: z.literal("refresh"), firebaseAuthTime: z.number().optional(), firebaseMfa: z.boolean().optional() }).safeParse(payload);
+  const parsed = z.object({ userId: z.string().min(1), tenantId: z.string().min(1).nullable(), typ: z.literal("refresh"),
+    firebaseAuthTime: z.number().optional(), firebaseMfa: z.boolean().optional(),
+    localPasswordVersion: z.number().int().positive().optional() }).safeParse(payload);
   // An access token verified with the refresh secret would already have failed
   // above; the `typ` check also rejects any future token minted with it.
   if (!parsed.success) throw unauthorized("Invalid or expired refresh token");
   if (expectedTenantId && expectedTenantId !== parsed.data.tenantId) throw unauthorized("Refresh token belongs to another workspace");
 
-  const user = await db.user.findUnique({
-    where: { id: parsed.data.userId, tenantId: parsed.data.tenantId },
+  const { userId, tenantId } = parsed.data;
+  const user = await withinStaffScope(tenantId, () => db.user.findUnique({
+    where: { id: userId, ...staffScope(tenantId) },
     include: { role: true, unitAssignments: true }
-  });
+  }));
   if (!user || !user.isActive) throw unauthorized("Invalid or expired refresh token");
   if (selectionEnabled() && !expectedTenantId && !user.isPlatformAdmin) throw unauthorized("Gunakan alamat koperasi untuk masuk kembali.");
   if (expectedTenantId && user.isPlatformAdmin) throw unauthorized("Gunakan situs pusat untuk akun admin platform.");
 
   if (!user.isPlatformAdmin) {
-    const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, select: { isActive: true } });
+    if (!tenantId) throw unauthorized();
+    const tenant = await db.tenant.findUnique({ where: { id: tenantId }, select: { isActive: true } });
     if (!tenant?.isActive) throw unauthorized("Invalid or expired refresh token");
   }
 
   const uid = await firebaseUidFor(user);
   if (parsed.data.firebaseMfa && !uid) throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
-  if (uid) await assertFirebaseSession(uid, parsed.data.firebaseAuthTime);
-  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime, parsed.data.firebaseMfa);
+  const localVersion = parsed.data.localPasswordVersion === undefined ? undefined : new Date(parsed.data.localPasswordVersion);
+  if (localVersion) {
+    if (!uid || parsed.data.firebaseAuthTime) throw unauthorized();
+    await assertLocalStaffSession(uid, localVersion, parsed.data.firebaseMfa);
+  } else if (uid) await assertFirebaseSession(uid, parsed.data.firebaseAuthTime);
+  const { accessToken, refreshToken } = await sessionFor(user, parsed.data.firebaseAuthTime, parsed.data.firebaseMfa, localVersion);
   return { accessToken, refreshToken };
 }
 
-export async function getMe(userId: string, tenantId: string): Promise<User | null> {
-  const user = await db.user.findFirst({
-    where: { id: userId, tenantId },
+export async function getMe(userId: string, tenantId: string | null): Promise<User | null> {
+  const user = await withinStaffScope(tenantId, () => db.user.findFirst({
+    where: { id: userId, ...staffScope(tenantId) },
     include: { role: true, unitAssignments: true }
-  });
+  }));
   return user ? toPublicUser(user) : null;
 }
 
 /** Self-service profile edit — name/email only; role/isActive are admin-only (see modules/users). */
 export async function updateProfile(
   userId: string,
-  tenantId: string,
+  tenantId: string | null,
   data: { name: string; email: string }
 ): Promise<User> {
-  const user = await db.user.findFirst({ where: { id: userId, tenantId } });
+  const user = await withinStaffScope(tenantId, () => db.user.findFirst({ where: { id: userId, ...staffScope(tenantId) } }));
   if (!user) throw unauthorized();
 
   if ((user.firebaseUid || user.identityId) && data.email !== user.email) throw validationError("Email masuk dikelola melalui Firebase.");
   if (data.email !== user.email) {
-    const duplicate = await db.user.findUnique({ where: { tenantId_email: { tenantId, email: data.email } } });
+    const duplicate = await withinStaffScope(tenantId, () => db.user.findFirst({
+      where: { ...staffScope(tenantId), email: { equals: data.email, mode: "insensitive" } }
+    }));
     if (duplicate) throw conflict(`Email ${data.email} sudah digunakan`);
   }
 
-  const updated = await db.user.update({
-    where: { id: userId, tenantId },
+  const updated = await withinStaffScope(tenantId, () => db.user.update({
+    where: { id: userId, ...staffScope(tenantId) },
     data: { name: data.name, email: data.email },
     include: { role: true, unitAssignments: true }
-  });
+  }));
   return toPublicUser(updated);
 }
 
 export async function changePassword(
   userId: string,
-  tenantId: string,
+  tenantId: string | null,
   currentPassword: string,
   newPassword: string
 ): Promise<void> {
-  const user = await db.user.findFirst({ where: { id: userId, tenantId } });
+  const user = await withinStaffScope(tenantId, () => db.user.findFirst({ where: { id: userId, ...staffScope(tenantId) } }));
   if (!user) throw unauthorized();
 
   if (user.firebaseUid || user.identityId || !user.passwordHash) throw validationError("Gunakan Lupa kata sandi pada halaman masuk untuk akun Firebase.");
@@ -283,5 +316,5 @@ export async function changePassword(
   if (!ok) throw unauthorized("Password saat ini salah");
 
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-  await db.user.update({ where: { id: userId, tenantId }, data: { passwordHash } });
+  await withinStaffScope(tenantId, () => db.user.update({ where: { id: userId, ...staffScope(tenantId) }, data: { passwordHash } }));
 }
