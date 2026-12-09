@@ -2,6 +2,8 @@ import { generateStandardCoaInTx } from "../config/service.js";
 import { Prisma, type TransactionType } from "@prisma/client";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import { ErrorCode, isPokokSavingType, POKOK_SAVING_TYPES, type MemberSavingsSummary, type SavingStatement } from "@siskop/types";
+import { applyTellerCash } from "../../lib/teller-cash.js";
+import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { SAVING_ACCOUNT_KEYS, templateCode } from "../../lib/coaTemplate.js";
@@ -220,6 +222,9 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
   const unitId = await getDefaultUnitId(tenantId);
 
   return db.$transaction(async (tx) => {
+    const tellerCashSessionId = data.cashAtTeller && data.initialDeposit > 0
+      ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit))
+      : undefined;
     const saving = await tx.saving.create({
       data: {
         tenantId,
@@ -241,7 +246,8 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
           type: "DEPOSIT",
           amount: data.initialDeposit,
           note: "Setoran awal",
-          createdBy
+          createdBy,
+          tellerCashSessionId
         }
       });
 
@@ -386,8 +392,13 @@ export async function depositToSaving(
   collector?: { batchId: string }
 ) {
   return db.$transaction(async (tx) => {
+    if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount);
     const saving = await tx.saving.findUnique({ where: { id: savingId } });
     if (!saving?.isActive || saving.tenantId !== tenantId) throw notFound("Rekening simpanan tidak ditemukan");
+
+    const tellerCashSessionId = data.cashAtTeller && !collector
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, new Prisma.Decimal(data.amount))
+      : undefined;
 
     await tx.saving.update({ where: { id: savingId, tenantId }, data: { balance: { increment: data.amount } } });
 
@@ -399,7 +410,8 @@ export async function depositToSaving(
         amount: data.amount,
         note: data.note,
         createdBy,
-        collectionBatchId: collector?.batchId ?? null
+        collectionBatchId: collector?.batchId ?? null,
+        tellerCashSessionId
       }
     });
 
@@ -460,10 +472,19 @@ export async function withdrawFromSaving(
       }
     }
 
-    await tx.saving.update({ where: { id: savingId, tenantId }, data: { balance: { decrement: data.amount } } });
+    const amount = new Prisma.Decimal(data.amount);
+    const tellerCashSessionId = data.cashAtTeller
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, amount.neg())
+      : undefined;
+    const debited = await tx.saving.updateMany({
+      where: { id: savingId, tenantId, balance: { gte: amount } },
+      data: { balance: { decrement: amount } }
+    });
+    if (debited.count !== 1) throw new AppError(ErrorCode.INSUFFICIENT_BALANCE, "Saldo tidak mencukupi");
+
 
     const transaction = await tx.savingTransaction.create({
-      data: { savingId, tenantId, type: "WITHDRAWAL", amount: data.amount, note: data.note, createdBy }
+      data: { savingId, tenantId, type: "WITHDRAWAL", amount, note: data.note, createdBy, tellerCashSessionId }
     });
 
     await postSavingTransaction(tx, {

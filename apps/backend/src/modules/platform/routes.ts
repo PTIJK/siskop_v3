@@ -1,13 +1,20 @@
-import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
+import { z } from "zod";
+import { approvalProof, consumeVerification, readAuthenticatorProof, verifyAuthenticatorFor } from "../auth/fresh-verification.js";
+import { requireFirebaseUserUpdatePermission } from "../onboarding/firebase.js";
+import { staffMfaDefault, staffMfaPolicy, staffMfaRolloutDeferred } from "../auth/staff-mfa.js";
+import { reconcileOrdinaryStaffTotp } from "../auth/staff-totp-cleanup.js";
+import { bankVAProvisioningEnabled } from "../../lib/bank-va-profile.js";
 import { db } from "../../lib/db.js";
-import { TRIAL_MS } from "../onboarding/trial.js";
-import { conflict } from "../../lib/errors.js";
+import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../audit-log/service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { authClaims, requireAuth } from "../../middleware/auth.js";
+import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { sessionClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePlatformAdmin } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
 import { platformDashboardRoutes } from "../platform-dashboard/routes.js";
+import { getRegistration, listRegistrations, registrationListQuerySchema } from "./registrations.js";
+import { approveRegistration, rejectRegistration } from "./registration-decision.js";
 import { invoiceAdminRoutes } from "../billing/admin-routes.js";
 import { partnerAdminRoutes, referralAdminRoutes } from "../referrals/routes.js";
 import { migrationRoutes } from "../migration/routes.js";
@@ -46,6 +53,76 @@ export function platformRoutes(): Router {
   const router = Router();
   router.use(requireAuth, requirePlatformAdmin);
 
+  router.get("/security/staff-mfa", handle(async (_req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const policy = await staffMfaPolicy();
+    const defaultMode = staffMfaDefault();
+    const ordinaryOnlyOff = policy ? !policy.staffMfaRequired : defaultMode === "ordinary-off";
+    res.json({ success: true, data: {
+      required: policy?.staffMfaRequired ?? (defaultMode === "required"),
+      cleanupPending: policy?.ordinaryTotpCleanupPending ?? ordinaryOnlyOff,
+      ordinaryOnlyOff
+    }, meta: res.locals.meta });
+  }));
+
+  router.put("/security/staff-mfa", handle(async (req, res) => {
+    if (staffMfaRolloutDeferred()) throw conflict("Perubahan kebijakan dan penghapusan autentikator staf masih ditunda.");
+    const { required, idToken } = approvalProof.extend({ required: z.boolean() }).strict().parse(req.body);
+    const { userId, tenantId } = sessionClaims(req);
+    const admin = await withoutTenantScope(() => db.user.findFirst({ where: { id: userId, tenantId, isActive: true, isPlatformAdmin: true } }));
+    if (!admin) throw forbidden("Hanya admin platform aktif yang dapat mengubah pengaturan autentikator.");
+    const proof = await verifyAuthenticatorFor(await readAuthenticatorProof(idToken), admin);
+    if (!required) await requireFirebaseUserUpdatePermission();
+    await db.$transaction(async (tx) => {
+      await consumeVerification(tx, proof);
+      await tx.platformSecuritySetting.upsert({
+        where: { id: "singleton" },
+        create: { staffMfaRequired: required, ordinaryTotpCleanupPending: !required },
+        update: {
+          staffMfaRequired: required, ordinaryTotpCleanupPending: !required,
+          ordinaryTotpCleanupCursor: null, ordinaryTotpCleanupRetryNeeded: false,
+          ordinaryTotpCleanupVersion: { increment: 1 }
+        }
+      });
+      await recordAudit(tx, {
+        action: "platform.staff_mfa.updated", entityType: "PlatformSecuritySetting", entityId: "singleton", after: { required }
+      });
+    });
+    res.set("Cache-Control", "private, no-store");
+    const cleanupPending = !required && await reconcileOrdinaryStaffTotp().catch(() => {
+      console.error("Ordinary staff authenticator cleanup could not start");
+      return true;
+    });
+    res.json({ success: true, data: { required, cleanupPending, ordinaryOnlyOff: !required }, meta: res.locals.meta });
+  }));
+
+  router.get("/tenants/:id/numbering", handle(async (req, res) => {
+    const id = requireParam(req, "id");
+    const data = await db.$transaction(async tx => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id },
+        select: { numberingAllocatorEnabled: true, canonicalAccountDisplay: true }
+      });
+      if (!tenant) throw notFound("Koperasi tidak ditemukan");
+      const allocation = await tx.cooperativeNumberRegistry.findUnique({
+        where: { tenantId: id }, select: { code: true, lastMemberSeq: true }
+      });
+      const codes = await tx.cooperativeCodeCounter.findUniqueOrThrow({ where: { id: 1 }, select: { lastCode: true } });
+      const run = await tx.numberingRun.findFirst({
+        where: { tenantIdSnapshot: id }, orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        select: { state: true, processed: true }
+      });
+      const total = await tx.member.count({ where: { tenantId: id } });
+      const numbered = await tx.member.count({ where: { tenantId: id, canonicalAccountNumber: { not: null } } });
+      return {
+        ...tenant, allocation, codesUsed: codes.lastCode, codeCapacity: 999, memberCapacity: 9999999,
+        run, total, numbered, bankEnabled: bankVAProvisioningEnabled
+      };
+    }, { isolationLevel: "RepeatableRead" });
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
+
   // Pricing V2 owner console (catalog draft, publish, history).
   router.use("/pricing", pricingAdminRoutes());
 
@@ -63,39 +140,37 @@ export function platformRoutes(): Router {
   router.use(referralAdminRoutes());
 
   router.get(
-    "/trials",
-    handle(async (_req, res) => {
-      const data = await db.tenant.findMany({
-        where: { trialRequestedAt: { not: null }, trialApprovedAt: null },
-        select: { id: true, name: true, trialRequestedAt: true, trialApprovedAt: true, trialEndsAt: true },
-        orderBy: { trialRequestedAt: "desc" },
-        take: 100
-      });
+    "/registrations",
+    handle(async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      const data = await listRegistrations(registrationListQuerySchema.parse(req.query));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );
 
-  router.post(
-    "/tenants/:id/approve-trial",
+  router.get(
+    "/registrations/:id",
     handle(async (req, res) => {
-      const tenantId = requireParam(req, "id");
-      const now = new Date();
-      const data = await db.$transaction(async (tx) => {
-        const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
-        if (!tenant?.trialRequestedAt) throw conflict("Koperasi ini bukan pendaftar trial.");
-        if (tenant.trialApprovedAt) return tenant;
-        const updated = await tx.tenant.updateMany({
-          where: { id: tenantId, trialApprovedAt: null },
-          data: { isActive: true, trialApprovedAt: now, trialEndsAt: new Date(now.getTime() + TRIAL_MS) }
-        });
-        if (updated.count) await recordAudit(tx, {
-          action: "trial.approve", entityType: "Tenant", entityId: tenantId,
-          after: { approvedAt: now.toISOString() }
-        });
-        return tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-      });
-      if (data.trialEndsAt) await sendTrialAccessEmail(tenantId, data.trialEndsAt);
-      res.json({ success: true, data: { approvedAt: data.trialApprovedAt, endsAt: data.trialEndsAt }, meta: res.locals.meta });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: await getRegistration(requireParam(req, "id")), meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/registrations/:id/approve",
+    handle(async (req, res) => {
+      const id = requireParam(req, "id");
+      await approveRegistration(id, sessionClaims(req).userId);
+      res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
+    })
+  );
+
+  router.post(
+    "/registrations/:id/reject",
+    handle(async (req, res) => {
+      const id = requireParam(req, "id");
+      await rejectRegistration(id, sessionClaims(req).userId, req.body);
+      res.json({ success: true, data: await getRegistration(id), meta: res.locals.meta });
     })
   );
 
@@ -110,7 +185,7 @@ export function platformRoutes(): Router {
   router.put(
     "/tenants/:id/subscription",
     handle(async (req, res) => {
-      const data = await setTenantSubscription(authClaims(req).userId, requireParam(req, "id"), tenantSubscriptionSchema.parse(req.body));
+      const data = await setTenantSubscription(sessionClaims(req).userId, requireParam(req, "id"), tenantSubscriptionSchema.parse(req.body));
       res.json({ success: true, data, meta: res.locals.meta });
     })
   );
@@ -190,8 +265,7 @@ export function platformRoutes(): Router {
     "/admins",
     handle(async (req, res) => {
       const data = createPlatformAdminSchema.parse(req.body);
-      const auth = authClaims(req);
-      const admin = await createPlatformAdmin({ tenantId: auth.tenantId, roleId: auth.roleId }, data);
+      const admin = await createPlatformAdmin(data);
       res.status(201).json({ success: true, data: admin, meta: res.locals.meta });
     })
   );
@@ -208,7 +282,7 @@ export function platformRoutes(): Router {
   router.delete(
     "/admins/:id",
     handle(async (req, res) => {
-      const auth = authClaims(req);
+      const auth = sessionClaims(req);
       await deactivatePlatformAdmin(requireParam(req, "id"), auth.userId);
       res.json({ success: true, data: { deactivated: true }, meta: res.locals.meta });
     })

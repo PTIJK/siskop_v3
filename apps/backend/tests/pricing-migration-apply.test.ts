@@ -50,7 +50,6 @@ async function tenantOn(legacy: { id: string } | null, extra: { nextBillingDate?
       data: {
         tenantId: tenant.id,
         memberId: `M${seq}-${i}`,
-        accountNumber: `A${seq}-${i}`,
         fullName: `Anggota ${i}`,
         nik: `${seq}`.padStart(6, "0") + `${i}`.padStart(10, "0"),
         address: "x",

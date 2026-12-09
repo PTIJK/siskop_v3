@@ -1,12 +1,15 @@
+import { PROVINCES } from "@siskop/types";
 import type { BillingCycle, OnboardingRegistration, PricingSelection, PublicPricingCatalog } from "@siskop/types";
 
 type Package = PublicPricingCatalog["packages"][number];
 
 export function activationMessage(packageCode: string, requiresPayment: boolean): string {
   if (packageCode === "free") return requiresPayment
-    ? "Trial memerlukan persetujuan admin platform. Selesaikan pembayaran sesuai faktur."
+    ? "Trial memerlukan persetujuan admin platform. Faktur dikirim setelah disetujui."
     : "Trial gratis 3 hari dimulai setelah persetujuan admin platform.";
-  return requiresPayment ? "Paket aktif setelah pembayaran dikonfirmasi." : "Paket aktif setelah pendaftaran.";
+  return requiresPayment
+    ? "Menunggu persetujuan admin platform. Faktur dikirim setelah disetujui dan harga final mengikuti faktur."
+    : "Paket aktif setelah pendaftaran disetujui admin platform.";
 }
 
 /**
@@ -40,6 +43,16 @@ export function priceOf(pkg: Package, cycle: BillingCycle): string | null {
   return cycle === "MONTHLY" ? pkg.priceMonthly : pkg.priceYearly;
 }
 
+export function registrationBillingCycle(catalog: PublicPricingCatalog): BillingCycle {
+  return catalog.settings.enabledCycles.includes("MONTHLY") ? "MONTHLY" : "YEARLY";
+}
+
+export function packagesForBillingCycle(catalog: PublicPricingCatalog, cycle: BillingCycle) {
+  return catalog.packages.filter((pkg) =>
+    priceOf(pkg, cycle) !== null || (pkg.priceMonthly === null && pkg.priceYearly === null)
+  );
+}
+
 /** Percent saved by paying a year at once instead of twelve months; null when there is no price to compare. */
 export function yearlySaving(pkg: Package): number | null {
   if (pkg.priceMonthly === null || pkg.priceYearly === null) return null;
@@ -47,18 +60,16 @@ export function yearlySaving(pkg: Package): number | null {
   return twelve <= 0 ? null : Math.round(((twelve - Number(pkg.priceYearly)) / twelve) * 100);
 }
 
-/** Reads /register?package=small&cycle=yearly, keeping only what the published catalog actually offers. */
+/** Reads the package and referral from a registration link. */
 export function parseDeepLink(
   params: URLSearchParams,
   catalog: PublicPricingCatalog
-): { packageCode: string | null; cycle: BillingCycle | null; referralCode: string | null } {
+): { packageCode: string | null; referralCode: string | null } {
   const code = params.get("package");
   const pkg = catalog.packages.find((p) => p.code === code);
   const packageCode = pkg && (!pkg.isCustom || catalog.settings.customEnabled) ? pkg.code : null;
-  const cycle = params.get("cycle")?.toUpperCase();
-  const enabled = catalog.settings.enabledCycles.find((c) => c === cycle) ?? null;
   const ref = params.get("ref")?.trim() ?? "";
-  return { packageCode, cycle: enabled, referralCode: ref !== "" && ref.length <= 30 ? ref : null };
+  return { packageCode, referralCode: ref !== "" && ref.length <= 30 ? ref : null };
 }
 
 const REFERRAL_KEY = "siskop.referral";
@@ -105,15 +116,21 @@ export function referralLink(path: string, code: string | null): string {
 
 export function startingSelection(
   catalog: PublicPricingCatalog,
-  link: { packageCode: string | null; cycle: BillingCycle | null }
+  link: { packageCode: string | null }
 ): PricingSelection {
   const fallback = catalog.packages.find((p) => p.code === catalog.settings.defaultPackageCode) ?? catalog.packages[0];
   return {
     packageCode: link.packageCode ?? fallback?.code ?? "",
-    billingCycle: link.cycle ?? catalog.settings.enabledCycles[0] ?? "MONTHLY",
+    billingCycle: registrationBillingCycle(catalog),
     featureKeys: [],
     addons: []
   };
+}
+
+export const MIN_REGISTRATION_PASSWORD_LENGTH = 15;
+
+export function registrationPasswordMeetsMinimum(password: string): boolean {
+  return Array.from(password).length >= MIN_REGISTRATION_PASSWORD_LENGTH;
 }
 
 export interface RegistrationForm {
@@ -121,9 +138,10 @@ export interface RegistrationForm {
   registrationNo: string;
   type: "KONVENSIONAL" | "SYARIAH";
   address: string;
+  province: string;
+  city: string;
   unitType: UnitChoiceType;
   adminName: string;
-  method: "password" | "google";
   email: string;
   password: string;
   confirmPassword: string;
@@ -144,17 +162,17 @@ export function stepProblems(step: 1 | 2 | 3 | 4, form: RegistrationForm, quote:
     if (form.tenantName.trim().length < 2) problems.push("Nama koperasi wajib diisi (minimal 2 karakter).");
     if (form.registrationNo.trim() === "") problems.push("Nomor badan hukum wajib diisi.");
     if (form.address.trim().length < 5) problems.push("Alamat koperasi minimal 5 karakter.");
+    if (!PROVINCES.some(({ code }) => code === form.province)) problems.push("Pilih provinsi koperasi.");
+    if (!form.city.trim()) problems.push("Kota/kabupaten koperasi wajib diisi.");
   }
   if (step === 3 && !unitAllowed(form.unitType, quote.effectiveFeatures)) {
     problems.push(`Paket ini tidak mencakup unit ${choice(form.unitType).label}. Pilih paket yang mencakupnya.`);
   }
   if (step === 4) {
     if (form.adminName.trim().length < 2) problems.push("Nama pengelola wajib diisi (minimal 2 karakter).");
-    if (form.method === "password") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.push("Email pengelola tidak valid.");
-      if (form.password.length < 8) problems.push("Kata sandi minimal 8 karakter.");
-      else if (form.password !== form.confirmPassword) problems.push("Konfirmasi kata sandi belum cocok.");
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) problems.push("Email pengelola tidak valid.");
+    if (!registrationPasswordMeetsMinimum(form.password)) problems.push(`Kata sandi minimal ${MIN_REGISTRATION_PASSWORD_LENGTH} karakter.`);
+    else if (form.password !== form.confirmPassword) problems.push("Konfirmasi kata sandi belum cocok.");
   }
   return problems;
 }
@@ -170,16 +188,20 @@ export function normalizeRegistrationNo(value: string): string {
 }
 
 /** The request body: a package selection and the koperasi's details. No amount is ever sent. */
-export function buildRegistration(form: RegistrationForm, selection: PricingSelection, idToken: string): OnboardingRegistration {
+type NativeRegistrationCredentials = { email: string; password: string; challenge: string; code: string };
+export function buildRegistration(form: RegistrationForm, selection: PricingSelection, proof: string | NativeRegistrationCredentials):
+  Omit<OnboardingRegistration, "idToken"> & ({ idToken: string } | { credentials: NativeRegistrationCredentials }) {
   return {
     subscription: selection,
     tenantName: form.tenantName.trim().replace(/\s*\r?\n\s*/g, " "),
     registrationNo: normalizeRegistrationNo(form.registrationNo),
     address: form.address.trim(),
+    province: form.province,
+    city: form.city.trim(),
     type: form.type,
     adminName: form.adminName.trim(),
     firstUnit: { type: form.unitType, name: choice(form.unitType).unitName },
-    idToken,
+    ...(typeof proof === "string" ? { idToken: proof } : { credentials: proof }),
     ...(form.referralCode.trim() !== "" ? { referralCode: form.referralCode.trim() } : {})
   };
 }

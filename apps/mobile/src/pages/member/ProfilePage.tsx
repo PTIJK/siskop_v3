@@ -45,7 +45,7 @@ export function MemberProfilePage() {
             <dd className="money mt-0.5 text-sm font-bold">{member.memberId}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">No. Rekening</dt>
+            <dt className="text-xs text-muted-foreground">No. Rekening Anggota</dt>
             <dd className="money mt-0.5 text-sm font-bold">{member.accountNumber}</dd>
           </div>
         </dl>

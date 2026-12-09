@@ -10,7 +10,7 @@ export function gcsUploads(): RequestHandler {
       res.sendStatus(404); return;
     }
     void (async () => {
-      const file = uploadBucket().file(key);
+      const file = (await uploadBucket()).file(key);
       const [metadata] = await file.getMetadata();
       res.set("Cache-Control", "private, no-store");
       res.set("Cross-Origin-Resource-Policy", "cross-origin");

@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { ErrorCode, type MigrationIssue, type MigrationMode } from "@siskop/types";
 import { AppError } from "../../lib/errors.js";
 import { templateSheets } from "./template.js";
@@ -63,7 +63,8 @@ export async function readWorkbook(buffer: Buffer): Promise<ReadResult> {
   if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
     throw new AppError(ErrorCode.MIGRATION_FILE_INVALID, "File harus berformat .xlsx");
   }
-  const wb = new ExcelJS.Workbook();
+  const { default: excel } = await import("exceljs");
+  const wb = new excel.Workbook();
   try {
     // exceljs types its own Buffer alias, which newer @types/node Buffers do not satisfy.
     await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer);

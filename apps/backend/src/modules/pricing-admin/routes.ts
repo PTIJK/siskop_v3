@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
-import { authClaims } from "../../middleware/auth.js";
+import { sessionClaims } from "../../middleware/auth.js";
 import { requireParam } from "../../lib/http.js";
 import {
   addonsSchema,
@@ -38,7 +38,7 @@ function handle(fn: (req: Request, res: Response) => Promise<void>) {
   };
 }
 
-const actor = (req: Request) => authClaims(req).userId;
+const actor = (req: Request) => sessionClaims(req).userId;
 
 /**
  * Mounted at /api/platform/pricing, behind requireAuth + requirePlatformAdmin

@@ -383,12 +383,11 @@ async function main() {
   for (const [index, m] of members.entries()) {
     const seq = String(index + 1).padStart(4, "0");
     const memberId = `KOP-DEMO-202606-${seq}`;
-    const accountNumber = `ACC-${3847291000 + index}`;
 
     const member = await prisma.member.upsert({
       where: { memberId },
       update: {},
-      create: { tenantId: tenant.id, memberId, accountNumber, ...m, isActive: true }
+      create: { tenantId: tenant.id, memberId, ...m, isActive: true }
     });
 
     // Auto-enrolled into the tenant's sole unit, matching what the real
@@ -576,12 +575,11 @@ async function main() {
   for (const [index, m] of barokahMembers.entries()) {
     const seq = String(index + 1).padStart(4, "0");
     const memberId = `KOP-BRK-202606-${seq}`;
-    const accountNumber = `ACC-${9284710001 + index}`;
 
     const member = await prisma.member.upsert({
       where: { memberId },
       update: {},
-      create: { tenantId: barokah.id, memberId, accountNumber, ...m, isActive: true }
+      create: { tenantId: barokah.id, memberId, ...m, isActive: true }
     });
 
     await prisma.unitMembership.upsert({

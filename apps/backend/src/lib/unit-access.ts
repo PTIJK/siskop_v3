@@ -1,4 +1,4 @@
-import { db } from "./db.js";
+import { db, type TxClient } from "./db.js";
 import { forbidden, notFound } from "./errors.js";
 
 /**
@@ -15,11 +15,13 @@ import { forbidden, notFound } from "./errors.js";
  * immediately, not after `JWT_EXPIRES_IN` — see `AuthClaims.unitIds`'s doc
  * comment in middleware/auth.ts for the tradeoff this sidesteps.
  */
-export async function getEffectiveUnitIds(userId: string, tenantId: string): Promise<string[]> {
-  const assigned = await db.userUnit.findMany({ where: { userId }, select: { unitId: true } });
+type UnitAccessClient = Pick<TxClient, "userUnit" | "cooperativeUnit">;
+
+export async function getEffectiveUnitIds(userId: string, tenantId: string, client: UnitAccessClient = db): Promise<string[]> {
+  const assigned = await client.userUnit.findMany({ where: { userId }, select: { unitId: true } });
   if (assigned.length > 0) return assigned.map((a) => a.unitId);
 
-  const units = await db.cooperativeUnit.findMany({ where: { tenantId, isActive: true }, select: { id: true } });
+  const units = await client.cooperativeUnit.findMany({ where: { tenantId, isActive: true }, select: { id: true } });
   return units.map((u) => u.id);
 }
 
@@ -30,8 +32,8 @@ export async function getEffectiveUnitIds(userId: string, tenantId: string): Pro
  * you aren't scoped to" (403) from "not your tenant's unit" (404 upstream),
  * not the reverse.
  */
-export async function assertUnitAccess(userId: string, tenantId: string, unitId: string): Promise<void> {
-  const unitIds = await getEffectiveUnitIds(userId, tenantId);
+export async function assertUnitAccess(userId: string, tenantId: string, unitId: string, client: UnitAccessClient = db): Promise<void> {
+  const unitIds = await getEffectiveUnitIds(userId, tenantId, client);
   if (!unitIds.includes(unitId)) {
     throw forbidden(`No access to unit ${unitId}`);
   }

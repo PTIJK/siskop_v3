@@ -1,6 +1,5 @@
-import { TrialApprovals } from "./TrialApprovals";
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -82,6 +81,22 @@ export function PlatformTenantsPage() {
     queryFn: () => apiFetch<PlatformTenantSummary[]>("/platform/tenants")
   });
 
+  const { data: numbering, isError: numberingFailed } = useQuery({
+    queryKey: ["platform", "tenants", managing?.id, "numbering"],
+    enabled: managing !== null,
+    queryFn: () => apiFetch<{
+      allocation: { code: string; lastMemberSeq: number } | null;
+      codesUsed: number;
+      codeCapacity: number;
+      memberCapacity: number;
+      run: { state: string; processed: number } | null;
+      numbered: number;
+      total: number;
+      canonicalAccountDisplay: boolean;
+      bankEnabled: boolean;
+    }>(`/platform/tenants/${managing?.id}/numbering`)
+  });
+
   const {
     register,
     handleSubmit,
@@ -160,6 +175,19 @@ export function PlatformTenantsPage() {
 
   const columns: ColumnDef<PlatformTenantSummary>[] = [
     { header: "Nama Koperasi", accessorKey: "name" },
+    {
+      header: "Pendaftar",
+      cell: ({ row }) => {
+        const { ownerName, ownerEmail } = row.original;
+        if (!ownerName && !ownerEmail) return <span className="text-muted-foreground">-</span>;
+        return (
+          <div className="min-w-[160px] leading-tight">
+            {ownerName && <div className="text-sm font-medium">{ownerName}</div>}
+            {ownerEmail && <div className="text-xs text-muted-foreground">{ownerEmail}</div>}
+          </div>
+        );
+      }
+    },
     { header: "Subdomain", cell: ({ row }) => <span className="text-muted-foreground">{row.original.slug}</span> },
     { header: "Jenis", cell: ({ row }) => <Badge variant="outline">{row.original.type}</Badge> },
     { header: "Unit", cell: ({ row }) => row.original.unitCount },
@@ -170,11 +198,15 @@ export function PlatformTenantsPage() {
     },
     {
       header: "Status",
-      cell: ({ row }) => (
-        <Badge variant={row.original.isActive ? "default" : "secondary"}>
-          {row.original.isActive ? "Aktif" : "Nonaktif"}
-        </Badge>
-      )
+      cell: ({ row }) => {
+        const t = row.original;
+        if (t.isActive) return <Badge variant="default">Aktif</Badge>;
+        if (t.subscriptionStatus === "PENDING_PAYMENT" || t.hasOpenRegistrationInvoice) {
+          return <Badge variant="outline">Menunggu Pembayaran</Badge>;
+        }
+        if (t.trialPending) return <Badge variant="outline">Menunggu persetujuan</Badge>;
+        return <Badge variant="secondary">Nonaktif</Badge>;
+      }
     },
     {
       header: "",
@@ -198,7 +230,6 @@ export function PlatformTenantsPage() {
     <div className="space-y-6">
       <PageHeader title="Koperasi" description="Kelola seluruh koperasi (tenant) yang terdaftar di platform" />
 
-      <TrialApprovals />
       <DataTable
         columns={columns}
         data={data ?? []}
@@ -357,16 +388,31 @@ export function PlatformTenantsPage() {
       {subscribing && <TenantSubscriptionDialog tenantId={subscribing.id} tenantName={subscribing.name} onClose={() => setSubscribing(null)} />}
 
       <Dialog open={managing !== null} onOpenChange={(open) => !open && setManaging(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Kelola {managing?.name}</DialogTitle>
+            {(managing?.ownerName || managing?.ownerEmail) && (
+              <p className="text-xs text-muted-foreground">
+                Pendaftar: {[managing.ownerName, managing.ownerEmail].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </DialogHeader>
+          <section aria-label="Status penomoran rekening anggota" className="space-y-1 rounded-md border p-3 text-sm">
+            <h3 className="font-semibold">Penomoran rekening anggota</h3>
+            {numberingFailed ? <p>Gagal memuat status penomoran.</p> : numbering ? (
+              <dl>
+                <div><dt className="inline">Kode koperasi: </dt><dd className="inline">{numbering.allocation?.code ?? "Belum dialokasikan"}</dd></div>
+                <div><dt className="inline">Kode platform terpakai: </dt><dd className="inline">{numbering.codesUsed} / {numbering.codeCapacity}</dd></div>
+                <div><dt className="inline">Urutan terpakai: </dt><dd className="inline">{numbering.allocation?.lastMemberSeq ?? 0} / {numbering.memberCapacity}</dd></div>
+                <div><dt className="inline">Anggota bernomor kanonis: </dt><dd className="inline">{numbering.numbered} / {numbering.total}</dd></div>
+                <div><dt className="inline">Backfill: </dt><dd className="inline">{numbering.run ? `${numbering.run.state} (${numbering.run.processed})` : "Belum dimulai"}</dd></div>
+                <div><dt className="inline">Tampilan kanonis: </dt><dd className="inline">{numbering.canonicalAccountDisplay ? "Aktif" : "Nonaktif"}</dd></div>
+                <div><dt className="inline">VA bank: </dt><dd className="inline">{numbering.bankEnabled ? "Aktif" : "Nonaktif"}</dd></div>
+              </dl>
+            ) : <p>Memuat status penomoran…</p>}
+          </section>
           <form onSubmit={onManageSubmit} className="space-y-4">
             {manageError && <FormError error={manageError} />}
-
-            <Button type="button" variant="outline" onClick={() => { setSubscribing(managing); setManaging(null); }}>
-              Ubah langganan dan batas paket
-            </Button>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -389,16 +435,49 @@ export function PlatformTenantsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="manageIsActive"
-                checked={manageIsActive}
-                onCheckedChange={(checked) => setManageIsActive(checked === true)}
-              />
-              <Label htmlFor="manageIsActive" className="cursor-pointer font-normal">
-                Koperasi aktif (nonaktifkan untuk memblokir login)
-              </Label>
-            </div>
+            {(() => {
+              const awaitingPayment = Boolean(
+                managing && !managing.isActive && (managing.subscriptionStatus === "PENDING_PAYMENT" || managing.hasOpenRegistrationInvoice)
+              );
+              const awaitingTrial = Boolean(managing && !managing.isActive && managing.trialPending);
+              const activationLocked = awaitingPayment || awaitingTrial;
+              return (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="manageIsActive"
+                      disabled={activationLocked}
+                      checked={manageIsActive}
+                      onCheckedChange={(checked) => setManageIsActive(checked === true)}
+                    />
+                    <Label
+                      htmlFor="manageIsActive"
+                      className={activationLocked ? "cursor-not-allowed font-normal text-muted-foreground" : "cursor-pointer font-normal"}
+                    >
+                      Koperasi aktif (nonaktifkan untuk memblokir login)
+                    </Label>
+                  </div>
+                  {awaitingPayment && (
+                    <p className="text-xs text-muted-foreground">
+                      Aktivasi terkunci hingga faktur pendaftaran ditandai lunas di menu{" "}
+                      <Link to="/platform/invoices" className="font-medium text-primary underline underline-offset-4" onClick={() => setManaging(null)}>
+                        Faktur
+                      </Link>
+                      .
+                    </p>
+                  )}
+                  {awaitingTrial && (
+                    <p className="text-xs text-muted-foreground">
+                      Setujui pendaftaran di menu{" "}
+                      <Link to="/platform/registrations" className="font-medium text-primary underline underline-offset-4" onClick={() => setManaging(null)}>
+                        Pendaftaran Koperasi
+                      </Link>{" "}
+                      untuk mengaktifkan koperasi ini.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" onClick={() => setManaging(null)}>

@@ -36,9 +36,11 @@ import { notificationsRoutes } from "./modules/notifications/routes.js";
 import { auditLogRoutes } from "./modules/audit-log/routes.js";
 import { expensesRoutes } from "./modules/expenses/routes.js";
 import { marketRoutes } from "./modules/market/routes.js";
+import { tellerCashRoutes } from "./modules/teller-cash/routes.js";
 import { collectionsRoutes } from "./modules/collections/routes.js";
 import { journalRoutes } from "./modules/journal/routes.js";
 import { workspaceRequest } from "./modules/tenant-domains/middleware.js";
+import { gatewayHost } from "./modules/tenant-domains/gateway.js";
 import { tenantDomainRoutes } from "./modules/tenant-domains/routes.js";
 import { requireAuth } from "./middleware/auth.js";
 import { authorizeKtpUpload } from "./hosting/protected-uploads.js";
@@ -50,6 +52,16 @@ function meta() {
 
 export function createApp(): Express {
   const app = express();
+
+  if (process.env.SISKOP_HOSTING === "hostinger-production") {
+    app.set("trust proxy", "loopback");
+    app.use((req, _res, next) => {
+      delete req.headers["x-forwarded-for"];
+      const ip = req.get("x-siskop-client-ip");
+      if (ip && gatewayHost(req)) req.headers["x-forwarded-for"] = ip;
+      next();
+    });
+  }
 
   app.use(helmet());
   app.use(
@@ -128,6 +140,7 @@ export function createApp(): Express {
   app.use("/api/expenses", expensesRoutes());
   app.use("/api/market", marketRoutes());
   app.use("/api/collections", collectionsRoutes());
+  app.use("/api/teller-cash", tellerCashRoutes());
   app.use("/api/journal", journalRoutes());
 
   app.use((_req: Request, res: Response) => {
@@ -167,6 +180,17 @@ export function createApp(): Express {
         meta: envelopeMeta
       });
       return;
+    }
+
+    if (err instanceof Prisma.PrismaClientKnownRequestError || err instanceof Prisma.PrismaClientUnknownRequestError) {
+      const dbMessage = err instanceof Prisma.PrismaClientKnownRequestError
+        ? String(err.meta?.message ?? err.meta?.database_error ?? err.message)
+        : err.message.match(/PostgresError \{ code: "P0001", message: "([A-Z_]+)"/)?.[1] ?? "";
+      if (/NUMBERING_(CODE|SEQUENCE)_EXHAUSTED/.test(dbMessage)) {
+        err = new AppError(ErrorCode.CONFLICT, "Kapasitas penomoran rekening anggota habis");
+      } else if (/NUMBERING_(NOT_PROVISIONED|COLLISION_LIMIT|ALLOCATOR_REQUIRED)/.test(dbMessage)) {
+        err = new AppError(ErrorCode.NUMBERING_UNAVAILABLE, "Penomoran rekening anggota belum tersedia");
+      }
     }
 
     if (err instanceof AppError) {

@@ -31,7 +31,7 @@
   font-weight: 800;
   font-size: 21px;
 }
-.login-identity img { filter: brightness(0) invert(1); }
+.login-identity img { width: 122px; height: auto; }
 .login-context h1 {
   font-size: clamp(28px, 3.5vw, 42px);
   font-weight: 700;
@@ -63,7 +63,6 @@
   .marketing.login-page { padding: 16px 12px; }
   .login-context { position: relative; padding: 20px; border-radius: 19px 19px 0 0; }
   .login-identity { margin-bottom: 20px; font-size: 17px; }
-  .login-identity img { width: 30px; }
   .login-back { position: absolute; top: 12px; right: 20px; padding: 0; font-size: 12px; }
   .login-controls { padding: 24px 20px; }
 }

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRupiahRinci } from "@/lib/format";
@@ -117,13 +118,12 @@ function FinancialDraftDialog({ kind, row, products, editable, onClose, onSaved 
         </div>
         <fieldset disabled={!editable || saving} className="grid gap-3 sm:grid-cols-2">
           <Label className="flex min-w-0 flex-col gap-1.5">Produk aktif
-            <select value={fields.productId ?? ""} onChange={(event) => change("productId", event.target.value)}
-              className="min-h-11 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <NativeSelect value={fields.productId ?? ""} onChange={(event) => change("productId", event.target.value)}>
               <option value="">Pilih produk</option>
               {fields.productId && !products.some((product) => product.id === fields.productId) &&
                 <option value={fields.productId} disabled>Produk tidak aktif</option>}
               {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
-            </select>
+            </NativeSelect>
           </Label>
           {(kind === "saving" ? savingFields : loanFields).map(([key, label, type]) =>
             <Label key={key} className="flex min-w-0 flex-col gap-1.5">{label}

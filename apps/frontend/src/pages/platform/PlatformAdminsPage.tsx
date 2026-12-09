@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
+import { StaffMfaSettings } from "./StaffMfaSettings";
 
 const createSchema = z.object({
   name: z.string().min(2, "Nama minimal 2 karakter"),
@@ -143,6 +144,7 @@ export function PlatformAdminsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Admin platform" description="Kelola pengguna dengan akses administrasi seluruh platform" />
+      <StaffMfaSettings />
 
       <DataTable
         columns={columns}

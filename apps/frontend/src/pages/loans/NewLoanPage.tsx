@@ -13,8 +13,6 @@ import { z } from "zod";
 import type { BmppHeadroom, CreateLoanResponse, LoanConfig, Member, PreviewScheduleResult } from "@siskop/types";
 import { apiFetch, apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
 import { formatRupiah, formatTanggalPendek } from "@/lib/format";
-import { addMonths, differenceInCalendarDays } from "date-fns";
-import { hitungAngsuranHarian, hitungAngsuranKonvensional, hitungAngsuranSyariah, type LoanCalculation } from "@/lib/loan-calc";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { FormError } from "@/components/shared/FormError";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,7 +76,6 @@ export function NewLoanPage() {
   const memberRequest = useRef(0);
   const [bmpp, setBmpp] = useState<BmppHeadroom | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<LoanConfig | null>(null);
-  const [calc, setCalc] = useState<LoanCalculation | null>(null);
   const [schedulePreview, setSchedulePreview] = useState<PreviewScheduleResult | null>(null);
   const [previewError, setPreviewError] = useState("");
   const [apiError, setApiError] = useState("");
@@ -166,66 +163,34 @@ export function NewLoanPage() {
   }, [selectedMemberId, memberCheckAttempt, unitId]);
 
   useEffect(() => {
-    if (!selectedConfig || !principal || !termMonths) {
-      setCalc(null);
-      return;
-    }
-    const p = parseFloat(principal);
-    const t = parseInt(termMonths);
-    if (isNaN(p) || isNaN(t) || p <= 0 || t <= 0) {
-      setCalc(null);
-      return;
-    }
-    const rate = parseFloat(selectedConfig.rate);
+    setSchedulePreview(null);
+    setPreviewError("");
+    if (!selectedConfig) return;
+    const monthly = selectedConfig.installmentFrequency === "MONTHLY";
+    const count = Number(monthly ? termMonths : installmentCount);
+    if (!principal || Number(principal) <= 0 || !Number.isInteger(count) || count <= 0) return;
 
-    if (selectedConfig.rateType === "HARIAN") {
-      const disbursed = disbursedAt ? new Date(disbursedAt) : new Date();
-      const termDays = differenceInCalendarDays(addMonths(disbursed, t), disbursed);
-      setCalc(hitungAngsuranHarian(p, rate, t, termDays));
-      return;
-    }
-
-    const result =
-      selectedConfig.type === "SYARIAH" || selectedConfig.rateType === "MARGIN"
-        ? hitungAngsuranSyariah(p, rate, t)
-        : hitungAngsuranKonvensional(p, rate, t);
-    setCalc(result);
-  }, [selectedConfig, principal, termMonths, disbursedAt]);
-
-  // DAILY/WEEKLY loans have no client-side formula (D8's Rp500 rounding and
-  // operating-day due dates live in buildSchedule on the backend), so their
-  // preview comes from the same endpoint createLoan will use.
-  useEffect(() => {
-    if (!selectedConfig || selectedConfig.installmentFrequency === "MONTHLY") {
-      setSchedulePreview(null);
-      setPreviewError("");
-      return;
-    }
-    const p = parseFloat(principal);
-    const count = parseInt(installmentCount ?? "");
-    if (isNaN(p) || p <= 0 || isNaN(count) || count <= 0) {
-      setSchedulePreview(null);
-      return;
-    }
+    let cancelled = false;
     const timer = setTimeout(() => {
       apiPost<PreviewScheduleResult>("/loans/configs/preview-schedule", {
         loanConfigId: selectedConfig.id,
-        principalAmount: p,
-        installmentCount: count,
-        rate: rateOverride ? parseFloat(rateOverride) : undefined,
+        principalAmount: principal,
+        ...(monthly ? { termMonths: count } : { installmentCount: count }),
+        rate: rateOverride ? Number(rateOverride) : undefined,
         disbursedAt: disbursedAt || undefined
       })
         .then((result) => {
-          setSchedulePreview(result);
-          setPreviewError("");
+          if (!cancelled) setSchedulePreview(result);
         })
         .catch((err) => {
-          setSchedulePreview(null);
-          setPreviewError(err instanceof ApiRequestError ? err.message : "Gagal memuat pratinjau jadwal");
+          if (!cancelled) setPreviewError(err instanceof ApiRequestError ? err.message : "Gagal memuat pratinjau jadwal");
         });
     }, 400);
-    return () => clearTimeout(timer);
-  }, [selectedConfig, principal, installmentCount, rateOverride, disbursedAt]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedConfig, principal, termMonths, installmentCount, rateOverride, disbursedAt]);
 
   const searchMembers = async (q: string) => {
     if (q.length < 2) {
@@ -343,7 +308,7 @@ export function NewLoanPage() {
     setStep(3);
   };
 
-  const scheduleReady = isMonthly ? calc !== null : schedulePreview !== null;
+  const scheduleReady = schedulePreview !== null;
   const firstInstallment = schedulePreview?.installments[0]
     ? Number(schedulePreview.installments[0].principalDue) + Number(schedulePreview.installments[0].interestDue)
     : null;
@@ -593,7 +558,7 @@ export function NewLoanPage() {
               </CardHeader>
               <CardContent className="space-y-5">
                 {isMonthly ? (
-                  calc ? (
+                  schedulePreview ? (
                     <dl className="divide-y text-sm">
                       {[
                         { label: "Pokok pinjaman", value: formatRupiah(parseFloat(principal)) },
@@ -604,10 +569,10 @@ export function NewLoanPage() {
                               : selectedConfig?.type === "SYARIAH"
                                 ? "Margin"
                                 : "Bunga",
-                          value: formatRupiah(calc.totalInterest)
+                          value: formatRupiah(schedulePreview.totalInterest)
                         },
-                        { label: "Total kewajiban", value: formatRupiah(calc.totalAmount), bold: true },
-                        { label: "Angsuran per bulan", value: formatRupiah(calc.monthlyPayment), highlight: true },
+                        { label: "Total kewajiban", value: formatRupiah(schedulePreview.totalAmount), bold: true },
+                        { label: "Angsuran per bulan", value: formatRupiah(firstInstallment ?? 0), highlight: true },
                         { label: "Tenor", value: `${termMonths} bulan` }
                       ].map((item) => (
                         <div key={item.label} className={`flex justify-between gap-4 py-2.5 ${item.bold ? "font-extrabold" : ""}`}>
@@ -616,8 +581,8 @@ export function NewLoanPage() {
                         </div>
                       ))}
                     </dl>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">Jadwal belum bisa dihitung. Kembali dan lengkapi nominal, tenor, dan jenis pembiayaan.</p>
+                  ) : previewError ? <FormError error={previewError} /> : (
+                    <p role="status" className="text-sm text-muted-foreground">Menghitung jadwal cicilan…</p>
                   )
                 ) : (
                   <div className="space-y-3 text-sm">
@@ -701,12 +666,12 @@ export function NewLoanPage() {
                   <div className="flex justify-between gap-4 py-2.5">
                     <dt className="text-muted-foreground">{isMonthly ? "Angsuran per bulan" : "Cicilan pertama"}</dt>
                     <dd className="text-right font-extrabold tabular-nums">
-                      {isMonthly ? formatRupiah(calc?.monthlyPayment ?? 0) : formatRupiah(firstInstallment ?? 0)}
+                      {formatRupiah(firstInstallment ?? 0)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
                     <dt className="text-muted-foreground">Total kewajiban</dt>
-                    <dd className="text-right font-bold tabular-nums">{formatRupiah(isMonthly ? (calc?.totalAmount ?? 0) : (schedulePreview?.totalAmount ?? 0))}</dd>
+                    <dd className="text-right font-bold tabular-nums">{formatRupiah(schedulePreview?.totalAmount ?? 0)}</dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
                     <dt className="text-muted-foreground">Tanggal cair</dt>

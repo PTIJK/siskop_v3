@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/stores/auth";
 import { AuthenticatorCancelled, useAuthenticator } from "@/features/onboarding/components/useAuthenticator";
 import { clearFirebaseIdentity, firebaseError } from "@/features/onboarding/firebase";
+import { ApiRequestError, apiPost } from "@/api/client";
 
 export function useFinancialVerification() {
   const user = useAuth((state) => state.user);
@@ -36,19 +37,22 @@ export function useFinancialVerification() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || busy) return;
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") ?? "");
     event.currentTarget.reset();
     setBusy(true);
     setError("");
     try {
-      const token = await authenticator.token(user.authProvider === "google.com" ? "google" : "password", user.email, password);
+      const token = user.localAuthenticator
+        ? (await apiPost<{ token: string }>("/auth/local-financial-proof", { password, code: String(form.get("code") ?? "") })).token
+        : await authenticator.token(user.authProvider === "google.com" ? "google" : "password", user.email, password);
       pending.current?.resolve(token);
       pending.current = null;
       setOpen(false);
     } catch (err) {
-      if (!(err instanceof AuthenticatorCancelled)) setError(firebaseError(err) ?? "Verifikasi akun belum berhasil.");
+      if (!(err instanceof AuthenticatorCancelled)) setError(err instanceof ApiRequestError ? err.message : firebaseError(err) ?? "Verifikasi akun belum berhasil.");
     } finally {
-      await clearFirebaseIdentity().catch(() => {});
+      if (!user.localAuthenticator) await clearFirebaseIdentity().catch(() => {});
       setBusy(false);
     }
   }
@@ -62,16 +66,21 @@ export function useFinancialVerification() {
           <DialogDescription>Masuk kembali dengan akun {user?.email} dan kode dari aplikasi autentikator.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
-          {user?.authProvider !== "google.com" && (
+          {(user?.localAuthenticator || user?.authProvider !== "google.com") && (
             <div className="space-y-1.5">
               <Label htmlFor="financial-verification-password">Kata sandi</Label>
               <Input id="financial-verification-password" name="password" type="password" autoComplete="current-password" required disabled={busy} />
             </div>
           )}
+          {user?.localAuthenticator && <div className="space-y-1.5">
+            <Label htmlFor="financial-verification-code">Kode autentikator</Label>
+            <Input id="financial-verification-code" name="code" inputMode="numeric" autoComplete="one-time-code"
+              pattern="[0-9]{6}" maxLength={6} required disabled={busy} />
+          </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={cancel} disabled={busy}>Batal</Button>
-            <Button type="submit" loading={busy}>{user?.authProvider === "google.com" ? "Lanjutkan dengan Google" : "Lanjutkan"}</Button>
+            <Button type="submit" loading={busy}>{user?.authProvider === "google.com" && !user.localAuthenticator ? "Lanjutkan dengan Google" : "Lanjutkan"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

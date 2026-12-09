@@ -8,13 +8,13 @@
   "theme_color": "#0B1B4F",
   "icons": [
     {
-      "src": "/nexcoop-mark-192.png",
+      "src": "nexcoop-mark-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/nexcoop-mark.png",
+      "src": "nexcoop-mark.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

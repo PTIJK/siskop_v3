@@ -3,12 +3,21 @@ import { Router, urlencoded, type Request, type Response, type NextFunction } fr
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, forbidden } from '../../lib/errors.js'
+import { limiter } from '../../lib/public-guards.js'
+import { beginStaffAuthenticatorRecovery, completeStaffAuthenticatorRecovery, enrollStaffAuthenticator,
+  staffLocalPasswordEnabled, staffLocalTotpEnabled } from '../auth/staff-password-activation.js'
+import { localAccountsEnabled } from '../auth/local-account-email.js'
+import { completeLocalPasswordReset, requestLocalPasswordReset } from '../auth/local-password-reset.js'
+import { staffPasswordMigrationEnabled } from '../auth/staff-password-migration.js'
 import { clearRefreshCookie, setRefreshCookie } from '../auth/refresh-cookie.js'
 import { setRegistrationCookie } from '../onboarding/cookie.js'
 import { centralUrl, selectionEnabled } from './config.js'
 import {
   identitySession,
   login,
+  loginWithStaffPassword,
+  activateAndLoginWithStaffPassword,
+  migrateAndLoginWithStaffPassword,
   memberships,
   selectTenant,
   startAttempt,
@@ -18,7 +27,7 @@ import {
   acceptDirectTicket,
   logout
 } from './service.js'
-import { acceptInvitation } from './invitations.js'
+import { acceptInvitation, acceptLocalInvitation, sendLocalInvitation } from './invitations.js'
 import { sendHandoffForm, sendHandoffError } from './handoff-html.js'
 
 const NAME = 'siskop_identity'
@@ -51,7 +60,11 @@ export function tenantAccessRoutes() {
     next()
   })
   router.get('/config', (_req, res) =>
-    result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl() })
+    result(res, { enabled: selectionEnabled(), switching: false, centralUrl: centralUrl(),
+      ...(staffLocalPasswordEnabled() ? { localStaffPassword: true, localStaffTotp: staffLocalTotpEnabled() } : {}),
+      ...(staffPasswordMigrationEnabled() ? { staffPasswordMigration: true } : {}),
+      ...(localAccountsEnabled() ? { localAccounts: true } : {}),
+      ...(process.env.FIREBASE_AUTH_DISABLED === 'true' ? { legacyFirebase: false } : {}) })
   )
   router.use((_req, _res, next) => {
     if (!selectionEnabled()) return next(forbidden('Pemilihan koperasi belum diaktifkan.'))
@@ -110,14 +123,50 @@ export function tenantAccessRoutes() {
     // It carries no credentials and does not authorize the dashboard itself.
     res.redirect(303, '/dashboard?handoff=1')
   }))
+  router.post('/enroll-local-authenticator', limiter(10, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    if (!staffLocalPasswordEnabled() || !staffLocalTotpEnabled()) throw forbidden('Autentikator staf lokal belum diaktifkan.')
+    result(res, await enrollStaffAuthenticator(req.body))
+  }))
+  const recoveryLimiter = limiter(10, 15 * 60_000)
+  router.post('/recover-local-authenticator', recoveryLimiter, handle(async (req, res) => {
+    centralOnly(req)
+    result(res, await beginStaffAuthenticatorRecovery(req.body))
+  }))
+  router.post('/finish-local-authenticator-recovery', recoveryLimiter, handle(async (req, res) => {
+    centralOnly(req)
+    result(res, await completeStaffAuthenticatorRecovery(req.body))
+  }))
+  const localLoginLimiter = limiter(10, 15 * 60_000)
+  router.post('/request-password-reset', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    await requestLocalPasswordReset(req.body)
+    result(res, { accepted: true })
+  }))
+  router.post('/complete-password-reset', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    await completeLocalPasswordReset(req.body)
+    clearRefreshCookie(res)
+    res.clearCookie(NAME, { path: PATH })
+    result(res, { changed: true })
+  }))
+  const passwordMigrationLimiter = limiter(10, 15 * 60_000)
   router.post(
-    '/login',
+    ['/login', '/local-login', '/activate-local-password', '/migrate-local-password', '/resume-local-registration'],
+    (req, res, next) => req.path === '/login' ? next()
+      : (req.path === '/migrate-local-password' ? passwordMigrationLimiter : localLoginLimiter)(req, res, next),
     handle(async (req, res) => {
       centralOnly(req)
-      const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body)
       await logout(req.cookies[NAME])
-      const response = await login(idToken)
-      clearRefreshCookie(res)
+      if (req.path === '/activate-local-password' && !staffLocalPasswordEnabled()) throw forbidden('Kata sandi staf lokal belum diaktifkan.')
+      const { resumeTenantId, ...resumeCredentials } = req.body ?? {}
+      const response = req.path === '/resume-local-registration'
+        ? await loginWithStaffPassword(resumeCredentials, { tenantId: z.string().cuid().optional().parse(resumeTenantId) })
+        : req.path === '/activate-local-password' ? await activateAndLoginWithStaffPassword(req.body)
+        : req.path === '/migrate-local-password' ? await migrateAndLoginWithStaffPassword(req.body)
+          : req.path === '/local-login' ? await loginWithStaffPassword(req.body)
+            : await login(z.object({ idToken: z.string().min(1).max(10000) }).parse(req.body).idToken)
+      const activation = 'recoveryCodes' in response ? { changed: true, recoveryCodes: response.recoveryCodes } : {}
+      if (response.result.next !== 'dashboard') clearRefreshCookie(res)
       if (response.token)
         res.cookie(NAME, response.token, {
           ...cookieOptions,
@@ -128,12 +177,12 @@ export function tenantAccessRoutes() {
       if (response.result.next === 'dashboard') {
         const { refreshToken, ...session } = response.result.session
         setRefreshCookie(res, refreshToken)
-        result(res, { next: 'dashboard', session })
+        result(res, { next: 'dashboard', session, ...activation })
       } else if (response.result.next === 'awaiting_payment') {
         // Hand over to the registration status page with its own signed cookie.
         setRegistrationCookie(res, response.result.tenantId)
-        result(res, { next: response.result.next, status: response.result.status })
-      } else result(res, response.result)
+        result(res, { next: response.result.next, status: response.result.status, ...activation })
+      } else result(res, { ...response.result, ...activation })
     })
   )
   router.get(
@@ -208,6 +257,17 @@ export function tenantAccessRoutes() {
       result(res, { message: 'Keluar berhasil' })
     })
   )
+  router.post('/send-local-invitation', limiter(6, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    const { token } = z.object({ token: z.string().regex(/^[\w-]{43}$/) }).strict().parse(req.body)
+    await sendLocalInvitation(token)
+    result(res, { accepted: true })
+  }))
+  router.post('/accept-local-invitation', limiter(8, 15 * 60_000), handle(async (req, res) => {
+    centralOnly(req)
+    const { emailToken, password } = z.object({ emailToken: z.string().max(2048), password: z.string().max(72) }).strict().parse(req.body)
+    result(res, await acceptLocalInvitation(emailToken, password))
+  }))
   router.post(
     '/accept-invitation',
     handle(async (req, res) => {

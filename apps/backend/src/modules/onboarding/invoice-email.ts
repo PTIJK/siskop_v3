@@ -4,6 +4,8 @@ import { registrationUrl } from "./cookie.js";
 import { NEXCOOP_CONTACT_EMAIL } from "@siskop/types";
 
 export interface InvoiceEmailData {
+  /** The invoice follows an approval, rather than a reissue. */
+  approved?: boolean;
   to: string;
   tenantId: string;
   adminName: string;
@@ -38,7 +40,7 @@ export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPa
   const text = [
     `Halo ${data.adminName},`,
     "",
-    `Pendaftaran koperasi ${data.tenantName} diterima. Koperasi akan aktif setelah pembayaran faktur ${data.invoiceNumber} dikonfirmasi.`,
+    `Pendaftaran koperasi ${data.tenantName} ${data.approved ? "disetujui" : "diterima"}. Koperasi akan aktif setelah pembayaran faktur ${data.invoiceNumber} dikonfirmasi.`,
     "",
     `Nomor faktur: ${data.invoiceNumber}`,
     ...rows.map(([label, value]) => `${label}: ${value}`),
@@ -59,7 +61,7 @@ export function buildInvoiceEmail(data: InvoiceEmailData, from: string): EmailPa
 <p style="font-size:15px;font-weight:700;letter-spacing:3px;margin:0 0 32px">SISKOP</p>
 <h1 style="font-size:26px;line-height:1.2;margin:0 0 24px">Faktur ${escapeHtml(data.invoiceNumber)}</h1>
 <p>Halo ${escapeHtml(data.adminName)},</p>
-<p style="line-height:1.7">Pendaftaran koperasi Anda diterima. Koperasi akan aktif setelah pembayaran faktur ini dikonfirmasi.</p>
+<p style="line-height:1.7">Pendaftaran koperasi Anda ${data.approved ? "disetujui" : "diterima"}. Koperasi akan aktif setelah pembayaran faktur ini dikonfirmasi.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;font-size:14px">${rows.map(([label, value]) => `<tr><td style="padding:10px 0;border-bottom:1px solid #e7ece8;color:#52685d">${escapeHtml(label)}</td><td style="padding:10px 0;border-bottom:1px solid #e7ece8;text-align:right">${escapeHtml(value)}</td></tr>`).join("")}</table>
 <p><a href="${escapeHtml(statusUrl)}">Lihat pembayaran dan akses workspace</a></p>
 <p style="font-weight:700;margin-bottom:6px">Cara pembayaran</p>

@@ -1,10 +1,12 @@
-import type { Prisma } from "@prisma/client";
+import { memberSelect } from "./service.js";
+import { Prisma } from "@prisma/client";
 import { ErrorCode } from "@siskop/types";
 import { db } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
-import { generateAccountNumber, generateMemberId } from "../../lib/id-generator.js";
+import { generateMemberId, lockMemberNumbering, withNumberingRetry } from "../../lib/id-generator.js";
+import { recordAudit } from "../audit-log/service.js";
 import { getDefaultUnitId } from "../../lib/units.js";
-import { withQuota } from "../../lib/pricing/entitlements.js";
+import { assertQuota } from "../../lib/pricing/entitlements.js";
 import type { ListRegistrationRequestsQueryInput, RejectRegistrationRequestInput } from "./registration.schema.js";
 
 const registrationRequestSelect = {
@@ -64,8 +66,7 @@ async function getPendingRequest(tenantId: string, id: string) {
 }
 
 /**
- * Creates the Member exactly as a teller would (same generateMemberId()/
- * generateAccountNumber() calls, same default-unit enrollment as
+ * Creates the Member exactly as a teller would (the same numbering allocator and default-unit enrollment as
  * members/service.ts#createMember), then marks the request APPROVED in the
  * same transaction — a request must never be left PENDING after its Member
  * already exists. Deliberately not calling createMember() directly: that
@@ -73,26 +74,26 @@ async function getPendingRequest(tenantId: string, id: string) {
  * member insert and the request's status update to commit together.
  */
 export async function approveRegistrationRequest(tenantId: string, id: string, reviewerUserId: string) {
-  const request = await getPendingRequest(tenantId, id);
-
-  const duplicateNik = await db.member.findFirst({ where: { tenantId, nik: request.nik } });
-  if (duplicateNik) throw new AppError(ErrorCode.NIK_EXISTS, "NIK sudah terdaftar di koperasi ini");
-
-  const tenant = await db.tenant.findUnique({ where: { id: tenantId }, select: { slug: true } });
-  if (!tenant) throw new Error(`Tenant ${tenantId} not found`);
-
-  const [memberId, accountNumber, unitId] = await Promise.all([
-    generateMemberId(tenantId, tenant.slug),
-    generateAccountNumber(),
-    getDefaultUnitId(tenantId)
-  ]);
-
-  return withQuota(tenantId, "MEMBERS", async (tx) => {
+  const unitId = await getDefaultUnitId(tenantId);
+  return withNumberingRetry(async tx => {
+    await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+    await lockMemberNumbering(tx, tenantId);
+    await tx.$queryRaw`SELECT id FROM "MemberRegistrationRequest" WHERE "tenantId" = ${tenantId} AND id = ${id} FOR UPDATE`;
+    const request = await tx.memberRegistrationRequest.findFirst({ where: { id, tenantId } });
+    if (!request) throw notFound("Permintaan pendaftaran tidak ditemukan");
+    if (request.status === "APPROVED" && request.createdMemberId) {
+      return tx.member.findFirstOrThrow({ where: { tenantId, id: request.createdMemberId }, select: memberSelect });
+    }
+    if (request.status !== "PENDING") throw conflict("Permintaan pendaftaran sudah ditinjau");
+    await assertQuota(tx, tenantId, "MEMBERS", { lock: false });
+    const duplicateNik = await tx.member.findFirst({ where: { tenantId, nik: request.nik } });
+    if (duplicateNik) throw new AppError(ErrorCode.NIK_EXISTS, "NIK sudah terdaftar di koperasi ini");
+    const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { slug: true } });
+    const memberId = await generateMemberId(tenantId, tenant.slug, tx);
     const member = await tx.member.create({
       data: {
         tenantId,
         memberId,
-        accountNumber,
         fullName: request.fullName,
         nik: request.nik,
         address: request.address,
@@ -103,7 +104,8 @@ export async function approveRegistrationRequest(tenantId: string, id: string, r
         isActive: true,
         isPengurus: false,
         isPengawas: false
-      }
+      },
+      select: memberSelect
     });
 
     await tx.unitMembership.create({ data: { memberId: member.id, unitId } });
@@ -118,6 +120,12 @@ export async function approveRegistrationRequest(tenantId: string, id: string, r
       }
     });
 
+    await recordAudit(tx, {
+      action: "member_registration.approve",
+      entityType: "MemberRegistrationRequest",
+      entityId: id,
+      after: { status: "APPROVED", memberId: member.id }
+    });
     return member;
   });
 }
@@ -131,7 +139,7 @@ export async function rejectRegistrationRequest(
   await getPendingRequest(tenantId, id);
 
   return db.memberRegistrationRequest.update({
-    where: { id, tenantId },
+    where: { id, tenantId, status: "PENDING" },
     data: {
       status: "REJECTED",
       rejectionReason: data.rejectionReason,
@@ -139,5 +147,10 @@ export async function rejectRegistrationRequest(
       reviewedByUserId: reviewerUserId
     },
     select: registrationRequestSelect
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      throw conflict("Pendaftaran ini sudah ditinjau");
+    }
+    throw error;
   });
 }

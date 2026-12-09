@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const SEED_PATH = resolve(__dirname, "../../../docs/package-modules/pricing.seed.json");
+const SEED_PATH = resolve(__dirname, "./fixtures/pricing.test-seed.json");
 
 /**
  * The real seed file, parsed. The shipped seed has PPN at 11%, which would

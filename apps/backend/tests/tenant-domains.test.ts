@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { approveFor } from "./approve-fixture.js";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -13,6 +14,10 @@ import { loadPricingSeed, parsePricingSeed } from "../src/lib/pricing/seed.js";
 import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { seedJson } from "./pricing-fixture.js";
 import { signMemberAccessToken } from "../src/middleware/member-auth.js";
+import { consumeVerification, createLocalFinancialProof, readAuthenticatorProof } from "../src/modules/auth/fresh-verification.js";
+import { sealTotp, totpAt } from "../src/modules/auth/local-totp.js";
+import { hashMigratedStaffPassword } from "../src/modules/auth/staff-password-activation.js";
+import { verifyFirebaseIdentity } from "../src/modules/onboarding/firebase.js";
 
 vi.mock("../src/modules/onboarding/firebase.js", () => ({
   verifyFirebaseIdentity: vi.fn(async (token: string) => {
@@ -59,6 +64,7 @@ describe("workspace gateway and authentication", () => {
     await expect(tenantDomains.resolve(tenant.slug)).rejects.toThrow("NOT_FOUND");
     expect(await registrationStatus(tenantId)).toMatchObject({ status: "PENDING_PAYMENT" });
     expect((await registrationStatus(tenantId)).loginUrl).toBeUndefined();
+    await approveFor(tenantId);
 
     // The platform owner confirming payment (Phase 4b adds the real confirmPayment).
     await withoutTenantScope(async () => db.tenantSubscription.update({ where: { tenantId }, data: { status: "ACTIVE" } }));
@@ -126,6 +132,37 @@ describe("workspace gateway and authentication", () => {
   });
 });
 describe("premium address changes", () => {
+  it("renames with a fresh, single-use NexKop proof without contacting Firebase", async () => {
+    const { caller, session } = await premium();
+    vi.stubEnv("SISKOP_HOSTING", "hostinger-production");
+    vi.stubEnv("STAFF_LOCAL_PASSWORD_ENABLED", "true");
+    vi.stubEnv("STAFF_LOCAL_TOTP_KEY", Buffer.alloc(32, 17).toString("base64url"));
+    vi.stubEnv("STAFF_MFA_REQUIRED", "true");
+    const uid = `domain-proof-${caller.userId}`;
+    const password = "fixture-local-staff-password";
+    const version = new Date();
+    const seed = Buffer.alloc(20, 18);
+    const identity = await db.accountIdentity.create({
+      data: { firebaseUid: uid, localEmail: session.user.email, localPasswordHash: await hashMigratedStaffPassword(password),
+        localPasswordChangedAt: version }
+    });
+    await db.accountIdentity.update({ where: { id: identity.id },
+      data: { localTotpSecret: sealTotp(seed, `staff:${identity.id}`), localTotpLastStep: 0 } });
+    await db.user.update({ where: { id: caller.userId, tenantId: caller.tenantId },
+      data: { identityId: identity.id, authProvider: "password" } });
+    vi.mocked(verifyFirebaseIdentity).mockClear();
+    const token = await createLocalFinancialProof(
+      { password, code: totpAt(seed, Math.floor(Date.now() / 30_000)) }, session.user.email, uid, version.getTime()
+    );
+    const input = { slug: "alpha-local", idToken: token };
+    await expect(tenantDomains.rename(caller, input)).rejects.toThrow("FORBIDDEN");
+    await expect(tenantDomains.rename({ ...caller, localPasswordVersion: version.getTime() }, input))
+      .resolves.toMatchObject({ slug: "alpha-local" });
+    const proof = await readAuthenticatorProof(token);
+    await expect(db.$transaction(tx => consumeVerification(tx, proof))).rejects.toThrow(/sudah digunakan/);
+    expect(verifyFirebaseIdentity).not.toHaveBeenCalled();
+  });
+
   it("preserves tenant identity and the old alias and records the annual allowance", async () => {
     const { caller } = await premium();
     const result = await tenantDomains.rename(caller, { slug: "alpha-new", idToken: "alpha-uid" });

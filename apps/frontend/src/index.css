@@ -8,28 +8,24 @@
 @tailwind components;
 @tailwind utilities;
 
-.dark .workspace-brand-mark {
-  filter: brightness(1.55) drop-shadow(0 0 1px rgb(141 204 255 / 55%));
-}
-
 @layer base {
-  /* UI v3 tokens: docs/ui-v3/design.md §2. HSL channels only; use as hsl(var(--x)). */
+  /* NexKop theme colors are HSL channels for Tailwind. */
   :root {
     --background: 220 43% 97%;
-    --foreground: 226 76% 18%;
+    --foreground: 226 76% 17.65%;
     --card: 0 0% 100%;
-    --card-foreground: 226 76% 18%;
+    --card-foreground: 226 76% 17.65%;
     --popover: 0 0% 100%;
-    --popover-foreground: 226 76% 18%;
-    --primary: 226 76% 18%;
+    --popover-foreground: 226 76% 17.65%;
+    --primary: 226 76% 17.65%;
     --primary-foreground: 0 0% 100%;
     --secondary: 214 32% 94%;
-    --secondary-foreground: 226 76% 18%;
+    --secondary-foreground: 226 76% 17.65%;
     --muted: 214 32% 94%;
     --muted-foreground: 215 19% 35%;
-    --accent: 202 87% 94%;
+    --accent: 213 75% 95.3%;
     --accent-foreground: 216 100% 43%;
-    --brand: 216 100% 43%;
+    --brand: 216 100% 52%;
     --brand-foreground: 0 0% 100%;
     --brand-cyan: 196 92% 52%;
     --brand-gradient: linear-gradient(135deg, #0A6CFF 0%, #12B8F5 100%);
@@ -38,22 +34,38 @@
     --success: 150 62% 26%;
     --warning: 34 92% 30%;
     --info: 216 100% 43%;
-    --border: 216 24% 86%;
+    --border: 214 32% 91.4%;
     /* WCAG 1.4.11 (>= 3:1) field boundary contrast on white card and #F5F7FB background. */
     --input: 215 19% 46%;
     --ring: 216 100% 43%;
     --radius: 14px;
 
+    /* Component-level design tokens (Layer 3): shared by Button, Input, Select, NativeSelect, CurrencyInput. */
+    --control-height-sm: 2.25rem;
+    --control-height-md: 2.625rem;
+    --control-height-lg: 3rem;
+    --control-radius: 0.625rem;
+
+    /* Glassmorphism surface tokens (light). */
+    --glass-bg: rgba(255, 255, 255, 0.76);
+    --glass-border: rgba(255, 255, 255, 0.78);
+    --glass-ring: rgba(15, 23, 42, 0.08);
+    --glass-shadow: 0 10px 30px -16px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --canvas-mesh:
+      radial-gradient(56% 42% at 10% 0%, rgba(10, 108, 255, 0.095), transparent 68%),
+      radial-gradient(46% 40% at 92% 8%, rgba(18, 184, 245, 0.085), transparent 66%),
+      radial-gradient(50% 42% at 50% 100%, rgba(148, 163, 184, 0.1), transparent 72%);
+
     --hero: 0 0% 100%;
-    --hero-foreground: 226 76% 18%;
+    --hero-foreground: 226 76% 17.65%;
     --hero-muted: 215 19% 35%;
     --hero-line: 216 24% 88%;
 
     --sidebar: 0 0% 100%;
-    --sidebar-foreground: 226 76% 18%;
-    --sidebar-active: 202 87% 94%;
+    --sidebar-foreground: 226 76% 17.65%;
+    --sidebar-active: 213 75% 95.3%;
 
-    --chart-1: 226 76% 18%;
+    --chart-1: 226 76% 17.65%;
     --chart-2: 196 92% 52%;
     --chart-3: 216 100% 43%;
     --chart-4: 215 19% 35%;
@@ -102,6 +114,15 @@
     --chart-3: 202 87% 78%;
     --chart-4: 215 20% 65%;
     --chart-5: 4 80% 68%;
+
+    /* Glassmorphism surface tokens (dark). */
+    --glass-bg: rgba(22, 28, 41, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-ring: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 16px 38px -18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --canvas-mesh:
+      radial-gradient(54% 42% at 12% 0%, rgba(10, 108, 255, 0.16), transparent 68%),
+      radial-gradient(44% 38% at 88% 10%, rgba(18, 184, 245, 0.11), transparent 65%);
   }
 }
 
@@ -110,12 +131,14 @@
     @apply border-border;
   }
   html {
-    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 106.25%;
     -webkit-font-smoothing: antialiased;
   }
   body {
     @apply bg-background text-foreground;
+    background-image: var(--canvas-mesh);
+    background-attachment: fixed;
     line-height: 1.55;
   }
   /* public/theme-init.js: hide the prerendered landing page off "/" until main.tsx clears #root. */
@@ -132,6 +155,20 @@
   .money {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
+  }
+}
+
+.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--muted-foreground));
+}
+
+@layer components {
+  .glass-card {
+    background-color: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 0 0 1px var(--glass-ring), var(--glass-shadow);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
   }
 }
 

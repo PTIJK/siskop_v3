@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
+import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { app, createPlatformAdminSession, setupTenant } from "./helpers.js";
 
 beforeAll(() => {
@@ -9,6 +10,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  await withoutTenantScope(() => db.user.deleteMany({ where: { tenantId: null, isPlatformAdmin: true, email: "admin-baru@siskop.test" } }));
   await db.tenant.deleteMany({});
 });
 
@@ -142,6 +144,48 @@ describe("PUT /api/platform/tenants/:id", () => {
     expect(res.status).toBe(403);
   });
 
+  it("blocks activating a tenant whose trial is unapproved or whose registration payment is pending", async () => {
+    const platformAdmin = await createPlatformAdminSession();
+    const pendingTrial = await setupTenant({ slug: "pending-trial", registrationNo: "KOP-PTRIAL" }, { entitled: false });
+    await db.tenant.update({
+      where: { id: pendingTrial.user.tenantId },
+      data: { isActive: false, trialRequestedAt: new Date(), trialApprovedAt: null }
+    });
+
+    const trialRes = await request(app())
+      .put(`/api/platform/tenants/${pendingTrial.user.tenantId}`)
+      .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
+      .send({ isActive: true });
+    expect(trialRes.status).toBe(409);
+
+    const pendingPay = await setupTenant({ slug: "pending-pay", registrationNo: "KOP-PPAY" });
+    const storedPendingPay = await db.tenant.update({
+      where: { id: pendingPay.user.tenantId },
+      data: { isActive: false },
+      select: { packageId: true }
+    });
+    await db.tenantSubscription.create({
+      data: {
+        tenantId: pendingPay.user.tenantId,
+        packageId: storedPendingPay.packageId!,
+        pricingVersion: 1,
+        billingCycle: "MONTHLY",
+        selectedFeatureKeys: [],
+        amountPerCycle: 1000000,
+        status: "PENDING_PAYMENT",
+        startsAt: new Date(),
+        createdVia: "REGISTRATION",
+        snapshot: {}
+      }
+    });
+
+    const payRes = await request(app())
+      .put(`/api/platform/tenants/${pendingPay.user.tenantId}`)
+      .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
+      .send({ isActive: true });
+    expect(payRes.status).toBe(409);
+  });
+
   it("404s for an unknown tenant", async () => {
     const platformAdmin = await createPlatformAdminSession();
     const res = await request(app())
@@ -221,7 +265,7 @@ describe("GET/POST/PUT/DELETE /api/platform/admins", () => {
       .set("Authorization", `Bearer ${platformAdmin.accessToken}`)
       .send(NEW_ADMIN);
     expect(created.status).toBe(201);
-    expect(created.body.data.isPlatformAdmin).toBe(true);
+    expect(created.body.data).toMatchObject({ isPlatformAdmin: true, tenantId: null, roleId: null });
     expect(created.body.data.passwordHash).toBeUndefined();
 
     const list = await request(app())

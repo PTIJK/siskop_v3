@@ -23,7 +23,7 @@ afterEach(() => { vi.clearAllMocks(); });
 describe("KOL loan list filters", () => {
   it.each([ALL_UNITS, "selected-unit"])("sends the KOL, active status and unit scope (%s) to the API", async (unitId) => {
     mocks.unit = unitId;
-    renderToString(<MemoryRouter initialEntries={["/loans?kolCategory=MACET&status=ACTIVE"]}><LoansDashboardPage /></MemoryRouter>);
+    renderToString(<MemoryRouter initialEntries={[`/loans?kolCategory=MACET&status=ACTIVE${unitId === ALL_UNITS ? "" : `&unitId=${encodeURIComponent(unitId)}`}`]}><LoansDashboardPage /></MemoryRouter>);
     const query = mocks.query.mock.calls.map(([options]) => options).find((options) => typeof options.queryKey[1] === "object");
     await query.queryFn();
     const params = new URL(mocks.page.mock.calls[0]![0], "https://example.test").searchParams;

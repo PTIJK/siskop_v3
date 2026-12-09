@@ -225,7 +225,7 @@ describe("GET /api/reports/portfolio/par/loans", () => {
 
 describe("GET /api/reports/portfolio/collection-efficiency", () => {
   async function installment(admin: Admin, loanId: string, seq: number, dueDate: string, due: number, paid: number) {
-    await db.loanInstallment.create({
+    return db.loanInstallment.create({
       data: {
         tenantId: admin.user.tenantId,
         loanId,
@@ -246,17 +246,20 @@ describe("GET /api/reports/portfolio/collection-efficiency", () => {
     const l1 = await db.loan.create({
       data: { tenantId: admin.user.tenantId, unitId: b.unit.id, memberId: b.member, loanConfigId: b.kur, principalAmount: 1000, totalAmount: 1000, termMonths: 3, monthlyPayment: 100, remainingAmount: 500 }
     });
-    // due in October: 1000 paid in full, 1000 half paid, 1000 unpaid; due in November (outside): ignored
-    await installment(admin, l1.id, 1, "2026-10-05", 1000, 1000);
-    await installment(admin, l1.id, 2, "2026-10-15", 1000, 500);
+    const first = await installment(admin, l1.id, 1, "2026-10-05", 1000, 1000);
+    const second = await installment(admin, l1.id, 2, "2026-10-15", 1000, 1000);
     await installment(admin, l1.id, 3, "2026-10-31", 1000, 0);
     await installment(admin, l1.id, 4, "2026-11-01", 1000, 0);
-    await db.loanPayment.create({
-      data: { tenantId: admin.user.tenantId, loanId: l1.id, amount: 1700, paidAt: new Date("2026-10-20T03:00:00Z"), createdBy: admin.user.id }
+    const payment = (amount: number, paidAt: string, installmentId: string, allocation: number) => db.loanPayment.create({
+      data: {
+        tenantId: admin.user.tenantId, loanId: l1.id, amount, paidAt: new Date(paidAt), createdBy: admin.user.id,
+        allocations: { create: { installmentId, principal: allocation * 0.8, interest: allocation * 0.2 } }
+      }
     });
-    await db.loanPayment.create({
-      data: { tenantId: admin.user.tenantId, loanId: l1.id, amount: 999, paidAt: new Date("2026-09-30T03:00:00Z"), createdBy: admin.user.id }
-    });
+    await payment(999, "2026-09-30T03:00:00Z", first.id, 100);
+    await payment(1700, "2026-10-31T16:59:59.999Z", first.id, 900);
+    await payment(500, "2026-10-20T03:00:00Z", second.id, 500);
+    await payment(500, "2026-10-31T17:00:00Z", second.id, 500);
 
     const res = await request(app())
       .get("/api/reports/portfolio/collection-efficiency")
@@ -270,8 +273,19 @@ describe("GET /api/reports/portfolio/collection-efficiency", () => {
       amountDue: "3000",
       paidOnDue: "1500",
       efficiency: "50",
-      cashCollected: "1700"
+      cashCollected: "2200",
+      unverifiedPayments: "0"
     });
+  });
+
+  it("flags amounts imported without dated payment allocations", async () => {
+    const admin = await setupTenant({}, { entitled: false });
+    const b = await book(admin);
+    const l = await loan(admin, { member: b.member, config: b.kur, unitId: b.unit.id, daysOverdue: 0, outstanding: 0 });
+    await installment(admin, l.id, 9, "2026-10-15", 100, 40);
+    const res = await request(app()).get("/api/reports/portfolio/collection-efficiency")
+      .query({ from: "2026-10-01", to: "2026-10-31" }).set(bearer(admin.accessToken)).expect(200);
+    expect(res.body.data).toMatchObject({ paidOnDue: "0", unverifiedPayments: "40", efficiency: null });
   });
 
   it("reports no efficiency when nothing fell due, and flags loans that have no schedule", async () => {

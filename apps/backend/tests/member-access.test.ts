@@ -51,7 +51,6 @@ async function member(slug: string, memberPassword: string | null = password) {
     data: {
       tenantId: tenant.id,
       memberId: `MEM-${slug}`,
-      accountNumber: `ACC-${slug}`,
       fullName: 'Test Member',
       nik,
       address: 'Preview',

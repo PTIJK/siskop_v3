@@ -23,8 +23,10 @@ test('shared dependencies select every consuming workspace', () => {
 
 test('documentation has no application checks; infrastructure selects its contracts', () => {
   assert.deepEqual(planChecks(['README.md']), { workspaces: [], commands: [] });
-  assert.deepEqual(planChecks(['infra/firebase/cloudbuild-release.yaml']).workspaces, []);
-  assert.equal(planChecks(['infra/firebase/cloudbuild-release.yaml', 'infra/firebase/verify-release.sh']).commands.length, 2);
+  assert.deepEqual(planChecks(['infra/hostinger/production/deploy.py', '.github/workflows/ci.yml']), {
+    workspaces: [],
+    commands: [['python3', '-m', 'unittest', 'discover', '-s', 'infra/hostinger/production', '-v']]
+  });
   assert.equal(planChecks(['scripts/pre-push.mjs', '.githooks/pre-push']).commands.length, 1);
 });
 

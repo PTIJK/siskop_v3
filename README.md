@@ -38,37 +38,9 @@ For coding and QA while your laptop is off, use the [Codex Cloud setup](docs/clo
 
 ## Deployment
 
-Merging to `main` starts the release. The pipeline automatically applies pending Prisma migrations on Contabo before switching to the new API version. If your PR changes the database schema, include the migration files in the PR.
+GitHub Actions builds and deploys NexKop to Hostinger when changes merge into `main`. The deployer takes a backup, applies pending Prisma migrations, and checks the new release before marking it live. Include migration files in PRs that change the database schema.
 
-```text
-┌────────────────────────────────────────┐
-│ Buka PR ke main                        │
-│ Tunggu GitHub CI lulus                 │
-└────────────────────────────────────────┘
-                    ↓
-┌────────────────────────────────────────┐
-│ Merge ke main                          │
-│ Cloud Build mulai otomatis             │
-└────────────────────────────────────────┘
-                    ↓
-┌────────────────────────────────────────┐
-│ Rilis di Contabo                       │
-│ Migrasi PostgreSQL dan ganti API       │
-└────────────────────────────────────────┘
-                    ↓
-┌────────────────────────────────────────┐
-│ Publikasi Firebase                     │
-│ Tenant dan anggota, lalu situs pusat   │
-└────────────────────────────────────────┘
-                    ↓
-┌────────────────────────────────────────┐
-│ Cek rilis live                         │
-│ Setelah build SUCCESS, cocokkan        │
-│ Build ID dan uji fitur                 │
-└────────────────────────────────────────┘
-```
-
-[Deployment guide](infra/firebase/CONTINUOUS-DEPLOYMENT.md) · [Archify SVG](docs/architecture/deployment-flow.svg) · [Interactive diagram](docs/architecture/deployment-flow.html)
+[Hostinger production runbook](infra/hostinger/production/README.md)
 
 ## Checks before pushing
 

@@ -1,4 +1,5 @@
 import { assertStaffMfa } from "../modules/auth/staff-mfa.js";
+import { assertLocalStaffAccess } from "../modules/auth/staff-password-activation.js";
 import { assertTrialWorkspaceAccess, liveBooksRequirement } from "../modules/onboarding/trial-access.js";
 import { selectionEnabled } from "../modules/tenant-access/config.js";
 import { forbidden } from "../lib/errors.js";
@@ -6,7 +7,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
-import { ErrorCode, type AuthClaims } from "@siskop/types";
+import { ErrorCode, type AuthClaims, type SessionClaims } from "@siskop/types";
 import { unauthorized as unauthorizedError } from "../lib/errors.js";
 import { assertWorkspaceTenant } from "../modules/tenant-domains/middleware.js";
 import { runWithRequestContext } from "../lib/request-context.js";
@@ -51,13 +52,18 @@ const permissionsSchema = z.object({
 
 const claimsSchema = z.object({
   userId: z.string().min(1),
-  tenantId: z.string().min(1),
+  tenantId: z.string().min(1).nullable(),
   role: z.enum(["super_admin", "tenant_admin", "accountant", "member"]),
-  unitIds: z.array(z.string().min(1)).min(1, "unitIds must not be empty"),
-  roleId: z.string().min(1),
+  unitIds: z.array(z.string().min(1)),
+  roleId: z.string().min(1).nullable(),
   firebaseMfa: z.boolean().optional(),
+  localPasswordVersion: z.number().int().positive().optional(),
   permissions: permissionsSchema
-});
+}).refine(({ role, unitIds }) => role === "super_admin" || unitIds.length > 0, {
+  path: ["unitIds"],
+  message: "unitIds must not be empty"
+}).refine(({ role, tenantId, roleId }) => (tenantId !== null && roleId !== null) ||
+  (role === "super_admin" && tenantId === null && roleId === null), { message: "Invalid workspace scope" });
 
 // Carrying unitIds in the token trades staleness for a saved permission lookup
 // on every request: a unit-access change takes up to JWT_EXPIRES_IN (15m) to
@@ -69,11 +75,11 @@ const claimsSchema = z.object({
 // trusting this claim. `unitIds` here is kept for the token's shape/audit
 // value only; nothing reads it for enforcement.
 
-export function signAccessToken(claims: AuthClaims, secret: string, expiresIn: string): string {
+export function signAccessToken(claims: SessionClaims, secret: string, expiresIn: string): string {
   return jwt.sign(claims, secret, { expiresIn } as jwt.SignOptions);
 }
 
-export function verifyAccessToken(token: string, secret: string): AuthClaims {
+export function verifyAccessToken(token: string, secret: string): SessionClaims {
   const decoded = jwt.verify(token, secret);
   const parsed = claimsSchema.safeParse(decoded);
   if (!parsed.success) {
@@ -83,12 +89,12 @@ export function verifyAccessToken(token: string, secret: string): AuthClaims {
     const detail = issue ? `${issue.path.join(".")}: ${issue.message}` : "unknown";
     throw new Error(`Invalid token claims: ${detail}`);
   }
-  return parsed.data;
+  return parsed.data as SessionClaims;
 }
 
 declare module "express-serve-static-core" {
   interface Request {
-    auth?: AuthClaims;
+    auth?: SessionClaims;
   }
 }
 
@@ -97,9 +103,15 @@ declare module "express-serve-static-core" {
  * mounted behind that middleware — throws (rather than returning undefined)
  * so call sites get a non-nullable `AuthClaims` without repeating the guard.
  */
-export function authClaims(req: Request): AuthClaims {
+export function sessionClaims(req: Request): SessionClaims {
   if (!req.auth) throw unauthorizedError();
   return req.auth;
+}
+
+export function authClaims(req: Request): AuthClaims {
+  const auth = sessionClaims(req);
+  if (auth.tenantId === null) throw forbidden("Workspace access required");
+  return auth;
 }
 
 function unauthorized(res: Response, message: string): void {
@@ -110,7 +122,7 @@ function unauthorized(res: Response, message: string): void {
   });
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
 
@@ -119,7 +131,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  let auth: AuthClaims;
+  let auth: SessionClaims;
   try {
     auth = verifyAccessToken(token, process.env.JWT_SECRET ?? "");
   } catch {
@@ -128,7 +140,8 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 
   try {
-    assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
+    if (auth.localPasswordVersion) await assertLocalStaffAccess(auth.userId, auth.tenantId, auth.localPasswordVersion, auth.firebaseMfa === true);
+    await assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
     req.auth = auth;
   } catch (error) {
     next(error);
@@ -158,6 +171,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
           next();
           return;
         }
+        if (auth.tenantId === null) throw forbidden("Workspace access required");
         const books = liveBooksRequirement(req.method, req.originalUrl, auth.permissions.config.update === true && req.body?.entryType === "PENYESUAIAN");
         void assertTrialWorkspaceAccess(auth.tenantId, books).then(() => next()).catch(next);
       } catch (error) {

@@ -89,6 +89,7 @@ export function DepositWithdrawFlow() {
   const [member, setMember] = useState<FlowMember | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [digits, setDigits] = useState("");
+  const [cashAtTeller, setCashAtTeller] = useState(false);
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -138,6 +139,7 @@ export function DepositWithdrawFlow() {
 
   function changeMode(next: FlowMode) {
     setMode(next);
+    setCashAtTeller(false);
     if (member) setAccountId(defaultAccountId(member.accounts, next));
   }
 
@@ -147,6 +149,7 @@ export function DepositWithdrawFlow() {
     setAccountId(null);
     setDigits("");
     setNote("");
+    setCashAtTeller(false);
     setShowNote(false);
     setPostError("");
     setReviewOpen(false);
@@ -159,6 +162,7 @@ export function DepositWithdrawFlow() {
     try {
       const tx = await apiPost<SavingTransaction>(`/savings/${account.id}/${mode === "setor" ? "deposit" : "withdraw"}`, {
         amount: Number(digits),
+        cashAtTeller,
         note: note.trim() || undefined
       });
       // The receipt shows the balance the server reports; fall back to "unknown" rather than guessing.
@@ -171,6 +175,7 @@ export function DepositWithdrawFlow() {
       }
       void queryClient.invalidateQueries({ queryKey: ["savings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
       setReceipt({
         mode,
         transactionId: tx.id,
@@ -389,6 +394,10 @@ export function DepositWithdrawFlow() {
               </div>
             </dl>
           )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={cashAtTeller} disabled={posting} onChange={event => setCashAtTeller(event.target.checked)} />
+            Tunai di kas teller
+          </label>
           <p className="text-[12.5px] text-muted-foreground">
             Setelah diposting, transaksi langsung tercatat di rekening anggota dan jurnal, dan tidak bisa diubah dari layar ini. Jika ada yang salah, hubungi manajer untuk koreksi.
           </p>

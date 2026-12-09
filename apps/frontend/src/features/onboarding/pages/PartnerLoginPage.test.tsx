@@ -48,7 +48,7 @@ it("supports password recovery without a partner session", async () => {
   await submit("reset");
   expect(mocks.reset).toHaveBeenCalledWith("mitra@example.com");
   expect(mocks.api).not.toHaveBeenCalled();
-  expect(JSON.stringify(view.toJSON())).toContain("tautan atur ulang");
+  expect(view.root.findByProps({ role: "status" }).children.join("")).toContain("Tautan atur ulang kata sandi");
 });
 it("supports Google login with the existing authenticator flow", async () => {
   act(() => { view.root.findAllByType("input").find(n => n.props.value === "google")!.props.onChange(); });

@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { FormError } from "@/components/shared/FormError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -124,10 +125,10 @@ export function PartnerFormDialog({ partner, onClose, onSaved }: { partner: Refe
           {input("months", "Masa komisi, bulan (kosong = standar)")}
           {editing && (
             <Row id="pf-status" label="Status">
-              <select id="pf-status" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.status} onChange={(e) => set("status", e.target.value as PartnerEditForm["status"])}>
+              <NativeSelect id="pf-status" value={form.status} onChange={(e) => set("status", e.target.value as PartnerEditForm["status"])}>
                 <option value="ACTIVE">Aktif</option>
                 <option value="SUSPENDED">Ditangguhkan</option>
-              </select>
+              </NativeSelect>
             </Row>
           )}
           <Row id="pf-notes" label="Catatan" wide>
@@ -468,14 +469,14 @@ export function AssignPartnerDialog({ tenantId, tenantName, onClose }: { tenantI
         </DialogHeader>
         <div className="space-y-3">
           <Row id="as-partner" label="Mitra *">
-            <select id="as-partner" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+            <NativeSelect id="as-partner" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
               <option value="">{partners.isPending ? "Memuat…" : "Pilih mitra"}</option>
               {(partners.data ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · {displayReferralCode(p.code)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Row>
           <Row id="as-reason" label="Alasan *">
             <Input id="as-reason" value={reason} onChange={(e) => setReason(e.target.value)} />

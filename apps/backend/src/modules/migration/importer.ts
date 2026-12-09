@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { MigrationOpeningLine } from "@siskop/types";
 import type { TxClient } from "../../lib/db.js";
-import { generateAccountNumbers } from "../../lib/id-generator.js";
+import { generateMemberIds } from "../../lib/id-generator.js";
 import { buildSchedule } from "../../lib/installment-schedule.js";
 import { createJournalEntry, postLoanDisbursement, postSavingTransaction } from "../../lib/journal.js";
 import { loadOperatingCalendar, parseDateKey } from "../../lib/operating-calendar.js";
@@ -14,7 +14,7 @@ import { accountIndex, targetNet } from "./validate.js";
 
 export interface MigrationContext {
   /** New tenant: user fields for the first admin (id, email, passwordHash, ...). Preview passes a local stub. Omit when `target` is set. */
-  identity?: { id: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
+  identity?: { id: string; identityId?: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
   /** Existing, empty tenant to load into: no tenant, admin or COA is created. `adminUserId` is one of its own users (rows need a createdBy). */
   target?: { tenantId: string; adminUserId: string };
   requestId: string;
@@ -91,7 +91,6 @@ export async function runMigration(tx: TxClient, data: ParsedData, ctx: Migratio
     const superAdmin = roles.find((r) => r.name === "Super Admin")!;
     adminId = (await tx.user.create({ data: { tenantId, roleId: superAdmin.id, name: k.adminName, ...ctx.identity } })).id;
   }
-  const slugUpper = slug.toUpperCase();
   const defaultUnitId = unitIds.get(data.units[0]!.unitCode)!;
   const unitOf = (code?: string) => (code ? unitIds.get(code)! : defaultUnitId);
 
@@ -139,16 +138,14 @@ export async function runMigration(tx: TxClient, data: ParsedData, ctx: Migratio
   // generateStandardCoa may add accounts (unit-gated); refresh the code -> id map.
   for (const a of await tx.account.findMany({ where: { tenantId }, select: { id: true, code: true } })) byCode.set(a.code, a.id);
 
-  // 4. Members. memberId is numbered in memory: generateMemberId counts rows in the DB per call.
-  const yyyymm = `${cutoff.getUTCFullYear()}${String(cutoff.getUTCMonth() + 1).padStart(2, "0")}`;
-  const accountNumbers = await generateAccountNumbers(tx, data.members.length);
+  // Reserve the whole member ID range for this cutoff month before inserting the first chunk.
+  const assignedMemberIds = await generateMemberIds(tenantId, slug, tx, data.members.length, cutoff);
   const memberIds = new Map<string, string>();
   for (const [ci, chunk] of chunks(data.members).entries()) {
     const created = await tx.member.createManyAndReturn({
       data: chunk.map((m, i) => ({
         tenantId,
-        memberId: `KOP-${slugUpper}-${yyyymm}-${String(ci * 1000 + i + 1).padStart(4, "0")}`,
-        accountNumber: accountNumbers[ci * 1000 + i]!,
+        memberId: assignedMemberIds[ci * 1000 + i]!,
         fullName: m.fullName,
         nik: m.nik,
         address: m.address,

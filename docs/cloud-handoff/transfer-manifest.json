@@ -1,0 +1,1118 @@
+{
+  "sourceHead": "c32dd14a1dfb6f495ddb2f536e33ba5c2d9152b4",
+  "cloudBaseline": "82e08bf906a7f210e3297eecc1940f2d281cf6ed",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "copied",
+      "destination": ".github/workflows/ci.yml",
+      "sha256": "a81ca8b317366271464489631c34d4bcc2d4fcd5851496ad02cd65f7415d25fd"
+    },
+    {
+      "path": "README.md",
+      "action": "copied",
+      "destination": "README.md",
+      "sha256": "0738d384fff35fafd4e31141fe023a8088c36fc08524094f855758d668c2bbbb"
+    },
+    {
+      "path": "apps/backend/prisma/migrations/20261202090000_trial_approval/migration.sql",
+      "action": "copied",
+      "destination": "apps/backend/prisma/migrations/20261202090000_trial_approval/migration.sql",
+      "sha256": "f43a055a691607206e96d04e40835d597559a950618a8008b3992509a6de1eda"
+    },
+    {
+      "path": "apps/backend/prisma/migrations/20261202091000_setup_completion/migration.sql",
+      "action": "copied",
+      "destination": "apps/backend/prisma/migrations/20261202091000_setup_completion/migration.sql",
+      "sha256": "ed19b34494b5a9235c4c3932a584bfa0022db73bb2fe0dcb8425e93e91b1250c"
+    },
+    {
+      "path": "apps/backend/prisma/migrations/20261203090000_jatim_cooperative_verification/migration.sql",
+      "action": "copied",
+      "destination": "apps/backend/prisma/migrations/20261203090000_jatim_cooperative_verification/migration.sql",
+      "sha256": "abd769810292325c72879165abfe73eac56818e3e89f3e58304d88b71a1b02d8"
+    },
+    {
+      "path": "apps/backend/prisma/migrations/20261203130000_trial_upload_cleanup/migration.sql",
+      "action": "copied",
+      "destination": "apps/backend/prisma/migrations/20261203130000_trial_upload_cleanup/migration.sql",
+      "sha256": "7b3d5a0ec499de66218e70c3813b55103e716472fe20bb970b315173ae6c4284"
+    },
+    {
+      "path": "apps/backend/prisma/schema.prisma",
+      "action": "copied",
+      "destination": "apps/backend/prisma/schema.prisma",
+      "sha256": "a0d4698352bfc96933ddba2991fcc73a89b4032a0b6082fc0c5c07e9037bafe8"
+    },
+    {
+      "path": "apps/backend/scripts/seed-cloud-qa.ts",
+      "action": "copied",
+      "destination": "apps/backend/scripts/seed-cloud-qa.ts",
+      "sha256": "71844ee5f0feade6ddd615f7e6ad7c084842f2479a45f8aa44a6cf81f42754ac"
+    },
+    {
+      "path": "apps/backend/src/lib/coaTemplate.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/coaTemplate.ts",
+      "sha256": "7e674b16216b3e69183acd4df5fea11487f7228c46589eb537ccd90d0e39d290"
+    },
+    {
+      "path": "apps/backend/src/lib/payments/confirm.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/payments/confirm.ts",
+      "sha256": "c097a97b5bb55896ddf11a8d9e1a8b07a096fdc6b0a38ffa5668d6792b386381"
+    },
+    {
+      "path": "apps/backend/src/lib/payments/emails.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/payments/emails.ts",
+      "sha256": "68cfc6bb22923b76fb26f0853967cc2911530cf9580520534142f11af914b573"
+    },
+    {
+      "path": "apps/backend/src/lib/pricing/entitlements.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/pricing/entitlements.ts",
+      "sha256": "ecc5131f84bce6ae339e824f9ff21ae15d112c23b9eea093e166ce71eb9266a4"
+    },
+    {
+      "path": "apps/backend/src/lib/referrals/code.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/referrals/code.ts",
+      "sha256": "e10657eefed8b4a8776b6c28e572c175ffd7d428fadc8ff8a7b8f87d65561633"
+    },
+    {
+      "path": "apps/backend/src/lib/referrals/emails.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/referrals/emails.ts",
+      "sha256": "5cce06f02d7d418b91ee5a5bd1146e4f1d76ea4cda3972a8ac4fbf14127edc2a"
+    },
+    {
+      "path": "apps/backend/src/lib/upload-storage.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/lib/upload-storage.ts",
+      "sha256": "78d14f0d4d6a2baf8ada0eed1900d37f57334f704711029843e489f1b158779f"
+    },
+    {
+      "path": "apps/backend/src/middleware/auth.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/middleware/auth.ts",
+      "sha256": "3b77a6e0ac72d11a05e4394507e3bd70bb3da1afee4e6645fa07dd63302e6350"
+    },
+    {
+      "path": "apps/backend/src/middleware/member-auth.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/middleware/member-auth.ts",
+      "sha256": "4e873d1355d6590330ff1916fcaf4e508245e0178effd6c3ad985d1558282b7a"
+    },
+    {
+      "path": "apps/backend/src/modules/billing/admin-service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/billing/admin-service.ts",
+      "sha256": "93238b723eb417c40af9c8be49398f0c875e416b269ecb07d6a0aa72070eff81"
+    },
+    {
+      "path": "apps/backend/src/modules/billing/jobs.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/billing/jobs.ts",
+      "sha256": "423c089155713d919032fed7b98ef287ab55b539681dac42dae7392f096071f1"
+    },
+    {
+      "path": "apps/backend/src/modules/config/routes.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/config/routes.ts",
+      "sha256": "2ebc4b3601880e71e27d097357930772cd3e70afcfa918cf7466821c99d10e08"
+    },
+    {
+      "path": "apps/backend/src/modules/config/schema.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/config/schema.ts",
+      "sha256": "bb35389546417c9f02e9d349ca339ee0052724f2f0889af833c69d9a3a094cd4"
+    },
+    {
+      "path": "apps/backend/src/modules/config/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/config/service.ts",
+      "sha256": "04d61250fbcf7cf1ddc1232eca478de860415b3179cc4062f1e7af9ec72f2f93"
+    },
+    {
+      "path": "apps/backend/src/modules/config/workspace-setup.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/config/workspace-setup.ts",
+      "sha256": "65f965091610092c87bbd1a9035c9c38adfa315af9d8e7587f658d600a54d3d9"
+    },
+    {
+      "path": "apps/backend/src/modules/dashboard/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/dashboard/service.ts",
+      "sha256": "a99389352060ae88b201d7492316159ab79cd6214ac32d45e86f45becd76fad2"
+    },
+    {
+      "path": "apps/backend/src/modules/loans/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/loans/service.ts",
+      "sha256": "ed196b1200829dae29f4bee0bf5fa19ef5ca0a99c1556da5d7042fb3a91851d2"
+    },
+    {
+      "path": "apps/backend/src/modules/migration/excel-apply-plan.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/migration/excel-apply-plan.ts",
+      "sha256": "451cbcf79cda730aefc20de661cb1e99026388f8b2f33e02f09e0e1019487f60"
+    },
+    {
+      "path": "apps/backend/src/modules/migration/excel-apply-routes.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/migration/excel-apply-routes.ts",
+      "sha256": "4d6b47a7ba67e3ffab02fb5d90f3839d885c48069785a390f72d1288d9758e0d"
+    },
+    {
+      "path": "apps/backend/src/modules/migration/excel-draft-routes.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/migration/excel-draft-routes.ts",
+      "sha256": "8345b3c4ebeb39a9d21a2cafc523bfaf5d20995d133ceb5efb0f1295c7817ee7"
+    },
+    {
+      "path": "apps/backend/src/modules/migration/template.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/migration/template.ts",
+      "sha256": "d9df421c1fac4ce77e1ee3c04adfe04ee7779036e19597075d0008bd7ed6f28f"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/cookie.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/cookie.ts",
+      "sha256": "335b70d8efdae11415f51b81d817cd336c8ebc65951ef3d12d29f9a2931487c6"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/data/jatim-cooperatives.json",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/data/jatim-cooperatives.json",
+      "sha256": "366bb34918dc9129b8cd9f24f6acd9cc075440ad2af52bf9cd61a98689be8713"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/invoice-email.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/invoice-email.ts",
+      "sha256": "0e2dc7f10435c2ef6e782eec9d5daf9183155679572e98f30d42d5c90471f2af"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/ods.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/ods.ts",
+      "sha256": "05380d01347026e7660375f3dfceab8a154fe8d86326afebe467b2edb7e5f305"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/resend.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/resend.ts",
+      "sha256": "887e2f0953990e08b8172c42ee523caba22a154fc25940c2c0b9682ce772d367"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/routes.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/routes.ts",
+      "sha256": "f9d8d77be1c14bff71a23248e444d00af01f386a68f01f8c7d14f0a4ccb5a0e5"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/schema.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/schema.ts",
+      "sha256": "a29a95b5f883e6ca572f88e6f4e6c2577f5569a09687da92321d65ab0b6f541b"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/service.ts",
+      "sha256": "13585d6945d199d9e362bfb5c5d90de74de96088fcfe755bda51bd89a1f8fd18"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/trial-access.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/trial-access.ts",
+      "sha256": "d1bcb4f79c1fe57c1e7ad715ac3f58aea70ddc75fdc3016c9fc683312b71cd70"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/trial-email.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/trial-email.ts",
+      "sha256": "f4e8bc77834d257f1316051a3969e80a17037e2311e5270dc2ea46ec2ae938fb"
+    },
+    {
+      "path": "apps/backend/src/modules/onboarding/trial.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/onboarding/trial.ts",
+      "sha256": "7cd6ae52a77ef42883fbd2f4e5b1bb91493e502ea8db3551f4da1dbc5b790b86"
+    },
+    {
+      "path": "apps/backend/src/modules/platform/routes.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/platform/routes.ts",
+      "sha256": "4329f087c8b6ae5bbd620c4eb8a495d860c33c736a8e0a639fdd4fe481d7cff0"
+    },
+    {
+      "path": "apps/backend/src/modules/pricing-admin/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/pricing-admin/service.ts",
+      "sha256": "74d2bfe2fe2de8e22a888094d24a8687ffb2abd6facf4bda373343e183ee81f3"
+    },
+    {
+      "path": "apps/backend/src/modules/referrals/admin-service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/referrals/admin-service.ts",
+      "sha256": "609a7224231635d070c9387a5abeb03e466cd60e490fc557cd698cf4f0091a92"
+    },
+    {
+      "path": "apps/backend/src/modules/referrals/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/referrals/service.ts",
+      "sha256": "a62a86bb331d3920fb08b6645f2ec07098a95bd8991fef56493d5b71b33f0092"
+    },
+    {
+      "path": "apps/backend/src/modules/savings/service.ts",
+      "action": "copied",
+      "destination": "apps/backend/src/modules/savings/service.ts",
+      "sha256": "599ade58ec8f9738fc5f573f484cec1295dd87f00979cc2706c50703f92d8c76"
+    },
+    {
+      "path": "apps/backend/tests/auth-middleware.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/auth-middleware.test.ts",
+      "sha256": "469ef60d708f55da3962e751062b102a7a11f9f79624eb15d92d99151be8421e"
+    },
+    {
+      "path": "apps/backend/tests/collections.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/collections.test.ts",
+      "sha256": "3226fe49da2357ff71914d0e4546df5fc6eedcaf45c1710cd69ea68f437395ea"
+    },
+    {
+      "path": "apps/backend/tests/collector-routing.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/collector-routing.test.ts",
+      "sha256": "d75778ac8228af69fdbd765cc7fb89eda68ecc009f104f553bbbea15b95ff355"
+    },
+    {
+      "path": "apps/backend/tests/config.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/config.test.ts",
+      "sha256": "379e482f1cd2e6c1c3e66bdef8fadcc9d662045d431035ab688042d7c5116e8c"
+    },
+    {
+      "path": "apps/backend/tests/dashboard-insights.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/dashboard-insights.test.ts",
+      "sha256": "737b70259cdf2e7b3526c7acc9b72bd190694dc4266a46ae1cb467d65eae546a"
+    },
+    {
+      "path": "apps/backend/tests/dashboard-pasar.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/dashboard-pasar.test.ts",
+      "sha256": "faf7b2c11b0ebc8b885fb5a11d7ce08e746d420752e5bab345cd86e02ae40342"
+    },
+    {
+      "path": "apps/backend/tests/dashboard.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/dashboard.test.ts",
+      "sha256": "d19b80a7b5055d09b87008d3c08d1f3019abd7939cb58539681835e6e03f710d"
+    },
+    {
+      "path": "apps/backend/tests/excel-apply-routes.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/excel-apply-routes.test.ts",
+      "sha256": "fed9213fb9de2cd030abcfa3e6aaa3c6e2955ac07215da47cf8af4c0c95b6106"
+    },
+    {
+      "path": "apps/backend/tests/excel-draft-routes.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/excel-draft-routes.test.ts",
+      "sha256": "f1892c3d9b61ddc5e457f274d5815cdeb0234775ee7b44b10ae9ffee21654b85"
+    },
+    {
+      "path": "apps/backend/tests/excel-draft.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/excel-draft.test.ts",
+      "sha256": "6e8b394f48014811ded4dc84f43bb9fea6ab30fdb1dc1064dcf0c2057154e0b8"
+    },
+    {
+      "path": "apps/backend/tests/first-transaction-mapping.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/first-transaction-mapping.test.ts",
+      "sha256": "f4f1dc410a25eb6610d5f3c3365e2c8491daf65b265d64a94ceee53e6095d332"
+    },
+    {
+      "path": "apps/backend/tests/helpers.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/helpers.ts",
+      "sha256": "6624cc837b3893f3430b0ae13d35be1e55f89548409b3acf6c4321e234a3a7b3"
+    },
+    {
+      "path": "apps/backend/tests/kopkar-rat-archive.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/kopkar-rat-archive.test.ts",
+      "sha256": "23615236851359ebbffd62b89055e34f2ab866e32558a5eac999b350bdcced86"
+    },
+    {
+      "path": "apps/backend/tests/ksu-consolidation.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/ksu-consolidation.test.ts",
+      "sha256": "6105ce8ce9679a084a542504cb0c1b0523062656ec01e99c2041dfa067f373f7"
+    },
+    {
+      "path": "apps/backend/tests/ksu-member-statement.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/ksu-member-statement.test.ts",
+      "sha256": "074ef941ab5a0a3cdb3708b4c3f69d13379cd66a069f80105e5957dae036e2ae"
+    },
+    {
+      "path": "apps/backend/tests/ksu.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/ksu.test.ts",
+      "sha256": "a2d68210535acd721438c3324eb4411395e8b52a71aecfd4d63ca9cb848b0a48"
+    },
+    {
+      "path": "apps/backend/tests/loans-installment.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/loans-installment.test.ts",
+      "sha256": "aa26778f753716661cb3303abbda6e7fea8e58344003501e885d3ba19191488f"
+    },
+    {
+      "path": "apps/backend/tests/loans.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/loans.test.ts",
+      "sha256": "a26750a58ad1545f20a65f343b0e05b08a19e79ba9cf1fa73cd09b3dffac36c8"
+    },
+    {
+      "path": "apps/backend/tests/onboarding-links-trial.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/onboarding-links-trial.test.ts",
+      "sha256": "09ee76b79afebbc620f3f626b39bdb10cfee897151ee6d2d19da8cfda55e3c13"
+    },
+    {
+      "path": "apps/backend/tests/onboarding-ods.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/onboarding-ods.test.ts",
+      "sha256": "c5f74d3d3be1c7677ee4615bffa1eafdaf255c4654af161b90b505a04b974c9c"
+    },
+    {
+      "path": "apps/backend/tests/payments.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/payments.test.ts",
+      "sha256": "ec92c4c1f262c1a1c8c3f87fed7667150fcb309d1c7d932b1d5544fbc054e5d8"
+    },
+    {
+      "path": "apps/backend/tests/pricing-admin.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/pricing-admin.test.ts",
+      "sha256": "e47bfd15ff9b5f1ab38a6553d7ecf37c9d2420b1f6a25035b65105ad0fbfee07"
+    },
+    {
+      "path": "apps/backend/tests/quota.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/quota.test.ts",
+      "sha256": "1fcfbe0b546b947dcc64edefd89e5ecc7d7b4b873c332c959a81d263a4deba7f"
+    },
+    {
+      "path": "apps/backend/tests/referral-admin.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/referral-admin.test.ts",
+      "sha256": "45e80ae512ebed7e7a9604de981ca3d0255f2f6f3ec0dbefc390ddb6fbeb6f09"
+    },
+    {
+      "path": "apps/backend/tests/referral-attribution.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/referral-attribution.test.ts",
+      "sha256": "7f1e8cf5148c74f7856fb1db66ea87ca2c4ed41f077f997a362a1a5096f1d25f"
+    },
+    {
+      "path": "apps/backend/tests/referral-code.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/referral-code.test.ts",
+      "sha256": "3e789307ae45ffb3439463916afbba1dfe2f48f8b99a90d4bc68f58738a425cd"
+    },
+    {
+      "path": "apps/backend/tests/referral-partners.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/referral-partners.test.ts",
+      "sha256": "7b66856b3e71a15ad725ada2c9e9e24e44a847c0df8534e4887522d9822821ac"
+    },
+    {
+      "path": "apps/backend/tests/registration.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/registration.test.ts",
+      "sha256": "023663900f9b4bd913fdf2102fbd32faad8426c16f9fbe24fb087f0f3ca2aec6"
+    },
+    {
+      "path": "apps/backend/tests/reports-pasar.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/reports-pasar.test.ts",
+      "sha256": "8835f6651efa835f62e09c9001742069c307377e0da41033ff3543409a8bd26f"
+    },
+    {
+      "path": "apps/backend/tests/resend-contact.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/resend-contact.test.ts",
+      "sha256": "421a0fc60d4974f817f2b0b0784bb69110b6ad5ff3296365a06b2d94dfcd1864"
+    },
+    {
+      "path": "apps/backend/tests/scheduler.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/scheduler.test.ts",
+      "sha256": "871ded0e37ee45ca3857e31267df9b3273686e6eded7262dcc4155e6fea380ac"
+    },
+    {
+      "path": "apps/backend/tests/toko-accounting.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/toko-accounting.test.ts",
+      "sha256": "58065cb2a9591338a6dd01e16124b91ce1738ee1037fc1263f116fdb84cacae7"
+    },
+    {
+      "path": "apps/backend/tests/trial-access.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/trial-access.test.ts",
+      "sha256": "4c04be922b5a7b71c9bb62d56cf147d7d2c7c88517f45a31cb78255cb93793cd"
+    },
+    {
+      "path": "apps/backend/tests/trial-purge.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/trial-purge.test.ts",
+      "sha256": "2b3a2f60b2a46fe1e41f6fd4cf88421dd740e6306e6d574863b3469a25aabbd4"
+    },
+    {
+      "path": "apps/backend/tests/upload-storage.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/upload-storage.test.ts",
+      "sha256": "bcd9e650360d01ab2786a502b27446128aeff4023f929e351c14f27a5e85eaeb"
+    },
+    {
+      "path": "apps/backend/tests/workspace-setup.test.ts",
+      "action": "copied",
+      "destination": "apps/backend/tests/workspace-setup.test.ts",
+      "sha256": "65d9984b16bfe667fdf3599b1865ba98001b7d8439aeb87c3fc1f7b7109b207e"
+    },
+    {
+      "path": "apps/frontend/package.json",
+      "action": "copied",
+      "destination": "apps/frontend/package.json",
+      "sha256": "b6147507ff1892777d89b75616d329935102b2db9c9449ac7406dc241c2748ec"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/AppLayout.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/AppLayout.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/components/layout/AppLayout.tsx",
+      "sha256": "6ff12719ff3e18f364864d96e1c1f9a5bcf738921682f6062e3dcb439de7e51e"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/BrandStyle.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/components/layout/BrandStyle.tsx",
+      "sha256": "dcb2e9be04d33e0095a81795de64617b44451b63331113039b25c96616d358e2"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/SetupFinishing.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/components/layout/SetupFinishing.tsx",
+      "sha256": "4ac3c5d5d2c0a375dee53b7cd7151728d505e7b3cad61f685522d666802e5944"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/SetupTimeline.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/layout/nav.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/primitives.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/reports/compare.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/reports/exportPath.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/shared/HelpHint.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/shared/directory-pagination.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/components/ui/layers.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/README.md",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/README.md",
+      "sha256": "2c8daf37776d54b2dbec53221b5abad4eea72a5ff465117cd2a018df2fad6bd7"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/components/DocumentAutofill.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/components/DocumentAutofill.tsx",
+      "sha256": "51bc4b6edc7fb8bcb638df7a38f64ddcad86e6b09c88f3fd4781e61151ff08b4"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/components/LandingPackageCard.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/components/LandingPackageCard.tsx",
+      "sha256": "4de8607686ff7168a67df205e3e307d5cb19b5a1187ec5bc2289e18bcab2b1f4"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/components/MarketingShell.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/components/MarketingShell.tsx",
+      "sha256": "bfbe62e8b67425743740591a60ddc6eece11a50d8483eb23f5f1c7a65de147c0"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/document-autofill.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/document-autofill.ts",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/document-autofill.ts",
+      "sha256": "ed03e851c823bcd11b5cd3e0dcd9a8c58c197160de11c6d10dec3230f1308485"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/landing.css",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/landing.css",
+      "sha256": "0f73072166ca32f32f035a43d6e65faa6dc46729efa572865e349f1f5816010d"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/pages/AuthPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/pages/AuthPage.tsx",
+      "sha256": "7f3ec0c86a352289f11f690ebf5f340e484286046b0dfad0ed531e7c00edf6b3"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/pages/LandingPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/pages/LandingPage.tsx",
+      "sha256": "4847e7acc4ad85cbaf9fa2e63084b4c26ce1bce8ed515149aa4941d3be43af43"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/pages/PartnerPages.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/pages/PartnerPages.tsx",
+      "sha256": "ca02eb45cc719ab38158e7f9fb860deba28702cad1f6c8dd8a23a03688f205d2"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/pages/RegisterPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/pages/RegisterPage.tsx",
+      "sha256": "6b7601509fd01bbbd49a7e109b31de2f706467bb888908f1b554395022648483"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/pages/StatusPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/pages/StatusPage.tsx",
+      "sha256": "43acd50acad2752c5395475aaf7b3ea9cf4248516b34d763444807212389c467"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/partner.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/registration-image-reader.ts",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/registration-image-reader.ts",
+      "sha256": "9cab352953e406d34b7e54c3fe05991414beb3aafb4de7f7da9b5aaaf0b0434f"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/registration.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/registration.ts",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/registration.ts",
+      "sha256": "9fb19aa1001b4f6b31e6957b539d526d46be0e3f82bd3bebccc1f4cc463f4d69"
+    },
+    {
+      "path": "apps/frontend/src/features/onboarding/styles.css",
+      "action": "copied",
+      "destination": "apps/frontend/src/features/onboarding/styles.css",
+      "sha256": "ad2c5870a747cf4b927e26a91fc3ffe6c1bcc559d3b99f8153590096288a432c"
+    },
+    {
+      "path": "apps/frontend/src/lib/aiSuggestions.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/analytics.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/brand.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/entitlements.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/format-nik.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/format-ringkas.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/format.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/money-input.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/token-contrast.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/lib/unit.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/AccountMappingsTab.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/AccountMappingsTab.tsx",
+      "sha256": "aae243d6518b547322ef05a3f5b61ce786c24a082be8922a7d26c54bf6bef1aa"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/ExcelApplyPanel.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/ExcelApplyPanel.tsx",
+      "sha256": "bd6e053d246890ec58e0e961c85626290e5afd5cdfac1a6c7f1617e78ac7cd1b"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/ExcelImportPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/ExcelImportPage.tsx",
+      "sha256": "a36129c028304670698206b41f304db7b479eaca4687748567ef1a9bc3ec3e60"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/LoanConfigsTab.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/LoanConfigsTab.tsx",
+      "sha256": "dff8849d695da6ae4f6967788ab7d6f129143ce839b4db21e485c515eef9d217"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/OperatingCalendarTab.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/OperatingCalendarTab.tsx",
+      "sha256": "0a2ffd5138718eadaa8abd89226d0870e80d20e4dece520c0eb4c045fcf4cf5f"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/SavingConfigsTab.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/SavingConfigsTab.tsx",
+      "sha256": "f1fdfb2f0fa1cac0b8fb5d5ab44eb347fb6cf6a948c78a27aff592ed0ec44b24"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/SubscriptionPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/SubscriptionPage.tsx",
+      "sha256": "fe1bae934555d9ac9d1cf6e458e53ec9d1707b1e7132211a531969d4f978f1ba"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/UnpostedJournalBanner.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/UnpostedJournalBanner.tsx",
+      "sha256": "b234aa554eaf4b96a575174f32d8907626074b5474916e38450ffa6014b9e7f8"
+    },
+    {
+      "path": "apps/frontend/src/pages/config/UsersTab.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/config/UsersTab.tsx",
+      "sha256": "31b1105e7c6ede5e7cb929499ef3eb04539553db3ec2de27b9c979672165d4b3"
+    },
+    {
+      "path": "apps/frontend/src/pages/dashboard/DashboardPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/dashboard/DashboardPage.tsx",
+      "sha256": "4f97174b2cd1fbad71beefe06f84dde2baaad88bc6ce5c5503ab8a6ecef18f89"
+    },
+    {
+      "path": "apps/frontend/src/pages/dashboard/attention.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/journal/journalForm.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/loans/LoanDetailPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/loans/LoanDetailPage.tsx",
+      "sha256": "579d707d3bbc28b8cfb80a17269b6e26ef8c4c496b63ced8231d7268a46594a6"
+    },
+    {
+      "path": "apps/frontend/src/pages/loans/NewLoanPage.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/loans/NewLoanPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/loans/NewLoanPage.tsx",
+      "sha256": "57b6e7b51579ff4e23968fa7a8b0aee7606ee439c1a2a931cbc230058872e0e8"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/PlatformPartnerDetailPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/PlatformPartnerDetailPage.tsx",
+      "sha256": "9968336f8c28874b0483e532847590a8482f069782cac62e1458d516fd570f8c"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/PlatformPartnersPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/PlatformPartnersPage.tsx",
+      "sha256": "a6b521c50a6cbe167e12e60120e27cbb75ec6e630ac47fc06613db5eb2bf99f4"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/PlatformTenantsPage.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/PlatformTenantsPage.tsx",
+      "sha256": "994249c8b17a0ac8e0b2105d9d7d7ed5278ed0e839f5dea619ab8e1aa4f4c4b7"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/TrialApprovals.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/TrialApprovals.tsx",
+      "sha256": "a5cdd8b57f46e5a460e60e4ebbf851c8d58b0661191e4ec40391d171ad452ae5"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/dashboard/dashboardView.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/invoices/invoiceAdmin.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/migration/destination.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/migration/issues.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/migration/tenants.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/partners/PartnerDialogs.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/partners/PartnerDialogs.tsx",
+      "sha256": "e09031f0a5fc07fbc882c42be945be5b65cd3368611cbc7087064128ea101351"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/partners/helpers.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/partners/helpers.ts",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/platform/partners/helpers.ts",
+      "sha256": "0ad0e476a872e6a2679252e9f728dccbbfc6e4243da5c2051055681a15527f12"
+    },
+    {
+      "path": "apps/frontend/src/pages/platform/pricing/pricingAdmin.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/reports/accounting/drilldown.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/reports/accounting/hierarchy.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/reports/regulatory/MobileShuDistribusiTab.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/reports/regulatory/ShuDistribusiTab.test.tsx",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/reports/regulatory/period.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/pages/savings/OpenAccountForm.tsx",
+      "action": "copied",
+      "destination": "apps/frontend/src/pages/savings/OpenAccountForm.tsx",
+      "sha256": "fde03f3a65beacdc16605310a823e58f80a76afe8305fb23d3831bb7c4d1eed0"
+    },
+    {
+      "path": "apps/frontend/src/pages/savings/saving-flow.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/seo/content.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/seo/content.ts",
+      "action": "copied",
+      "destination": "apps/frontend/src/seo/content.ts",
+      "sha256": "4fe5ddb56375e44fe3fc9b14dec04c37e04070dd421daec3e71a28ae59aeb441"
+    },
+    {
+      "path": "apps/frontend/src/seo/files.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/frontend/src/seo/jsonld.test.ts",
+      "action": "deleted"
+    },
+    {
+      "path": "apps/mobile/index.html",
+      "action": "copied",
+      "destination": "apps/mobile/index.html",
+      "sha256": "ea69ac1560cdad6eddadd8729771da298986950e9bc4db48e4d6f09daa4209f1"
+    },
+    {
+      "path": "apps/mobile/public/manifest.json",
+      "action": "copied",
+      "destination": "apps/mobile/public/manifest.json",
+      "sha256": "0a4c7cfaa411a98c049d40091019916403d5210ce20e8ca31e390cc7299b9498"
+    },
+    {
+      "path": "apps/mobile/public/offline.html",
+      "action": "copied",
+      "destination": "apps/mobile/public/offline.html",
+      "sha256": "ac755281ac2a959d765c5364ac1ffdfd6455e35af6ce3bb648bf5c06466bf4bb"
+    },
+    {
+      "path": "apps/mobile/public/sw.js",
+      "action": "copied",
+      "destination": "apps/mobile/public/sw.js",
+      "sha256": "19a3b421029db6b0d843d97d394d87c73e8c9a918bf82f740de98d301c163ce2"
+    },
+    {
+      "path": "apps/mobile/src/components/layout/MemberAppLayout.tsx",
+      "action": "copied",
+      "destination": "apps/mobile/src/components/layout/MemberAppLayout.tsx",
+      "sha256": "a1175e283032cadab756ab1ea1c875e7faae29ba8241811fb14591eb124e0c9e"
+    },
+    {
+      "path": "apps/mobile/src/components/layout/MemberAuthLayout.tsx",
+      "action": "copied",
+      "destination": "apps/mobile/src/components/layout/MemberAuthLayout.tsx",
+      "sha256": "00196c23b5954cbacbace54e00aa72c1b4bceb349fac50bd4a7f0a75dbb167de"
+    },
+    {
+      "path": "apps/mobile/src/index.css",
+      "action": "copied",
+      "destination": "apps/mobile/src/index.css",
+      "sha256": "1c0752b2eaa0f5aa577c43c79bef172a51dffeeca20126cea99626afc24d267d"
+    },
+    {
+      "path": "apps/mobile/src/main.tsx",
+      "action": "copied",
+      "destination": "apps/mobile/src/main.tsx",
+      "sha256": "2d843b338caafd312098a87f8911ea875f98eea7bd0c3dd1077c4111b1ee3f82"
+    },
+    {
+      "path": "apps/mobile/src/pages/member/DashboardPage.tsx",
+      "action": "copied",
+      "destination": "apps/mobile/src/pages/member/DashboardPage.tsx",
+      "sha256": "5aca4d54e31ccc4398d751aef9d3190da1c0aa7e6d29f37c53224798c7973318"
+    },
+    {
+      "path": "docs/ARCHITECTURE-CURRENT.md",
+      "action": "copied",
+      "destination": "docs/ARCHITECTURE-CURRENT.md",
+      "sha256": "1262ce54e84f23d4dbc79933bc86e6b7d5f8e3889842ce8eb8b0266bf75e0593"
+    },
+    {
+      "path": "docs/DATABASE-SCHEMA-CURRENT.md",
+      "action": "copied",
+      "destination": "docs/DATABASE-SCHEMA-CURRENT.md",
+      "sha256": "ee6f5acc83dc12e7fda0d356674b0676ed9ebaa229b38eed659b499171199d60"
+    },
+    {
+      "path": "docs/architecture/current-architecture.html",
+      "action": "copied",
+      "destination": "docs/architecture/current-architecture.html",
+      "sha256": "21fad4801390832baf807f50bf7e276680dde497804d60f4b6323867c2553380"
+    },
+    {
+      "path": "docs/architecture/deployment-flow.html",
+      "action": "copied",
+      "destination": "docs/architecture/deployment-flow.html",
+      "sha256": "84a989d281c3b49b511bd5745bf6450b4aeae0d12a2c7b57df05e21be78424fc"
+    },
+    {
+      "path": "docs/architecture/deployment-flow.svg",
+      "action": "copied",
+      "destination": "docs/architecture/deployment-flow.svg",
+      "sha256": "effadd05687ddfa352badf29d30c6373a79646045e4555fa87ad01ac9a819a48"
+    },
+    {
+      "path": "docs/architecture/intended-application-flow.html",
+      "action": "copied",
+      "destination": "docs/architecture/intended-application-flow.html",
+      "sha256": "d63a507bdd9acfbda647dbe618d7cf3e78352fdf100a034f495ae26b201adeab"
+    },
+    {
+      "path": "docs/cloud-development.md",
+      "action": "copied",
+      "destination": "docs/cloud-development.md",
+      "sha256": "fe43fd425d835e3312b2eefce318697310994db328bf7c3ee83f0866280ecba8"
+    },
+    {
+      "path": "docs/member-app/REVIEW.md",
+      "action": "copied",
+      "destination": "docs/member-app/REVIEW.md",
+      "sha256": "6201185c5774ce034653ba8e0490f69093f79e9d54aa9d5882d5e66a2e4b85c9"
+    },
+    {
+      "path": "docs/member-app/index.html",
+      "action": "copied",
+      "destination": "docs/member-app/index.html",
+      "sha256": "3216641f0735b9cc0e6910f7627e831fce58b5563aeda85c64c277cf5020f879"
+    },
+    {
+      "path": "docs/member-app/tests/calculators.cjs",
+      "action": "copied",
+      "destination": "docs/member-app/tests/calculators.cjs",
+      "sha256": "426924fe24a9c54ef831f58ab595c3e2009d390cf7b3aa7ecbb17b2f846563ad"
+    },
+    {
+      "path": "docs/nexcoop-onboarding.html",
+      "action": "copied",
+      "destination": "docs/nexcoop-onboarding.html",
+      "sha256": "d56a6253b72d45f979c8a0903445f252f6c3ab6fb3e94b66dbcd61963505edc7"
+    },
+    {
+      "path": "docs/tenant-domains.md",
+      "action": "copied",
+      "destination": "docs/tenant-domains.md",
+      "sha256": "43d58cbb9f8ff86e00d552bda5db52ae9d11dc89fd155a3ceb6384ebad6c7c2a"
+    },
+    {
+      "path": "docs/ui-v3/architecture-flow-visualizer.html",
+      "action": "copied",
+      "destination": "docs/ui-v3/architecture-flow-visualizer.html",
+      "sha256": "d1bd719c18df25c4305ccee570b6f2c942c8945b3e16fc4a51d13b7463d250c1"
+    },
+    {
+      "path": "docs/ui-v3/list-summary-cards-mockup.html",
+      "action": "copied",
+      "destination": "docs/ui-v3/list-summary-cards-mockup.html",
+      "sha256": "f67100be564397f9ceb67964548015f7d527888941ac06955636567c14dda039"
+    },
+    {
+      "path": "docs/ui-v3/ods-verification-mockup.html",
+      "action": "copied",
+      "destination": "docs/ui-v3/ods-verification-mockup.html",
+      "sha256": "f18a0f20e3311f277ddfafa9b806d3e59d1aa0ca902d014b560095cc4f9abf28"
+    },
+    {
+      "path": "docs/ui-v3/setup-timeline-mockup.html",
+      "action": "copied",
+      "destination": "docs/ui-v3/setup-timeline-mockup.html",
+      "sha256": "992c50e565278d7e63d2e30500cde9a89761ff960c9262d660fc88376bc97a20"
+    },
+    {
+      "path": "firebase.json",
+      "action": "copied",
+      "destination": "firebase.json",
+      "sha256": "c50a80845958533a25b34a479263a8fff7bc3d8b364a343d3bcd97e117ed6cee"
+    },
+    {
+      "path": "infra/firebase/CONTINUOUS-DEPLOYMENT.md",
+      "action": "copied",
+      "destination": "infra/firebase/CONTINUOUS-DEPLOYMENT.md",
+      "sha256": "909ae6fd6ab1245dfd4ffe9902b5130b7e5f2dbbc03e17b6cac4b176172b9eba"
+    },
+    {
+      "path": "infra/firebase/ci-verification-policy.json",
+      "action": "copied",
+      "destination": "infra/firebase/ci-verification-policy.json",
+      "sha256": "ec1ae4b9550060103376db0de2b48ce3aafc7a2fcc4c9013e0b34c112bbb2610"
+    },
+    {
+      "path": "infra/tenant-web/server.mjs",
+      "action": "copied",
+      "destination": "infra/tenant-web/server.mjs",
+      "sha256": "c77452c822a3413a39e4e76bfd7d1ed69670924c3d6783162ddd87c4ac6b50ce"
+    },
+    {
+      "path": "package.json",
+      "action": "copied",
+      "destination": "package.json",
+      "sha256": "1484d5d41901b13046ff7e2567de2da51591b97b1203cf3de260965154223257"
+    },
+    {
+      "path": "packages/types/src/dashboard.ts",
+      "action": "copied",
+      "destination": "packages/types/src/dashboard.ts",
+      "sha256": "8d7dd507d945c6fc1bd1f94d1a070fbde762e2793e1f404454b57eaeb5d63ea2"
+    },
+    {
+      "path": "packages/types/src/onboarding.ts",
+      "action": "copied",
+      "destination": "packages/types/src/onboarding.ts",
+      "sha256": "87b338782a26c12c9523be5d27a06bc83eb26a9b1b52648c0b9dee960d42a886"
+    },
+    {
+      "path": "packages/types/src/referral.ts",
+      "action": "copied",
+      "destination": "packages/types/src/referral.ts",
+      "sha256": "e234077044bf08238358928ab67c9399affede8dcc4ae229a1c11f9d4fe9121e"
+    },
+    {
+      "path": "packages/types/src/tenant.ts",
+      "action": "copied",
+      "destination": "packages/types/src/tenant.ts",
+      "sha256": "6273c0952d7a5e250e5596f490772eab2adcbf5dd9cd25782962f9ccfc31aab3"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "action": "copied",
+      "destination": "pnpm-lock.yaml",
+      "sha256": "db3d51cfdb406ead3293c2798d3f9487e429fd0700413e1301daad8dc2459a2a"
+    },
+    {
+      "path": "scripts/cloud-qa.mjs",
+      "action": "copied",
+      "destination": "scripts/cloud-qa.mjs",
+      "sha256": "89b3d8fa28121abb9960777380ec3f3afee37b424710dbb3021eeaf4ad7449e5"
+    },
+    {
+      "path": "scripts/cloud-qa.test.mjs",
+      "action": "copied",
+      "destination": "scripts/cloud-qa.test.mjs",
+      "sha256": "4b46eccab2b1b211763b2f4bc8ecbd7a52c48c4357c9e9df959dfd031ea842a8"
+    },
+    {
+      "path": "scripts/pre-push.mjs",
+      "action": "copied",
+      "destination": "scripts/pre-push.mjs",
+      "sha256": "6356ebe94022f798db77be31f4ee0edd57acd56fcc41447435b145660e725ff4"
+    },
+    {
+      "path": "scripts/pre-push.test.mjs",
+      "action": "copied",
+      "destination": "scripts/pre-push.test.mjs",
+      "sha256": "9b14cb8283101155a7212aba908fc5e85832785c7562ed072bd8a1b2d3844852"
+    }
+  ]
+}

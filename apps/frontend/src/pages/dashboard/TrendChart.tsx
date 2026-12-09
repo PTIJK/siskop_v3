@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatAngkaRingkas, formatRupiah } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export interface TrendSeries {
@@ -16,6 +17,9 @@ interface TrendChartProps {
   data: { month: string; [key: string]: number | string }[];
   series: TrendSeries[];
   height?: number;
+  isLoading?: boolean;
+  isError?: boolean;
+  filter?: ReactNode;
 }
 
 function summarize(data: TrendChartProps["data"], series: TrendSeries[]): string {
@@ -44,19 +48,19 @@ function Tip({ active, payload, label }: { active?: boolean; payload?: { name?: 
   );
 }
 
-export function TrendChart({ title, description, data, series, height = 220 }: TrendChartProps) {
+export function TrendChart({ title, description, data, series, height = 220, isLoading, isError, filter }: TrendChartProps) {
   const [asTable, setAsTable] = useState(false);
   const tableId = useId();
   const gradPrefix = useId().replace(/:/g, "");
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card/75 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-card/60">
+    <div className="rounded-xl border border-border bg-card/90 p-5 shadow-sm backdrop-blur-md dark:border-white/[0.08] dark:bg-card/85">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-foreground">{title}</h3>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!asTable && (
             <div className="flex items-center gap-3 text-xs">
               {series.map((s) => (
@@ -71,12 +75,13 @@ export function TrendChart({ title, description, data, series, height = 220 }: T
               ))}
             </div>
           )}
+          {filter}
           <button
             type="button"
             aria-pressed={asTable}
             aria-controls={tableId}
             onClick={() => setAsTable((v) => !v)}
-            className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+            className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted dark:border-white/10"
           >
             {asTable ? "Grafik" : "Tabel"}
           </button>
@@ -84,13 +89,19 @@ export function TrendChart({ title, description, data, series, height = 220 }: T
       </div>
 
       <div id={tableId}>
-        {asTable ? (
+        {isLoading ? (
+          <Skeleton className="w-full rounded-xl" style={{ height }} />
+        ) : isError ? (
+          <p className="py-10 text-center text-xs text-muted-foreground">Grafik belum bisa dimuat.</p>
+        ) : data.length === 0 ? (
+          <p className="py-10 text-center text-xs text-muted-foreground">Belum ada transaksi pada periode ini.</p>
+        ) : asTable ? (
           <Table aria-label={title} containerClassName="max-h-[220px] overflow-auto">
             <TableHeader>
               <TableRow>
-                <TableHead>Bulan</TableHead>
+                <TableHead className="h-8 text-xs">Bulan</TableHead>
                 {series.map((s) => (
-                  <TableHead key={s.key} className="text-right">
+                  <TableHead key={s.key} className="h-8 text-right text-xs">
                     {s.name}
                   </TableHead>
                 ))}
@@ -112,7 +123,7 @@ export function TrendChart({ title, description, data, series, height = 220 }: T
         ) : (
           <div role="img" aria-label={`${title}. ${summarize(data, series)}`}>
             <ResponsiveContainer width="100%" height={height}>
-              <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   {series.map((s, idx) => (
                     <linearGradient key={s.key} id={`${gradPrefix}-${idx}`} x1="0" y1="0" x2="0" y2="1">
@@ -122,8 +133,8 @@ export function TrendChart({ title, description, data, series, height = 220 }: T
                   ))}
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11 }} width={54} tickLine={false} axisLine={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} dy={4} />
+                <YAxis tickFormatter={formatAngkaRingkas} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} width={58} tickLine={false} axisLine={false} />
                 <Tooltip content={<Tip />} />
                 {series.map((s, idx) => (
                   <Area

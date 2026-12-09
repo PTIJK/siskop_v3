@@ -1,17 +1,17 @@
 import type { TenantDomainSettings, WorkspaceContext } from "@siskop/types";
 import { conflict, forbidden, notFound, featureNotEntitled, unauthorized } from "../../lib/errors.js";
 import { assertAuthenticatorVerified } from "../auth/staff-mfa.js";
-import { verifyFirebaseIdentity } from "../onboarding/firebase.js";
+import { readAuthenticatorProof } from "../auth/fresh-verification.js";
 import { tenantBaseDomain, tenantDomainsEnabled, tenantLoginUrl } from "./config.js";
 import { nextRenameAt, parseSlug, renameEligibility } from "./policy.js";
 import { tenantDomainRepository, type DomainTenant, type TenantDomainRepository } from "./repository.js";
 
-type IdentityVerifier = (token: string) => Promise<{ uid: string; firebaseMfa?: boolean }>;
-type Caller = { tenantId: string; userId: string };
+type IdentityVerifier = typeof readAuthenticatorProof;
+type Caller = { tenantId: string; userId: string; localPasswordVersion?: number };
 function entitled(tenant: DomainTenant, now: Date): boolean {
   return tenant.package?.customSubdomainEnabled === true && (!tenant.nextBillingDate || tenant.nextBillingDate > now);
 }
-/** Business rules depend on ports; Firebase and Prisma are adapters at the composition boundary. */
+/** Business rules depend on ports; identity verification and Prisma are composed here. */
 export class TenantDomainService {
   constructor(
     private readonly repository: TenantDomainRepository,
@@ -41,12 +41,16 @@ export class TenantDomainService {
     const slug = parseSlug(input.slug);
     // Network verification happens before acquiring the database lock.
     const identity = await this.verifyIdentity(input.idToken);
+    if (identity.localPasswordVersion !== caller.localPasswordVersion)
+      throw forbidden("Gunakan autentikator dari sesi yang sedang masuk.");
+    await assertAuthenticatorVerified(identity.firebaseMfa);
     await this.repository.locked(caller.tenantId, async (transaction) => {
       const { tenant } = transaction;
       const actor = await transaction.actor(caller.userId);
       if (!tenant || !actor?.isActive || !actor.firebaseUid || actor.firebaseUid !== identity.uid) throw unauthorized();
+      if (identity.localPasswordVersion !== undefined && actor.localPasswordVersion !== identity.localPasswordVersion)
+        throw unauthorized("Sesi verifikasi sudah berakhir.");
       if (!actor.canUpdate) throw forbidden("Hanya admin koperasi yang dapat mengubah alamat.");
-      assertAuthenticatorVerified(identity.firebaseMfa);
       const now = this.clock();
       const blocked = renameEligibility({ enabled: tenantDomainsEnabled() && process.env.TENANT_DOMAIN_RENAME_ENABLED === "true",
         entitled: entitled(tenant, now), active: tenant.isActive, lastChangedAt: tenant.slugLastChangedAt }, now);
@@ -55,9 +59,9 @@ export class TenantDomainService {
       if (blocked === "package") throw featureNotEntitled("Paket aktif belum mendukung perubahan subdomain.");
       if (blocked === "cooldown") throw conflict(`Alamat dapat diubah kembali pada ${nextRenameAt(tenant.slugLastChangedAt)!.toISOString()}.`);
       if (blocked) throw forbidden("Perubahan alamat belum tersedia.");
-      await transaction.save(slug, caller.userId, now);
+      await transaction.save(slug, caller.userId, now, identity.localPasswordVersion === undefined ? undefined : identity);
     });
     return this.settings(caller);
   }
 }
-export const tenantDomains = new TenantDomainService(tenantDomainRepository, verifyFirebaseIdentity);
+export const tenantDomains = new TenantDomainService(tenantDomainRepository, readAuthenticatorProof);

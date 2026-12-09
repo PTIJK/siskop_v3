@@ -8,6 +8,8 @@ export interface Member {
   tenantId: string;
   memberId: string;
   accountNumber: string;
+  canonicalAccountNumber?: string | null;
+  accountNumberVersion?: "LEGACY" | "V1";
   fullName: string;
   nik: string | null;
   address: string;

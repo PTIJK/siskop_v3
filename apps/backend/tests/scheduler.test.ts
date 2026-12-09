@@ -206,12 +206,15 @@ describe("POST /api/scheduler/run-daily", () => {
     expect(updated.balance.toFixed(2)).toBe("1000250.00");
   });
 
-  it("flips the interest journal entry from UNPOSTED_MISSING_MAPPING to POSTED once a SAVING_INTEREST mapping exists", async () => {
+  it("posts new interest accruals after an administrator restores a missing mapping", async () => {
     const admin = await setupTenant();
     const member = await createMemberAs(admin.accessToken);
     const { config, saving } = await createDailySavingAs(admin.accessToken, member.id, 9, 1_000_000);
 
-    await request(app()).post("/api/scheduler/run-daily").set(TOKEN_HEADER, TOKEN);
+    await db.accountMapping.deleteMany({
+      where: { tenantId: admin.user.tenantId, sourceId: config.id, transactionKind: "SAVING_INTEREST" }
+    });
+    await request(app()).post("/api/scheduler/run-daily").set(TOKEN_HEADER, TOKEN).expect(200);
 
     const transaction = await db.savingTransaction.findFirstOrThrow({
       where: { tenantId: admin.user.tenantId, savingId: saving.id, type: "INTEREST" }
@@ -224,7 +227,7 @@ describe("POST /api/scheduler/run-daily", () => {
     await request(app())
       .post("/api/config/account-mappings")
       .set("Authorization", `Bearer ${admin.accessToken}`)
-      .send({ sourceType: "SAVING_CONFIG", sourceId: config.id, transactionKind: "SAVING_INTEREST", debitAccountId: beban.id, creditAccountId: kas.id });
+      .send({ sourceType: "SAVING_CONFIG", sourceId: config.id, transactionKind: "SAVING_INTEREST", debitAccountId: beban.id, creditAccountId: kas.id }).expect(201);
 
     // Advance to "the next day" so the second run isn't skipped as a same-day no-op.
     await db.saving.update({

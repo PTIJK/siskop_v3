@@ -46,7 +46,7 @@ export function UnpostedJournalBanner() {
         title: `${result.reposted} transaksi berhasil diposting`,
         description:
           result.stillUnmapped > 0
-            ? `${result.stillUnmapped} transaksi belum bisa diposting karena pemetaan akunnya belum lengkap`
+            ? `${result.stillUnmapped} transaksi masih belum bisa diposting ulang`
             : undefined
       });
       setConfirmOpen(false);
@@ -68,7 +68,7 @@ export function UnpostedJournalBanner() {
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div className="text-sm">
               <p className="font-medium text-foreground">
-                {data.repostableCount} transaksi toko belum terposting ke jurnal
+                {data.repostableCount} transaksi belum terposting ke jurnal
               </p>
               <p className="text-muted-foreground">
                 Transaksi ini terjadi sebelum pemetaan akun lengkap, jadi belum masuk Neraca dan Laba Rugi. Lengkapi
@@ -76,7 +76,7 @@ export function UnpostedJournalBanner() {
               </p>
               {otherCount > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Ada juga {otherCount} transaksi simpanan/pinjaman yang belum terposting; yang ini belum bisa diposting
+                  Ada juga {otherCount} transaksi yang belum terposting; yang ini belum bisa diposting
                   ulang otomatis.
                 </p>
               )}

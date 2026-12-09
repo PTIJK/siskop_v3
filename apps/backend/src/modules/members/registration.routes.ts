@@ -1,3 +1,4 @@
+import { withAccountNumberVersion } from "./service.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
@@ -52,7 +53,7 @@ export function registrationRoutes(): Router {
     handle(async (req, res) => {
       const auth = authClaims(req);
       const member = await approveRegistrationRequest(auth.tenantId, requireParam(req, "id"), auth.userId);
-      res.json({ success: true, data: member, meta: res.locals.meta });
+      res.json({ success: true, data: withAccountNumberVersion(member), meta: res.locals.meta });
     })
   );
 

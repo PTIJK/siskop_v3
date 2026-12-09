@@ -19,7 +19,7 @@ describe("SHU savings balances", () => {
     await db.shuDistributionConfig.create({ data: { tenantId, jasaSimpananPercent: 50, jasaPinjamanPercent: 0, cadanganPercent: 40, lainnyaPercent: 10 } });
     const kas = await db.account.create({ data: { tenantId, code: "PERF-KAS", name: "Kas", category: "ASET", normalBalance: "DEBIT" } });
     const income = await db.account.create({ data: { tenantId, code: "PERF-INCOME", name: "Income", category: "PENDAPATAN", normalBalance: "KREDIT" } });
-    await db.journalEntry.create({ data: { tenantId, entryDate: new Date("2025-06-01T00:00:00Z"), sourceType: "MANUAL", description: "Test income", status: "POSTED", lines: { create: [{ tenantId, accountId: kas.id, debit: 1000 }, { tenantId, accountId: income.id, credit: 1000 }] } } });
+    const entry = await db.journalEntry.create({ data: { tenantId, entryDate: new Date("2025-06-01T00:00:00Z"), sourceType: "MANUAL", description: "Test income", status: "POSTED", lines: { create: [{ tenantId, accountId: kas.id, debit: 1000 }, { tenantId, accountId: income.id, credit: 1000 }] } } });
     const pokok = await db.savingConfig.create({ data: { tenantId, name: "Pokok", type: "POKOK", rateType: "BUNGA", rate: 0, periodUnit: "MONTHLY" } });
     const sukarela = await db.savingConfig.create({ data: { tenantId, name: "Sukarela", type: "SUKARELA", rateType: "BUNGA", rate: 0, periodUnit: "MONTHLY" } });
     const first = await db.saving.create({ data: { tenantId, unitId: unit.id, memberId: member.id, savingConfigId: pokok.id, balance: 110 } });
@@ -50,5 +50,10 @@ describe("SHU savings balances", () => {
     expect([...firstPage.body.data.anggota, ...secondPage.body.data.anggota]).toEqual(full.body.data.anggota);
     expect(firstPage.body.data.totalDibagikanKeAnggota).toBe(full.body.data.totalDibagikanKeAnggota);
 
+    await db.shuDistributionConfig.update({ where: { tenantId }, data: { jasaSimpananPercent: 1, lainnyaPercent: 59 } });
+    await db.journalLine.updateMany({ where: { tenantId, journalEntryId: entry.id, accountId: kas.id }, data: { debit: "14.50" } });
+    await db.journalLine.updateMany({ where: { tenantId, journalEntryId: entry.id, accountId: income.id }, data: { credit: "14.50" } });
+    const halfCent = await getShuDistribution(tenantId, new Date("2025-01-01T00:00:00Z"), new Date("2025-12-31T23:59:59Z"));
+    expect(halfCent.alokasi?.jasaSimpanan.total).toBe("0.15");
   });
 });

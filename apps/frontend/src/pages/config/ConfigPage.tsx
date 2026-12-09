@@ -3,8 +3,9 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NativeSelect } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/usePermissions";
-import { ChevronDown, ChevronRight, Landmark, Monitor, Settings, ShieldCheck, Wallet } from "lucide-react";
+import { ChevronRight, Landmark, Monitor, Settings, ShieldCheck, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SavingConfigsTab } from "./SavingConfigsTab";
 import { LoanConfigsTab } from "./LoanConfigsTab";
@@ -84,30 +85,26 @@ export function ConfigPage() {
             <label htmlFor="config-section" className="mb-1.5 block text-[13px] font-bold">
               Bagian pengaturan
             </label>
-            <div className="relative">
-              <select
-                id="config-section"
-                data-setup-target={setup ? "tab-select" : undefined}
-                value={active}
-                onChange={(e) => select(e.target.value)}
-                className={cn("h-11 w-full appearance-none rounded-lg border border-input bg-card pl-3 pr-10 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  setup && active !== setup.tab && "ring-2 ring-primary")}
-              >
-                {GROUP_ORDER.map((group) => {
-                  const items = sections.filter((s) => s.group === group);
-                  return items.length === 0 ? null : (
-                    <optgroup key={group} label={GROUPS[group].label}>
-                      {items.map((s) => (
-                        <option key={s.value} value={s.value} disabled={Boolean(setup && s.value !== setup.tab)}>
-                          {s.label}{setup?.tab === s.value ? " (panduan)" : ""}
-                        </option>
-                      ))}
-                    </optgroup>
-                  );
-                })}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            </div>
+            <NativeSelect
+              id="config-section"
+              data-setup-target={setup ? "tab-select" : undefined}
+              value={active}
+              onChange={(e) => select(e.target.value)}
+              className={cn("font-semibold", setup && active !== setup.tab && "ring-2 ring-primary")}
+            >
+              {GROUP_ORDER.map((group) => {
+                const items = sections.filter((s) => s.group === group);
+                return items.length === 0 ? null : (
+                  <optgroup key={group} label={GROUPS[group].label}>
+                    {items.map((s) => (
+                      <option key={s.value} value={s.value} disabled={Boolean(setup && s.value !== setup.tab)}>
+                        {s.label}{setup?.tab === s.value ? " (panduan)" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </NativeSelect>
           </div>
 
           <TabsList aria-label="Bagian pengaturan" className="hidden h-auto max-h-[calc(100dvh-106px)] w-full flex-col items-stretch justify-start gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-2.5 min-[1080px]:sticky min-[1080px]:top-[84px] min-[1080px]:flex">

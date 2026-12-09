@@ -1,3 +1,4 @@
+import { onboardingApi } from "./api";
 import { initializeApp } from "firebase/app";
 import {
   initializeAuth, inMemoryPersistence, browserPopupRedirectResolver,
@@ -44,7 +45,7 @@ export async function identityToken(
     const credential = method === "google"
       ? await signInWithPopup(auth, google)
       : await passwordCredential(email, password, register);
-    return await credential.user.getIdToken();
+    return await credential.user.getIdToken(true);
   } catch (error) {
     if (code(error) !== "auth/multi-factor-auth-required" || !requestCode) throw error;
     const resolver = getMultiFactorResolver(auth, error as MultiFactorError);
@@ -67,11 +68,13 @@ export async function identityToken(
 export async function setUpAuthenticator(requestCode: RequestAuthenticatorCode) {
   const user = auth.currentUser;
   if (!user) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+  await onboardingApi("/authenticator-enrollment", { idToken: await user.getIdToken() });
   if (!user.emailVerified) {
     await sendEmailVerification(user);
     return "verify-email";
   }
   const factors = multiFactor(user);
+  if (factors.enrolledFactors.some((factor) => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)) return "already-enrolled";
   const secret = await TotpMultiFactorGenerator.generateSecret(await factors.getSession());
   await requestCode({
     title: "Siapkan aplikasi autentikator",
@@ -102,15 +105,15 @@ function code(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
 }
 export function firebaseError(error: unknown): string | null {
-  if (error instanceof AuthenticatorUnavailable) return "Akun ini memerlukan aplikasi autentikator. Hubungi pengelola NexCoop.";
+  if (error instanceof AuthenticatorUnavailable) return "Akun ini memerlukan aplikasi autentikator. Hubungi pengelola NexKop.";
   const messages: Record<string, string> = {
     "auth/invalid-verification-code": "Kode tidak cocok. Gunakan kode terbaru dari aplikasi autentikator.",
     "auth/code-expired": "Kode kedaluwarsa. Gunakan kode terbaru dari aplikasi autentikator.",
-    "auth/invalid-credential": "Email atau kata sandi tidak cocok. Gunakan metode masuk saat mendaftar.",
+    "auth/invalid-credential": "Email atau kata sandi tidak cocok.",
     "auth/wrong-password": "Email atau kata sandi tidak cocok.",
     "auth/user-not-found": "Email atau kata sandi tidak cocok.",
-    "auth/weak-password": "Kata sandi belum memenuhi persyaratan keamanan. Gunakan minimal 8 karakter.",
-    "auth/password-does-not-meet-requirements": "Gunakan kata sandi yang lebih kuat dengan huruf besar, huruf kecil, angka, dan simbol.",
+    "auth/weak-password": "Kata sandi belum memenuhi persyaratan keamanan. Coba kata sandi yang lebih panjang.",
+    "auth/password-does-not-meet-requirements": "Kata sandi belum memenuhi kebijakan akun. Coba gunakan kata sandi dari pengelola kata sandi.",
     "auth/email-already-in-use": "Email sudah terdaftar. Silakan masuk untuk melanjutkan.",
     "auth/invalid-email": "Periksa kembali alamat email Anda.",
     "auth/popup-closed-by-user": "Jendela Google ditutup. Silakan coba lagi.",

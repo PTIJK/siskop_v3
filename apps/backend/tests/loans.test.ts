@@ -679,6 +679,38 @@ describe("POST /api/loans/:id/pay", () => {
     expect(res.body.data.kolCategory).toBeDefined();
   });
 
+  it("reposts unmapped disbursement and payment from the original loan amounts", async () => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const api = request(app());
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
+    const config = await createLoanConfigAs(admin.accessToken);
+    await db.accountMapping.deleteMany({
+      where: { tenantId, sourceId: config.id, transactionKind: { in: ["DISBURSEMENT", "PAYMENT_INTEREST"] } }
+    });
+
+    const created = await auth(api.post("/api/loans"))
+      .send({ memberId: member.id, loanConfigId: config.id, principalAmount: 1_000_000, termMonths: 6 }).expect(201);
+    await auth(api.post(`/api/loans/${created.body.data.id}/pay`))
+      .send({ amount: 100_000, penalty: 2500, paidAt: "2026-01-25" }).expect(200);
+    const findEntries = () => db.journalEntry.findMany({
+      where: { tenantId, sourceType: { in: ["LOAN_DISBURSEMENT", "LOAN_PAYMENT"] } },
+      include: { lines: true }, orderBy: { entryNo: "asc" }
+    });
+    const before = await findEntries();
+    expect(before.map(entry => [entry.status, entry.lines.length])).toEqual([
+      ["UNPOSTED_MISSING_MAPPING", 0], ["UNPOSTED_MISSING_MAPPING", 0]
+    ]);
+    await auth(api.post("/api/config/accounts/generate-standard")).expect(201);
+    expect((await auth(api.post("/api/config/journal/repost")).expect(200)).body.data).toEqual({ reposted: 2, stillUnmapped: 0 });
+    const after = await findEntries();
+    expect(after.map(entry => [entry.id, entry.entryDate])).toEqual(before.map(entry => [entry.id, entry.entryDate]));
+    expect(after.map(entry => entry.status)).toEqual(["POSTED", "POSTED"]);
+    expect(after.map(entry => entry.lines.reduce((sum, line) => sum.plus(line.debit), new Prisma.Decimal(0)).toString()))
+      .toEqual(["1000000", "102500"]);
+  });
+
   it("marks the loan COMPLETED once the remaining amount reaches zero", async () => {
     const admin = await setupTenant();
     const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });

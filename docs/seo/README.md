@@ -22,7 +22,7 @@ path lain mulai bersih.
 
 | Variabel | Fungsi |
 |---|---|
-| `SITE_URL` | Origin domain produksi, mis. `https://siskop.co.id`. Dasar canonical, OG, sitemap, JSON-LD. |
+| `SITE_URL` | Origin domain produksi, mis. `https://nexkop.id`. Dasar canonical, OG, sitemap, JSON-LD. |
 | `PRICING_API_URL` | Opsional. Katalog harga publik untuk tabel, `pricing.md`, dan Offer JSON-LD. Default `$SITE_URL/api/public/pricing`. |
 
 Keduanya dibaca dari environment proses atau `.env*` saat `vite build`. Tidak ada domain yang ditulis di kode.
@@ -39,10 +39,6 @@ Di domain final (build dengan `SITE_URL` produksi) semuanya hilang sendiri: tida
 `robots.txt` mengizinkan crawler, `sitemap.xml` dibuat. Subdomain koperasi yang menyajikan build yang sama
 tetap di-noindex lewat skrip kecil di `<head>` yang membandingkan hostname dengan `SITE_URL`.
 
-Header `X-Robots-Tag` **tidak** diatur di sini: `firebase.json` statis dan tidak bisa bergantung pada
-environment. Meta noindex dan `robots.txt` sudah cukup untuk staging. Kalau header tetap diinginkan,
-tambahkan `X-Robots-Tag: noindex, nofollow` ke `firebase.json` untuk staging dan hapus saat go-live.
-
 ## Kebijakan crawler (robots.txt)
 
 Diizinkan: Googlebot, Bingbot, OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, serta GPTBot dan
@@ -55,13 +51,11 @@ Jalur privat (`/api/`, `/auth/`, `/uploads/`, `/checkout`, `/dashboard`, `/login
 2. Cek `https://<domain>/robots.txt` (tanpa `Disallow: /` untuk `*`) dan `/sitemap.xml`.
 3. Daftarkan domain di Google Search Console (verifikasi DNS TXT), submit `sitemap.xml`.
 4. Hubungkan GA4/PostHog bila perlu; tidak ada tracking yang diubah oleh paket ini.
-5. Atur redirect `www` ke non-www (atau sebaliknya) di hosting (Firebase Hosting: tambah domain custom,
-   pilih "Redirect to"); canonical selalu mengarah ke `SITE_URL`.
+5. Atur redirect domain tambahan di Cloudflare agar mengarah ke `SITE_URL`.
 
 ## Catatan
 
-- Rewrite `**` -> `/index.html` di `firebase.json` membuat URL yang tidak ada tetap dijawab 200 (soft 404).
-  `404.html` sudah dibuat tetapi baru terpakai bila rewrite itu dipersempit ke rute yang dikenal.
+- Gateway menyajikan SPA untuk jalur tanpa ekstensi. Aset yang tidak ditemukan dan hostname yang ditolak dijawab 404.
 - Mengubah isi halaman: perbarui `LAST_UPDATED` di `content.ts`.
 - Build gagal mengambil katalog harga: tabel harga, `pricing.md`, dan Offer JSON-LD tidak berisi harga
   (ada TODO), bukan angka karangan. Build tetap lulus dengan peringatan.

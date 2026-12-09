@@ -15,12 +15,14 @@ export const updateSavingConfigSchema = createSavingConfigSchema.partial();
 export const createSavingSchema = z.object({
   memberId: z.string().cuid("Member ID tidak valid"),
   savingConfigId: z.string().cuid("Saving config ID tidak valid"),
-  initialDeposit: z.coerce.number().min(0).default(0)
+  initialDeposit: z.coerce.number().min(0).default(0),
+  cashAtTeller: z.boolean().optional()
 });
 
 export const savingTransactionSchema = z.object({
   amount: z.coerce.number().positive("Nominal harus lebih dari 0"),
-  note: z.string().optional()
+  note: z.string().optional(),
+  cashAtTeller: z.boolean().optional()
 });
 
 export const listSavingsQuerySchema = z.object({

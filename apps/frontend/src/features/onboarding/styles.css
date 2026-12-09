@@ -98,7 +98,7 @@
 }
 :where(.marketing) .brand-symbol {
   display: block;
-  width: 43px;
+  width: 31px;
   height: 31px;
   object-fit: contain;
 }
@@ -402,39 +402,6 @@
   font-size: 23px;
   color: var(--mint);
 }
-:where(.marketing) .how-section {
-  padding-top: 80px;
-  padding-bottom: 85px;
-  scroll-margin-top: 30px;
-}
-:where(.marketing) .how-section ol {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 35px;
-  margin-top: 42px;
-}
-:where(.marketing) .how-section li {
-  border-top: 1px solid #cfd4e3;
-  padding-top: 13px;
-}
-:where(.marketing) .step-number {
-  font-size: 55px;
-  font-weight: 500;
-  letter-spacing: -0.05em;
-  color: #b3bad0;
-}
-:where(.marketing) .how-section h3 {
-  font-size: 23px;
-  font-weight: 500;
-  margin: 9px 0 12px;
-  letter-spacing: -0.03em;
-}
-:where(.marketing) .how-section p {
-  font-size: 16px;
-  line-height: 1.8;
-  color: var(--muted-mint);
-  max-width: 340px;
-}
 :where(.marketing) .marketing-footer {
   display: flex;
   justify-content: space-between;
@@ -528,6 +495,9 @@
   border-color: var(--lime);
   font-weight: 700;
 }
+.marketing:has(> .registration) {
+  background: linear-gradient(180deg, #e8edf4, #f1f4f8 34rem, var(--forest));
+}
 :where(.marketing) .registration {
   padding-block: 28px 85px;
   max-width: 1140px;
@@ -578,7 +548,7 @@
   font-size: 11px;
   color: var(--muted-mint);
 }
-:where(.marketing) .field select {
+:where(.marketing) .field select:not(.appearance-none) {
   background: var(--forest);
   border: 1px solid hsl(var(--input));
   border-radius: 6px;
@@ -832,7 +802,8 @@
     gap: 9px;
   }
   :where(.marketing) .brand-symbol {
-    width: 39px;
+    width: 30px;
+    height: 30px;
   }
   :where(.marketing) .desktop-nav,
   :where(.marketing) .header-actions {
@@ -963,31 +934,6 @@
   :where(.marketing) .package-action > span {
     text-align: center;
   }
-  :where(.marketing) .how-section {
-    padding: 45px 0 55px;
-  }
-  :where(.marketing) .how-section ol {
-    grid-template-columns: 1fr;
-    gap: 30px;
-    margin-top: 32px;
-  }
-  :where(.marketing) .how-section li {
-    display: grid;
-    grid-template-columns: 57px 1fr;
-    column-gap: 18px;
-    padding-top: 20px;
-  }
-  :where(.marketing) .step-number {
-    font-size: 43px;
-    grid-row: span 2;
-  }
-  :where(.marketing) .how-section h3 {
-    font-size: 21px;
-    margin: 4px 0 10px;
-  }
-  :where(.marketing) .how-section p {
-    font-size: 14px;
-  }
   :where(.marketing) .marketing-footer {
     flex-wrap: wrap;
     gap: 18px;
@@ -1092,6 +1038,7 @@
   }
 }
 
+.marketing .auth-reset { font-size: 14px; text-align: right; text-decoration: underline; }
 .marketing .auth-method-switch { border: 0; padding: 0; margin: 0; min-width: 0; text-align: left; }
 .marketing .auth-method-switch legend { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
 .marketing .auth-method-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1099,7 +1046,6 @@
 .marketing .auth-method-options label[data-selected='true'] { background: #dfe3ec; border-color: #343d54; color: #212736; }
 .marketing .auth-method-options input { accent-color: #343d54; }
 .marketing .auth-method-options label:focus-within { outline: 2px solid #343d54; outline-offset: 3px; }
-.marketing .auth-reset { font-size: 14px; text-align: right; text-decoration: underline; }
 .marketing .auth-notice { background: #dfe3ec; padding: 14px; border-radius: 10px; font-size: 14px; text-align: left; }
 
 .marketing .auth-notice { color: #212736; }
@@ -1113,25 +1059,25 @@
 :where(.marketing) .wizard-steps li[aria-current] > span { background: var(--lime); color: var(--forest); border-color: var(--lime); font-weight: 700; }
 :where(.marketing) .wizard-nav { display: flex; gap: 12px; flex-wrap: wrap; }
 
-:where(.marketing) .billing-choice { display: grid; justify-items: start; gap: 8px; }
-:where(.marketing) .catalog-section .billing-choice { margin-bottom: 22px; }
-:where(.marketing) .cycle-toggle { display: inline-grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rule); border-radius: 12px; padding: 4px; gap: 4px; }
-:where(.marketing) .cycle-toggle button { min-height: 44px; border: 0; background: transparent; color: var(--muted-mint); padding: 8px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; }
-:where(.marketing) .cycle-toggle button[aria-pressed="false"]:hover { background: #eef0fa; }
-:where(.marketing) .cycle-toggle button[aria-pressed="true"] { background: var(--lime); color: var(--forest); font-weight: 600; }
-:where(.marketing) .cycle-toggle button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-
-:where(.marketing) .package-picker { display: flex; flex-direction: column; gap: 26px; }
-:where(.marketing) .package-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-:where(.marketing) .package-choice { text-align: left; border: 1px solid #d5d9e6; border-radius: 12px; padding: 18px; background: #ffffff; color: var(--mint); cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
-:where(.marketing) .package-choice h3 { font-size: 18px; font-weight: 600; }
-:where(.marketing) .package-choice-price { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; }
-:where(.marketing) .package-choice-price span { font-size: 12px; font-weight: 400; color: var(--muted-mint); }
-:where(.marketing) .package-choice .package-features li { font-size: 12px; }
-:where(.marketing) .package-choice-note { color: #b42318; font-size: 11px; }
-:where(.marketing) .package-choice[aria-pressed="true"] { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime); background: #eef0fa; }
-:where(.marketing) .package-choice:disabled { opacity: 0.45; cursor: not-allowed; }
-:where(.marketing) .package-choice:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+:where(.marketing) .package-picker { display: flex; flex-direction: column; gap: 16px; }
+.marketing .package-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(100%, 192px), 1fr);
+  gap: 10px;
+  padding: 4px;
+  overflow-x: auto;
+}
+.marketing .package-choices .pricing-card-shell:hover { transform: none; }
+.marketing .package-choices .pricing-card { gap: 10px; padding: 14px; border-radius: 12px; }
+.marketing .package-choices .pricing-card-features { gap: 7px; }
+.marketing .package-choices .pricing-card-features li { font-size: 13px; }
+.marketing .package-choices .pricing-card-features span { min-width: 0; overflow-wrap: anywhere; }
+.marketing .package-choices .pricing-card-top h3 { margin-top: 0; font-size: 16px; overflow-wrap: anywhere; }
+.marketing .package-choices .pricing-price-block { padding: 6px 8px; }
+.marketing .package-choices .pricing-price-row strong { font-size: 18px; overflow-wrap: anywhere; }
+.marketing .package-choices .pricing-per-member { overflow-wrap: anywhere; }
+.marketing .package-choices .pricing-card-cta { min-height: 40px; height: auto; padding-inline: 8px; font-size: 13px; }
 
 :where(.marketing) .custom-builder, :where(.marketing) .addon-grid, :where(.marketing) .support-plans { border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; margin: 0; min-width: 0; }
 :where(.marketing) .custom-builder legend, :where(.marketing) .addon-grid legend, :where(.marketing) .support-plans legend { font-size: 14px; font-weight: 600; padding: 0 8px; }
@@ -1256,6 +1202,11 @@
   align-items: start;
   gap: clamp(20px, 3vw, 36px);
 }
+@media (min-width: 1240px) {
+  .marketing .registration:has(.registration-confirmation) { width: min(97%, 1520px); max-width: none; }
+  .marketing .registration-confirmation { grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; }
+  .marketing .registration-confirmation .registration-panel { padding: 24px; }
+}
 .marketing .registration-panel {
   min-width: 0;
   padding: clamp(20px, 3vw, 36px);
@@ -1280,6 +1231,8 @@
 .marketing .registration-panel .wizard-steps li[aria-current] { border-color: var(--lime); font-weight: 700; }
 .marketing .registration-panel .wizard-steps li > span { flex: 0 0 auto; }
 .marketing .registration-panel .field { gap: 8px; }
+.marketing .password-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.marketing .password-check svg { flex: none; }
 .marketing .registration-panel .field label { font-size: 13px; font-weight: 650; }
 .marketing .registration-panel input:not([type='radio']):not([type='checkbox']):not([type='file']),
 .marketing .registration-panel select { min-height: 44px; }

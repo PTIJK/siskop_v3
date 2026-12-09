@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import puppeteer from "puppeteer";
 import { format } from "date-fns";
 import type { SavingStatement } from "@siskop/types";
 import { STATEMENT_TYPE_LABEL } from "../savings/statement-export.js";
@@ -140,6 +139,7 @@ ${signature ? signatureBlockHtml(cityFromAddress(tenant.address), signature.asOf
 }
 
 async function renderToPdf(html: string, opts: { landscape?: boolean } = {}): Promise<Buffer> {
+  const { default: puppeteer } = await import("puppeteer");
   const browser = await puppeteer.launch({ args: ["--no-sandbox", "--disable-setuid-sandbox"] });
   try {
     const page = await browser.newPage();

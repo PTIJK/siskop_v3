@@ -105,7 +105,7 @@ export async function planSubscriptionMigration(client: Client, opts: { mapping:
       client.tenantSubscription.findMany({ select: { tenantId: true } })
     ])
   );
-  const countOf = (rows: { tenantId: string; _count: { _all: number } }[]) => new Map(rows.map((r) => [r.tenantId, r._count._all]));
+  const countOf = (rows: { tenantId: string | null; _count: { _all: number } }[]) => new Map(rows.map((r) => [r.tenantId, r._count._all]));
   const memberCount = countOf(members);
   const userCount = countOf(users);
   const savingCount = countOf(savingTypes);

@@ -123,19 +123,41 @@ The runtime's custom IAM role grants Firebase user create/get/delete only.
 ### Privileged staff MFA
 
 NexCoop uses Firebase Authentication with Identity Platform for authenticator
-app codes (TOTP). NexCoop enforces the verified second factor when
-`STAFF_MFA_REQUIRED=true`. This applies to platform and koperasi administrators
-and to staff who can change users, roles, or configuration. The API rejects
-privileged sessions without TOTP, including existing sessions and legacy
-password-only logins. Member sign-in is separate.
+app codes (TOTP). In **Admin platform → Autentikator staf**, a platform admin
+can require TOTP for platform and koperasi administrators and for staff who
+can change users, roles, or configuration. Each change needs a fresh code and
+is recorded in the audit log. On Contabo, application-level staff MFA
+enforcement, changes to the MFA setting, and enrollment cleanup are deferred
+until `STAFF_MFA_ROLLOUT_ENABLED=true` is set on the API. Firebase still prompts
+staff who already enrolled. When the rollout is enabled, Contabo defaults to
+Off for ordinary staff until a platform admin saves a different setting. Other
+runtimes continue to use `STAFF_MFA_REQUIRED` as their fallback.
 
-Enable TOTP in the Identity Platform project first. Confirm privileged staff
-can verify their email, set up an authenticator and sign back in on a staging
-workspace. Confirm the operator can recover an account after verifying the
-user's identity and that any legacy privileged accounts have a Firebase sign-in
-path before setting `STAFF_MFA_REQUIRED=true` on the API. Verify a platform
-administrator and a koperasi administrator can sign in and refresh after
-activation. The policy reads only Firebase-verified TOTP claims.
+**Nonaktifkan untuk staf biasa** removes TOTP from ordinary staff accounts
+that have an email/password credential. It keeps TOTP for platform admins,
+staff who manage users, roles, or configuration, and staff allowed to request
+or approve disbursements. Other factors and accounts without a password
+credential are preserved. Staff whose TOTP was removed must enroll again if
+TOTP is subsequently required for them. Cleanup starts when the setting is
+saved, or on the first identity recovery run for the Contabo default. The
+scheduler continues pending work every 15 minutes.
+A staff role change, reactivation, or invitation accepted with TOTP can queue new
+work while Off is active. Ordinary staff cannot enroll through NexCoop while Off
+is active.
+
+Before using Off in production, have an authorized IAM operator add
+`firebaseauth.users.update` to the existing `siskopContaboAuth` custom role in
+the SISKOP project after reviewing the diff. Preserve the other permissions and
+the runtime service account binding. The bootstrap script deliberately stops
+on an existing role mismatch. Verify that the identity recovery scheduler is
+enabled. The switch checks the runtime's effective permission with Cloud
+Resource Manager before saving Off.
+
+Before requiring TOTP, verify enrollment and recovery for privileged staff.
+While TOTP is required, the API rejects privileged sessions without a verified
+second factor, including existing sessions and legacy password-only logins.
+Member sign-in is separate. Financial approval requirements are configured
+independently.
 
 ### Financial approvals
 
@@ -146,6 +168,8 @@ with loan create and update permissions approves it for the same unit.
 Referral partner payout-account changes require a second platform admin.
 Both people verify their identity with a new TOTP sign-in. Verification is
 valid for two minutes and is consumed once. Requests expire after 24 hours.
+The daily scheduler clears bank details from expired payout requests and
+retains the request metadata and audit trail.
 Historical migration opening balances remain in the migration workflow.
 
 ### Open books
@@ -176,7 +200,7 @@ From the repository root, with dependencies installed and Prisma generated:
 
 ```sh
 bash infra/tenant-web/verify-local.sh
-python3.11 -m unittest discover -s infra/firebase/tests
+node --test infra/tenant-web/server.test.mjs
 ```
 
 For a browser preview, run these in separate terminals:
@@ -206,20 +230,9 @@ An emulator Google flow does not replace a real hosted Google sign-in test.
 
 ## Deployment and activation
 
-The `main` trigger already uses `_TENANT_HOSTING=true` with `siskop-ci-smoke` as
-the smoke tenant. Cloud Build updates the Contabo API and PostgreSQL first,
-publishes Firebase App Hosting `siskop-tenants` in `asia-southeast1`, then
-publishes central Firebase Hosting. The release coordinator fills the API
-origin in `apphosting.yaml` and publishes the prebuilt browser assets. Use the
-[deployment runbook](../infra/firebase/CONTINUOUS-DEPLOYMENT.md) for the release
-sequence, smoke checks and recovery after a partial rollout.
+GitHub Actions deploys the central site and tenant gateway to Hostinger from `main`. Production uses `nexkop.id` and `<slug>.nexkop.id`. The gateway forwards signed workspace requests to the local API, and tenant login uses NexKop credentials.
 
-For DNS changes, use the [DNS record sheet](tenant-domain-dns.md) and check
-`node infra/tenant-web/domain-setup.mjs status` for `HOST_ACTIVE`,
-`OWNERSHIP_ACTIVE` and `CERT_ACTIVE`. First-time setup uses
-`infra/tenant-web/setup-access.mjs` to configure the runtime binding, Firebase
-Auth namespace and source bucket access. Coordinate any `TENANT_GATEWAY_SECRET`
-rotation between App Hosting and Contabo. The secret belongs in runtime configuration.
+See the [Hostinger runbook](../infra/hostinger/production/README.md) and the [tenant DNS guide](tenant-domain-dns.md). Keep the gateway signing secret in runtime configuration.
 
 Validate tenant-domain changes with two active test tenants. Check both login
 providers, session isolation after reload, cross-tenant access denial, member

@@ -60,7 +60,7 @@ async function loanWith(
   const id = res.body.data.id as string;
   await db.loan.update({
     where: { id, tenantId: admin.user.tenantId },
-    data: { kolCategory: opts.kol, remainingAmount: opts.remaining }
+    data: { kolCategory: opts.kol, remainingAmount: opts.remaining, daysOverdue: { LANCAR: 0, DALAM_PERHATIAN: 60, KURANG_LANCAR: 120, DIRAGUKAN: 180, MACET: 181 }[opts.kol] }
   });
   return id;
 }
@@ -116,24 +116,45 @@ describe("GET /api/dashboard/loan-quality", () => {
     await loanWith(admin, a.id, config, { principal: 1_000_000, remaining: 800_000, kol: "LANCAR" });
     await loanWith(admin, a.id, config, { principal: 1_000_000, remaining: 600_000, kol: "DALAM_PERHATIAN" });
     await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 400_000, kol: "KURANG_LANCAR" });
-    await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 200_000, kol: "MACET" });
+    const macetId = await loanWith(admin, b.id, config, { principal: 1_000_000, remaining: 200_000, kol: "MACET" });
 
+    // A scheduled loan's outstanding principal follows its allocations, even
+    // when the remaining payable amount also includes future interest.
     const res = await get(admin.accessToken, "/loan-quality");
 
     expect(res.status).toBe(200);
     const body = res.body.data;
-    expect(body.totalOutstanding).toBe("2000000");
+    expect(body.totalOutstanding).toBe("4000000");
     expect(body.byKol).toEqual([
-      { category: "LANCAR", count: 1, outstanding: "800000" },
-      { category: "DALAM_PERHATIAN", count: 1, outstanding: "600000" },
-      { category: "KURANG_LANCAR", count: 1, outstanding: "400000" },
+      { category: "LANCAR", count: 1, outstanding: "1000000" },
+      { category: "DALAM_PERHATIAN", count: 1, outstanding: "1000000" },
+      { category: "KURANG_LANCAR", count: 1, outstanding: "1000000" },
       { category: "DIRAGUKAN", count: 0, outstanding: "0" },
-      { category: "MACET", count: 1, outstanding: "200000" }
+      { category: "MACET", count: 1, outstanding: "1000000" }
     ]);
-    expect(body.nplRatio).toBe("30.00"); // (400k + 200k) / 2,000k
-    expect(body.ldr).toBe("50.00"); // 2,000k outstanding / 4,000k sukarela
-    expect(body.topOverdue.map((l: { outstanding: string }) => l.outstanding)).toEqual(["600000", "400000", "200000"]);
-    expect(body.topOverdue[1]).toMatchObject({ memberName: "Siti Aminah", kolCategory: "KURANG_LANCAR" });
+    expect(body.nplRatio).toBe("50.00");
+    expect(body.nplBreakdown).toEqual([
+      { dimension: "product", id: config, name: "KUR", outstanding: "2000000.00" }
+    ]);
+    const portfolio = await request(app()).get("/api/reports/portfolio/par").auth(admin.accessToken, { type: "bearer" }).expect(200);
+    expect(Number(portfolio.body.data.nplRatio)).toBe(Number(body.nplRatio));
+    expect(body.ldr).toBe("100.00");
+    expect(body.topOverdue.map((l: { outstanding: string }) => l.outstanding)).toEqual(["1000000", "1000000", "1000000"]);
+    expect(body.topOverdue).toContainEqual(expect.objectContaining({ memberName: "Siti Aminah", kolCategory: "KURANG_LANCAR" }));
+
+    const { tenantId } = admin.user;
+    const { unitId } = await db.loan.findUniqueOrThrow({ where: { id: macetId, tenantId } });
+    const otherUnit = await db.cooperativeUnit.create({ data: { tenantId, name: "Unit lain", type: "KSP" } });
+    const list = (id: string) => request(app()).get("/api/loans").query({
+      status: "ACTIVE", kolCategory: "MACET", unitId: id
+    }).auth(admin.accessToken, { type: "bearer" }).expect(200);
+
+    const matching = await list(unitId);
+    expect(matching.body.data.map((loan: { id: string }) => loan.id)).toEqual([macetId]);
+    expect(matching.body.meta.total).toBe(1);
+    const excluded = await list(otherUnit.id);
+    expect(excluded.body.data).toEqual([]);
+    expect(excluded.body.meta.total).toBe(0);
   });
 
   it("returns null ratios when there is nothing to divide by", async () => {
@@ -142,6 +163,25 @@ describe("GET /api/dashboard/loan-quality", () => {
     const res = await get(admin.accessToken, "/loan-quality");
 
     expect(res.body.data).toMatchObject({ totalOutstanding: "0", nplRatio: null, ldr: null, topOverdue: [] });
+  });
+});
+
+describe("GET /api/dashboard/finances", () => {
+  it("returns ledger cash and risk reserve for the selected unit", async () => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const entryDate = new Date();
+    await postEquity(tenantId, "CADANGAN_RISIKO", "125.55", { entryDate, unitId: unit.id });
+    await postEquity(tenantId, "CADANGAN_RISIKO", 1000, { entryDate });
+
+    const res = await get(admin.accessToken, "/finances", { unitId: unit.id });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      cashBalance: "125.55", yearToDateSurplus: "0", yearToDateIncome: "0",
+      yearToDateExpenses: "0", riskReserve: "125.55"
+    });
   });
 });
 

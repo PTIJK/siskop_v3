@@ -1,3 +1,4 @@
+import { queueOrdinaryStaffTotpCleanup } from "../auth/staff-mfa.js";
 import { Prisma } from "@prisma/client";
 import type { RepostUnpostedResult, UnpostedJournalSummary } from "@siskop/types";
 import { db, type TxClient } from "../../lib/db.js";
@@ -82,6 +83,7 @@ export async function updateRole(tenantId: string, id: string, data: UpdateRoleI
     const role = await tx.role.findFirst({ where: { id, tenantId } });
     if (!role) throw notFound("Role tidak ditemukan");
 
+    if (data.permissions !== undefined) await queueOrdinaryStaffTotpCleanup(tx);
     const updated = await tx.role.update({
       where: { id, tenantId },
       data: {
@@ -299,6 +301,7 @@ export async function generateStandardCoaInTx(tx: TxClient, tenantId: string): P
   const piutang = accountIdFor("piutang_pinjaman");
   const pendapatanBunga = accountIdFor("pendapatan_bunga");
   const pendapatanLain = accountIdFor("pendapatan_lain");
+  const bebanBungaSimpanan = accountIdFor("beban_bunga_simpanan");
   const equityOrLiabilityBySavingType = Object.fromEntries(
     Object.entries(SAVING_ACCOUNT_KEYS).map(([type, key]) => [type, accountIdFor(key)])
   );
@@ -314,24 +317,26 @@ export async function generateStandardCoaInTx(tx: TxClient, tenantId: string): P
   async function ensureMapping(
     sourceType: "SAVING_CONFIG" | "LOAN_CONFIG",
     sourceId: string,
-    transactionKind: "DEPOSIT" | "WITHDRAWAL" | "DISBURSEMENT" | "PAYMENT_PRINCIPAL" | "PAYMENT_INTEREST" | "PAYMENT_PENALTY",
+    transactionKind: "DEPOSIT" | "WITHDRAWAL" | "SAVING_INTEREST" | "DISBURSEMENT" | "PAYMENT_PRINCIPAL" | "PAYMENT_INTEREST" | "PAYMENT_PENALTY",
     debitAccountId: string,
     creditAccountId: string
   ) {
     const existing = await tx.accountMapping.findFirst({ where: { tenantId, sourceType, sourceId, transactionKind } });
     if (existing) {
       mappingsSkipped += 1;
-      return;
+      return existing;
     }
-    await tx.accountMapping.create({ data: { tenantId, sourceType, sourceId, transactionKind, debitAccountId, creditAccountId } });
+    const mapping = await tx.accountMapping.create({ data: { tenantId, sourceType, sourceId, transactionKind, debitAccountId, creditAccountId } });
     mappingsCreated += 1;
+    return mapping;
   }
 
   for (const config of savingConfigs) {
     const equityOrLiability = equityOrLiabilityBySavingType[config.type];
     if (!equityOrLiability) continue;
-    await ensureMapping("SAVING_CONFIG", config.id, "DEPOSIT", kas, equityOrLiability);
+    const deposit = await ensureMapping("SAVING_CONFIG", config.id, "DEPOSIT", kas, equityOrLiability);
     await ensureMapping("SAVING_CONFIG", config.id, "WITHDRAWAL", equityOrLiability, kas);
+    await ensureMapping("SAVING_CONFIG", config.id, "SAVING_INTEREST", bebanBungaSimpanan, deposit.creditAccountId);
   }
 
   for (const config of loanConfigs) {

@@ -1,12 +1,13 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { ErrorCode } from "@siskop/types";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
 import { AppError } from "../../lib/errors.js";
 import { requireParam } from "../../lib/http.js";
-import { activatePortalAccess } from "../member-auth/service.js";
+import { activatePortalAccess, emailInitialMemberPassword } from "../member-auth/service.js";
 import { listProvisionalKopkarMembers } from "../migration/kopkar-rat.js";
 import { createMemberSchema, listMembersQuerySchema, updateMemberSchema } from "./schema.js";
 import { provisionalCorrectionSchema, saveProvisionalCorrection } from "./provisional-corrections.js";
@@ -17,6 +18,7 @@ import {
   deactivateMember,
   getMemberById,
   listMembers,
+  resolveMemberAccount,
   updateMember,
   uploadMemberKtp
 } from "./service.js";
@@ -63,7 +65,8 @@ export function membersRoutes(): Router {
     requirePermission("members", "create"),
     handle(async (req, res) => {
       const data = createMemberSchema.parse(req.body);
-      const member = await createMember(authClaims(req).tenantId, data);
+      const key = z.string().min(1).max(128).optional().parse(req.get("Idempotency-Key"));
+      const member = await createMember(authClaims(req).tenantId, data, key);
       res.status(201).json({ success: true, data: member, meta: res.locals.meta });
     })
   );
@@ -97,6 +100,13 @@ export function membersRoutes(): Router {
     })
   );
 
+  router.get("/resolve-account", requirePermission("members", "read"), rateLimit({ windowMs: 60_000, limit: 60 }), handle(async (req, res) => {
+    const number = z.string().min(1).max(128).regex(/^[^\s]+$/).parse(req.query.number);
+    const data = await resolveMemberAccount(authClaims(req).tenantId, number);
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
+
   router.get(
     "/:id",
     requirePermission("members", "read"),
@@ -126,6 +136,16 @@ export function membersRoutes(): Router {
         data: { message: "Anggota berhasil dinonaktifkan" },
         meta: res.locals.meta
       });
+    })
+  );
+
+  router.post(
+    "/:id/portal-access/email",
+    requirePermission("members", "update"),
+    handle(async (req, res) => {
+      const { email } = z.object({ email: z.string().trim().email().max(254) }).strict().parse(req.body);
+      await emailInitialMemberPassword(authClaims(req).tenantId, requireParam(req, "id"), email);
+      res.json({ success: true, data: { sent: true }, meta: res.locals.meta });
     })
   );
 

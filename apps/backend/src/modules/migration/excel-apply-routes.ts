@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { requireParam } from "../../lib/http.js";
-import { generateAccountNumber, generateMemberId } from "../../lib/id-generator.js";
+import { generateMemberId, lockMemberNumbering, withNumberingRetry } from "../../lib/id-generator.js";
 import { createJournalEntry } from "../../lib/journal.js";
 import { getKOLCategory } from "../../lib/kol.js";
 import { businessDate, dateKey, parseDateKey } from "../../lib/operating-calendar.js";
@@ -92,8 +92,9 @@ export function excelApplyRoutes() {
     }
     const reviewKey = digest([proof.data.settings, proof.data.plan]);
     const where = { tenantId, draftId, reviewKey };
-    const data = await db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
+    const data = await withNumberingRetry(async (tx) => {
+      if (settings.group === "anggota") await tx.$queryRaw`SELECT id FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+      await lockMemberNumbering(tx, tenantId);
       const previous = await tx.excelImportReceipt.findFirst({ where });
       if (previous) return receipt(previous);
       const plan = await planExcelApply(tx, tenantId, draftId, settings);
@@ -114,7 +115,7 @@ export function excelApplyRoutes() {
           const { birthDate, ...identity } = candidate.identity;
           const member = await tx.member.create({ data: {
             tenantId, ...identity, birthDate: parseDateKey(birthDate),
-            memberId: await generateMemberId(tenantId, tenant.slug, tx), accountNumber: await generateAccountNumber(tx)
+            memberId: await generateMemberId(tenantId, tenant.slug, tx)
           }, select: { id: true } });
           await tx.unitMembership.create({ data: { memberId: member.id, unitId } });
           applied.push(member.id);
@@ -163,8 +164,8 @@ export function excelApplyRoutes() {
       await recordAudit(tx, { action: "excel.apply", entityType: "ExcelImportReceipt", entityId: saved.id,
         after: { draftId, group: settings.group, count: result.count, total: result.total, unitId, journalEntryNos } });
       return receipt(saved);
-    }, { isolationLevel: "Serializable", timeout: 30000 }).catch(async (error: unknown) => {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2002", "P2034"].includes(error.code)) throw error;
+    }, "Serializable").catch(async (error: unknown) => {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2002", "P2034"].includes(error.code) && !["40001", "40P01"].includes(String(error.meta?.code))) throw error;
       const previous = await db.excelImportReceipt.findFirst({ where });
       if (previous) return receipt(previous);
       throw conflict("Data berubah saat menerapkan. Periksa ulang batch.");

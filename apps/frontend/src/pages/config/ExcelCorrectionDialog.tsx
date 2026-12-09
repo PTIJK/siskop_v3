@@ -9,6 +9,7 @@ import { MemberPicker, type PickerMember } from "@/components/shared/MemberPicke
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatRupiahRinci } from "@/lib/format";
 import { ExcelDateInput, ExcelSelect } from "./ExcelImportFields";
@@ -195,8 +196,7 @@ function CorrectionForm({ detail, kind, pending, error, search, onSubmit, onClos
           <p className="text-sm text-muted-foreground">Anda dapat menyimpan nilai dulu. Produk harus cocok sebelum data bisa diterapkan. Kelola produk di <Link to="/config" className="font-semibold underline">Pengaturan</Link>.</p>
           {kind === "saving" ? <label className="block space-y-1 text-sm font-semibold">
             <span>Saldo (Rp)</span>
-            <Input required inputMode="decimal" pattern="[0-9]{1,13}([.][0-9]{1,2})?" value={amount} onChange={(event) => setAmount(event.target.value)} />
-            <span className="text-xs font-normal text-muted-foreground">Gunakan angka tanpa pemisah ribuan.</span>
+            <CurrencyInput required maxIntegerDigits={13} value={amount} onValueChange={setAmount} />
           </label> : contract && <>
             {detail.source.amounts.length > 0 && <details open className="rounded-md border px-3">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Nominal di Excel</summary>

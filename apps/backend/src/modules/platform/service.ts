@@ -11,9 +11,9 @@ import { db } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { withManagedIdentity } from "../identity-provisioning/service.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
-import type { SubscriptionSnapshot } from "../../lib/pricing/engine.js";
 import { toPublicUser } from "../../lib/user-mapper.js";
 import { provisionTenantInTx } from "../tenants/provision.js";
+import { awaitingApproval } from "../onboarding/approval.js";
 import {
   createTenantSchema,
   type CreatePackageInput,
@@ -39,21 +39,54 @@ function toPublicTenant(tenant: DbTenant): Tenant {
 }
 
 export async function listTenants(): Promise<PlatformTenantSummary[]> {
-  const tenants = await db.tenant.findMany({
-    include: { _count: { select: { units: true, users: true } }, package: true, subscription: true },
-    orderBy: { createdAt: "desc" }
-  });
+  const [tenants, subscriptions, openRegInvoices, staffUsers, waiting] = await Promise.all([
+    db.tenant.findMany({
+      include: { _count: { select: { units: true, users: true } }, package: true },
+      orderBy: { createdAt: "desc" }
+    }),
+    withoutTenantScope(() =>
+      db.tenantSubscription.findMany({ select: { tenantId: true, status: true } })
+    ),
+    withoutTenantScope(() =>
+      db.invoice.findMany({
+        where: { type: "REGISTRATION", status: "OPEN" },
+        select: { tenantId: true }
+      })
+    ),
+    withoutTenantScope(() =>
+      db.user.findMany({
+        where: { isPlatformAdmin: false },
+        select: { tenantId: true, name: true, email: true },
+        distinct: ["tenantId"],
+        orderBy: [{ tenantId: "asc" }, { createdAt: "asc" }]
+      })
+    ),
+    db.registrationApplication.findMany({ where: { status: "PENDING" }, select: { tenantId: true } })
+  ]);
+  const waitingByTenant = new Set(waiting.map((w) => w.tenantId));
 
-  return tenants.map((t) => ({
-    ...toPublicTenant(t),
-    unitCount: t._count.units,
-    userCount: t._count.users,
-    packageId: t.subscription ? t.subscription.packageId : t.packageId,
-    packageName: t.subscription ? (t.subscription.snapshot as unknown as SubscriptionSnapshot).packageName : t.package?.name ?? null,
-    nextBillingDate: (t.subscription ? t.subscription.nextBillingDate : t.nextBillingDate)?.toISOString() ?? null,
-    province: t.province,
-    city: t.city
-  }));
+  const subStatusByTenant = new Map(subscriptions.map((s) => [s.tenantId, s.status]));
+  const openRegByTenant = new Set(openRegInvoices.map((i) => i.tenantId));
+  const ownerByTenant = new Map(staffUsers.map((u) => [u.tenantId, { name: u.name, email: u.email }]));
+
+  return tenants.map((t) => {
+    const owner = ownerByTenant.get(t.id);
+    return {
+      ...toPublicTenant(t),
+      unitCount: t._count.units,
+      userCount: t._count.users,
+      packageId: t.packageId,
+      packageName: t.package?.name ?? null,
+      nextBillingDate: t.nextBillingDate?.toISOString() ?? null,
+      province: t.province,
+      city: t.city,
+      subscriptionStatus: subStatusByTenant.get(t.id) ?? null,
+      hasOpenRegistrationInvoice: openRegByTenant.has(t.id),
+      trialPending: waitingByTenant.has(t.id) || Boolean(t.trialRequestedAt && !t.trialApprovedAt),
+      ownerName: owner?.name ?? null,
+      ownerEmail: owner?.email ?? null
+    };
+  });
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -113,6 +146,21 @@ export async function updateTenantStatus(tenantId: string, data: UpdateTenantSta
   if ((data.packageId !== undefined || data.nextBillingDate !== undefined) &&
       await withoutTenantScope(() => db.tenantSubscription.findUnique({ where: { tenantId }, select: { id: true } }))) {
     throw validationError("Ubah paket dan tanggal tagihan melalui menu Langganan.");
+  }
+
+  if (data.isActive === true && !tenant.isActive) {
+    if ((tenant.trialRequestedAt && !tenant.trialApprovedAt) || await awaitingApproval(tenantId)) {
+      throw conflict("Setujui pendaftaran terlebih dahulu di menu Pendaftaran Koperasi.");
+    }
+    const [sub, openRegInvoice] = await withoutTenantScope(() =>
+      Promise.all([
+        db.tenantSubscription.findUnique({ where: { tenantId }, select: { status: true } }),
+        db.invoice.findFirst({ where: { tenantId, type: "REGISTRATION", status: "OPEN" }, select: { id: true } })
+      ])
+    );
+    if (sub?.status === "PENDING_PAYMENT" || openRegInvoice) {
+      throw conflict("Koperasi belum dapat diaktifkan karena faktur pendaftaran belum lunas. Tandai lunas di menu Faktur.");
+    }
   }
 
   if (data.packageId) {
@@ -181,11 +229,7 @@ export async function deactivatePackage(id: string): Promise<SubscriptionPackage
 
 // ── Platform Admin Users ───────────────────────────────────────────────────────
 //
-// Platform admins are User rows with isPlatformAdmin=true. User requires a
-// tenantId + roleId (tenant-scoped RBAC) that is meaningless here — access is
-// gated purely on isPlatformAdmin (see middleware/rbac.ts#requirePlatformAdmin),
-// never on role.permissions — so a new platform admin is attached to the
-// creating admin's own tenantId/roleId purely to satisfy the FK constraint.
+// A platform admin has global access through isPlatformAdmin, with no cooperative membership.
 //
 // These are the one legitimate class of cross-tenant User query, so they run
 // through withoutTenantScope() to opt out of the tenant-scope guard in
@@ -202,25 +246,24 @@ export async function listPlatformAdmins(): Promise<PlatformAdmin[]> {
   return users.map(toPublicUser);
 }
 
-export async function createPlatformAdmin(
-  creator: { tenantId: string; roleId: string },
-  data: CreatePlatformAdminRequest
-): Promise<PlatformAdmin> {
+export async function createPlatformAdmin(data: CreatePlatformAdminRequest): Promise<PlatformAdmin> {
   const existing = await withoutTenantScope(() =>
-    db.user.findFirst({ where: { email: data.email, isPlatformAdmin: true } })
+    db.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" }, isPlatformAdmin: true } })
   );
   if (existing) throw conflict(`Email ${data.email} sudah terdaftar sebagai platform admin`);
 
-  const created = await withManagedIdentity(data, (identity, tx) => tx.user.create({
-    data: {
-      tenantId: creator.tenantId,
-      roleId: creator.roleId,
-      name: data.name,
-      ...identity,
-      isPlatformAdmin: true
-    },
-    include: { role: true, unitAssignments: true }
-  }));
+  const created = await withManagedIdentity(data, (identity, tx) => withoutTenantScope(async () => {
+    const firebaseIdentity = identity.firebaseUid && !identity.identityId
+      ? await tx.accountIdentity.create({ data: { firebaseUid: identity.firebaseUid } })
+      : null;
+    return tx.user.create({
+      data: { name: data.name, ...identity, ...(firebaseIdentity ? { identityId: firebaseIdentity.id } : {}), isPlatformAdmin: true },
+      include: { role: true, unitAssignments: true }
+    });
+  })).catch((error: unknown) => {
+    if (isUniqueViolation(error)) throw conflict(`Email ${data.email} sudah terdaftar sebagai platform admin`);
+    throw error;
+  });
   return toPublicUser(created);
 }
 
@@ -231,7 +274,7 @@ export async function updatePlatformAdmin(id: string, data: UpdatePlatformAdminR
   if (data.email && data.email !== user.email) {
     if (user.firebaseUid || user.identityId) throw validationError("Email masuk dikelola melalui Firebase.");
     const duplicate = await withoutTenantScope(() =>
-      db.user.findFirst({ where: { email: data.email, isPlatformAdmin: true } })
+      db.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" }, isPlatformAdmin: true } })
     );
     if (duplicate) throw conflict(`Email ${data.email} sudah digunakan`);
   }

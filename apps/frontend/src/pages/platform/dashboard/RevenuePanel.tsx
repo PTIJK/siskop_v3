@@ -6,34 +6,55 @@ import { bucketLabel, deltaLabel } from "./dashboardView";
 
 export function RevenuePanel({ revenue }: { revenue: RevenueSummary }) {
   const data = revenue.series.map((p) => ({ label: bucketLabel(p.month), amount: Number(p.amount) }));
-  const total = data.reduce((sum, p) => sum + p.amount, 0);
+  const total12m = data.reduce((sum, p) => sum + p.amount, 0);
+
   return (
-    <Card>
+    <Card className="flex flex-col">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Pertumbuhan revenue</CardTitle>
-        <p className="text-xs text-muted-foreground">Pembayaran faktur langganan yang lunas, 12 bulan terakhir</p>
-        <p className="pt-1 text-lg font-bold tabular-nums">
-          {formatRupiah(Number(revenue.thisMonth))}
-          <span className="ml-2 text-xs font-semibold text-muted-foreground">{deltaLabel(revenue.deltaPct)}</span>
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <CardTitle className="text-base">Tren Pendapatan (12 Bulan)</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Faktur langganan lunas · Total 12 bulan {formatRupiah(total12m)}
+            </p>
+          </div>
+          <div className="text-right tabular-nums">
+            <p className="text-sm font-bold text-foreground">{formatRupiah(Number(revenue.thisMonth))}</p>
+            <p className="text-[11px] text-muted-foreground">{deltaLabel(revenue.deltaPct)}</p>
+          </div>
+        </div>
       </CardHeader>
-      <CardContent>
-        {total === 0 ? (
-          <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">Belum ada pembayaran tercatat.</p>
+      <CardContent className="flex-1">
+        {total12m === 0 ? (
+          <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+            Belum ada pembayaran tercatat.
+          </p>
         ) : (
-          <div role="img" aria-label={`Revenue bulan ini ${formatRupiah(Number(revenue.thisMonth))}, ${deltaLabel(revenue.deltaPct)}`} className="h-[220px]">
+          <div
+            role="img"
+            aria-label={`Pendapatan bulan ini ${formatRupiah(Number(revenue.thisMonth))}, ${deltaLabel(revenue.deltaPct)}`}
+            className="h-[220px]"
+          >
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={{ fontSize: 11 }} width={52} tickFormatter={(v: number) => formatAngkaRingkas(v)} />
-                <Tooltip formatter={(v) => formatRupiah(Number(v))} />
-                <Bar dataKey="amount" name="Revenue" fill="hsl(var(--chart-4))" radius={[4, 4, 0, 0]} />
+                <Tooltip
+                  formatter={(v) => [formatRupiah(Number(v)), "Pendapatan"]}
+                  contentStyle={{
+                    borderRadius: "10px",
+                    borderColor: "hsl(var(--border))",
+                    backgroundColor: "hsl(var(--popover))",
+                    color: "hsl(var(--popover-foreground))",
+                    fontSize: "12px"
+                  }}
+                />
+                <Bar dataKey="amount" name="Pendapatan" fill="hsl(var(--chart-3))" radius={[5, 5, 0, 0]} maxBarSize={36} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">MRR saat ini: {formatRupiah(Number(revenue.mrr))}</p>
       </CardContent>
     </Card>
   );

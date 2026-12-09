@@ -52,7 +52,7 @@ describe("approved trial deletion", () => {
   it("keeps data until exactly 48 hours after the 72-hour trial, then deletes workspace data", async () => {
     const { tenant } = await trial("TRIAL-BOUNDARY");
     const member = await db.member.create({ data: {
-      tenantId: tenant.id, memberId: "TRIAL-MEMBER", accountNumber: "TRIAL-ACCOUNT", fullName: "Anggota trial",
+      tenantId: tenant.id, memberId: "TRIAL-MEMBER", fullName: "Anggota trial",
       address: "Jl. Uji 1", birthPlace: "Surabaya", occupation: "Pedagang",
       nik: "3571234567890001", birthDate: new Date("1985-03-15")
     } });

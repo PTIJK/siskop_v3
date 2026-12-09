@@ -1,3 +1,4 @@
+import { approvalProof } from "../auth/fresh-verification.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
@@ -5,7 +6,7 @@ import { z } from "zod";
 import { conflict } from "../../lib/errors.js";
 import { assertUnitAccess, getEffectiveUnitIds, resolveReadableUnitId } from "../../lib/unit-access.js";
 import {
-  approveFinancialRequest, approvalProof, loadFinancialApproval, loanApprovalScope,
+  approveFinancialRequest, loadFinancialApproval, loanApprovalScope,
   pendingFinancialApprovals, requestFinancialApproval, verifyFinancialActor
 } from "../financial-approval/service.js";
 import { resolveUnitId } from "../../lib/units.js";
@@ -98,9 +99,10 @@ export function loansRoutes(): Router {
     "/",
     requirePermission("loans", "read"),
     handle(async (req, res) => {
-      const query = listLoansQuerySchema.parse(req.query);
-      if (query.unitId) await resolveReadableUnitId(authClaims(req).tenantId, authClaims(req).userId, query.unitId);
-      const result = await listLoans(authClaims(req).tenantId, query);
+      const { unitId, ...query } = listLoansQuerySchema.extend({ unitId: z.string().cuid().optional() }).parse(req.query);
+      const { tenantId, userId } = authClaims(req);
+      const readableUnitId = unitId ? await resolveReadableUnitId(tenantId, userId, unitId) : undefined;
+      const result = await listLoans(tenantId, query, readableUnitId);
       res.json({
         success: true,
         data: result.items,

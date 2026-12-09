@@ -73,6 +73,7 @@ describe("buildNav", () => {
     expect(sections[0]?.label).toBe("Platform Admin");
     expect(sections[0]?.items.map((i) => i.href)).toEqual([
       "/platform/dashboard",
+      "/platform/registrations",
       "/platform/tenants",
       "/platform/migration",
       "/platform/pricing",

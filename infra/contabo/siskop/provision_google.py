@@ -63,7 +63,7 @@ def main():
     runtime = identity('siskop-contabo-runtime')
     backup = identity('siskop-contabo-backup')
     acme = identity('siskop-contabo-acme')
-    auth_role = role('siskopContaboAuth', ['firebaseauth.users.create', 'firebaseauth.users.delete', 'firebaseauth.users.get'])
+    auth_role = role('siskopContaboAuth', ['firebaseauth.users.create', 'firebaseauth.users.delete', 'firebaseauth.users.get', 'firebaseauth.users.update'])
     gcloud('projects', 'add-iam-policy-binding', PROJECT, '--member=serviceAccount:' + runtime, '--role=' + auth_role, '--condition=None')
     gcloud('storage', 'buckets', 'add-iam-policy-binding', 'gs://siskop-d0f8c-staging-uploads', '--member=serviceAccount:' + runtime, '--role=roles/storage.objectUser', '--condition=None')
     gcloud('storage', 'buckets', 'add-iam-policy-binding', 'gs://siskop-d0f8c-db-backups', '--member=serviceAccount:' + backup, '--role=roles/storage.objectCreator', '--condition=None')

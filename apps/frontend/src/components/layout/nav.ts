@@ -25,7 +25,8 @@ import {
   ScrollText,
   ShoppingCart,
   Handshake,
-  Banknote
+  Banknote,
+  ClipboardList
 } from "lucide-react";
 import type { PermissionAction, PermissionModule } from "@siskop/types";
 
@@ -65,6 +66,7 @@ export const NAV_GROUP_ORDER: readonly NavGroupId[] = ["harian", "anggota", "keu
 export const TENANT_NAV: readonly NavEntry[] = [
   { id: "beranda", label: "Beranda", href: "/dashboard", icon: LayoutDashboard, group: "harian", permission: { module: "dashboard", action: "read" }, keywords: "dashboard ringkasan" },
   { id: "setor", label: "Setor dan tarik", href: "/savings/new", icon: ArrowLeftRight, group: "harian", permission: { module: "savings", action: "create" }, keywords: "setoran penarikan simpanan transaksi" },
+  { id: "kas-teller", label: "Kas teller", href: "/kas-teller", icon: Wallet, group: "harian", permission: { module: "savings", action: "create" }, keywords: "buka tutup sesi kas tunai" },
   { id: "kasir", label: "Kasir toko", href: "/ksu/toko", icon: Store, group: "harian", permission: { module: "konsumen", action: "read" }, feature: "unit_konsumen", keywords: "pos toko penjualan" },
 
   { id: "anggota", label: "Daftar anggota", href: "/members", icon: Users, group: "anggota", permission: { module: "members", action: "read" }, keywords: "member nik" },
@@ -105,6 +107,7 @@ export const TENANT_NAV: readonly NavEntry[] = [
 
 export const PLATFORM_NAV: readonly NavEntry[] = [
   { id: "p-dashboard", label: "Dashboard", href: "/platform/dashboard", icon: Gauge, group: "platform" },
+  { id: "p-registrations", label: "Pendaftaran Koperasi", href: "/platform/registrations", icon: ClipboardList, group: "platform" },
   { id: "p-tenants", label: "Koperasi", href: "/platform/tenants", icon: Landmark, group: "platform" },
   { id: "p-migration", label: "Migrasi koperasi", href: "/platform/migration", icon: FileUp, group: "platform" },
   { id: "p-pricing", label: "Harga dan paket", href: "/platform/pricing", icon: Tags, group: "platform" },

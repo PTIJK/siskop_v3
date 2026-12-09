@@ -1,5 +1,6 @@
 import type { BillingCycle, PricingSelection } from "./pricing";
 import type { RegisterTenantRequest } from "./user";
+import type { CooperativeKind } from "./registration-application.js";
 
 export const NEXCOOP_CONTACT_EMAIL = "Info@inovasijayakarsa.id";
 
@@ -18,6 +19,10 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   /** Optional partner code; the server rejects one that is unknown or inactive. */
   referralCode?: string;
   cooperativeNik?: string;
+  province?: string;
+  city?: string;
+  cooperativeKind?: CooperativeKind;
+  adminNik?: string;
 };
 
 export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;
@@ -51,6 +56,8 @@ export interface RegistrationInvoice {
 
 /** Where a new koperasi's registration stands. Free registrations await trial approval. */
 export interface RegistrationStatus {
+  /** A platform admin has not yet decided; there is no invoice or access until then. */
+  awaitingApproval: boolean;
   tenantId?: string;
   trial?: {
     state: "LEGACY" | "PENDING_APPROVAL" | "ACTIVE" | "PAYMENT_ONLY";

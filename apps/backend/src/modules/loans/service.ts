@@ -3,11 +3,13 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { addMonths, differenceInCalendarDays } from "date-fns";
 import { ErrorCode, type BmppHeadroom, type InstallmentFrequency, type LoanType, type RateType } from "@siskop/types";
+import { applyTellerCash } from "../../lib/teller-cash.js";
+import { addCollectorCash } from "../../lib/collector-batch.js";
 import { db, type TxClient } from "../../lib/db.js";
 import { AppError, conflict, notFound, validationError } from "../../lib/errors.js";
 import { calculateLoan } from "../../lib/loan-calc.js";
-import { buildSchedule } from "../../lib/installment-schedule.js";
-import { loadOperatingCalendar } from "../../lib/operating-calendar.js";
+import { buildSchedule, dueDateFor } from "../../lib/installment-schedule.js";
+import { businessDate, loadOperatingCalendar, type OperatingCalendar } from "../../lib/operating-calendar.js";
 import { allocatePayment } from "../../lib/loan-allocation.js";
 import { REGULATORY_CAPS, validateRegulatoryRate, validateRelatedPartyLoanLimit } from "../../lib/regulatory-config.js";
 import { recalculateKOL } from "../../lib/kol.js";
@@ -89,8 +91,8 @@ export async function updateLoanConfig(tenantId: string, id: string, data: Updat
 
 // ── Loans ─────────────────────────────────────────────────────────────────
 
-export async function listLoans(tenantId: string, query: ListLoansQueryInput) {
-  const { page, limit, search, status, kolCategory, memberId, loanConfigId, unitId } = query;
+export async function listLoans(tenantId: string, query: ListLoansQueryInput, unitId?: string) {
+  const { page, limit, search, status, kolCategory, memberId, loanConfigId } = query;
   const skip = (page - 1) * limit;
 
   const where: Prisma.LoanWhereInput = {
@@ -147,6 +149,46 @@ export async function getLoanSchedule(tenantId: string, id: string) {
   return db.loanInstallment.findMany({ where: { loanId: id, tenantId }, orderBy: { seq: "asc" } });
 }
 
+function priceNewSchedule(input: {
+  principal: Prisma.Decimal;
+  annualRate: number;
+  type: LoanType;
+  rateType: RateType;
+  frequency: InstallmentFrequency;
+  count: number;
+  disbursedAt: Date;
+  calendar: OperatingCalendar;
+}) {
+  const { principal, annualRate, type, rateType, frequency, count, disbursedAt, calendar } = input;
+  const monthly = frequency === "MONTHLY";
+  const nominalDays = frequency === "DAILY" ? count : count * 7;
+  const months = monthly ? count : Math.ceil(nominalDays / 30);
+  const flatMargin = rateType !== "HARIAN" && (type === "SYARIAH" || rateType === "MARGIN");
+  const scheduleStart = businessDate(disbursedAt);
+  const calc = calculateLoan(principal, annualRate, months, type, rateType, {
+    termDays: rateType === "HARIAN"
+      ? (monthly ? differenceInCalendarDays(addMonths(scheduleStart, months), scheduleStart) : nominalDays)
+      : undefined,
+    marginDays: flatMargin && !monthly
+      ? differenceInCalendarDays(dueDateFor(count, frequency, scheduleStart, calendar), scheduleStart)
+      : undefined
+  });
+  const schedule = buildSchedule({
+    principal,
+    totalAmount: calc.totalAmount,
+    frequency,
+    count,
+    disbursedAt: scheduleStart,
+    calendar,
+    roundToRp500: !monthly,
+    annuityMonthlyRate: !flatMargin && rateType !== "HARIAN" ? new Prisma.Decimal(annualRate).div(1_200) : undefined
+  });
+  if (schedule.some(row => row.principalDue.lt(0) || row.interestDue.lt(0) || row.principalDue.plus(row.interestDue).lte(0))) {
+    throw validationError("Jadwal cicilan tidak valid setelah pembulatan. Kurangi jumlah cicilan atau sesuaikan nominal pinjaman.");
+  }
+  return { calc, schedule, termMonthsForLoan: months };
+}
+
 /**
  * Simulates the schedule createLoan would produce for the given inputs,
  * without writing anything — the frontend's "pratinjau jadwal" (F2 plan).
@@ -168,34 +210,15 @@ export async function previewSchedule(tenantId: string, data: PreviewScheduleInp
   const productRate = Number(loanConfig.rate);
   const effectiveRate = data.rate ?? productRate;
   const disbursedAt = data.disbursedAt ? new Date(data.disbursedAt) : new Date();
-  const termMonthsForLoan = frequency === "MONTHLY" ? count : Math.max(1, Math.ceil((frequency === "DAILY" ? count : count * 7) / 30));
-  const termDays =
-    loanConfig.rateType === "HARIAN"
-      ? frequency === "MONTHLY"
-        ? differenceInCalendarDays(addMonths(disbursedAt, termMonthsForLoan), disbursedAt)
-        : frequency === "DAILY"
-          ? count
-          : count * 7
-      : undefined;
-
-  const calc = calculateLoan(data.principalAmount.toNumber(), effectiveRate, termMonthsForLoan, loanConfig.type, loanConfig.rateType, {
-    termDays
-  });
-
   const calendar = await loadOperatingCalendar(db, tenantId);
-  const schedule = buildSchedule({
-    principal: data.principalAmount,
-    totalAmount: calc.totalAmount,
-    frequency,
-    count,
-    disbursedAt,
-    calendar,
-    roundToRp500: frequency !== "MONTHLY"
+  const { calc, schedule } = priceNewSchedule({
+    principal: data.principalAmount, annualRate: effectiveRate,
+    type: loanConfig.type, rateType: loanConfig.rateType, frequency, count, disbursedAt, calendar
   });
 
   return {
     totalAmount: calc.totalAmount.toString(),
-    totalInterest: new Prisma.Decimal(calc.totalInterest).toString(),
+    totalInterest: calc.totalInterest.toString(),
     installments: schedule.map((s) => ({
       seq: s.seq,
       dueDate: s.dueDate.toISOString().slice(0, 10),
@@ -342,8 +365,6 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, create
 
   const frequency = loanConfig.installmentFrequency;
   let count: number;
-  let termMonthsForLoan: number;
-  let termDaysOverride: number | undefined;
 
   if (frequency === "MONTHLY") {
     if (!data.termMonths) throw validationError("Tenor (termMonths) wajib diisi untuk pinjaman bulanan");
@@ -351,7 +372,6 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, create
       throw new AppError(ErrorCode.TERM_EXCEEDS_MAX, `Tenor maksimal adalah ${loanConfig.maxTermMonths} bulan`);
     }
     count = data.termMonths;
-    termMonthsForLoan = data.termMonths;
   } else {
     if (!data.installmentCount) {
       throw validationError("Jumlah cicilan (installmentCount) wajib diisi untuk pinjaman harian/mingguan");
@@ -360,11 +380,6 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, create
       throw new AppError(ErrorCode.TERM_EXCEEDS_MAX, `Jumlah cicilan maksimal adalah ${loanConfig.maxInstallments}`);
     }
     count = data.installmentCount;
-    termDaysOverride = frequency === "DAILY" ? count : count * 7;
-    // Kept filled for backward-compat dashboards/reports (CLAUDE.md rule 2b
-    // predates F2, but the field itself does too) — not authoritative for a
-    // DAILY/WEEKLY loan, whose real schedule is LoanInstallment.
-    termMonthsForLoan = Math.max(1, Math.ceil(termDaysOverride / 30));
   }
 
   // D3: an employee may override the product's rate, but must say why, and
@@ -382,34 +397,11 @@ export async function createLoan(tenantId: string, data: CreateLoanInput, create
 
   const disbursedAt = data.disbursedAt ? new Date(data.disbursedAt) : new Date();
 
-  // HARIAN uses the actual calendar days to maturity, not the termMonths*30
-  // fallback calculateLoan uses when no disbursement date is known yet.
-  const termDays =
-    loanConfig.rateType === "HARIAN"
-      ? frequency === "MONTHLY"
-        ? differenceInCalendarDays(addMonths(disbursedAt, termMonthsForLoan), disbursedAt)
-        : termDaysOverride
-      : undefined;
-
-  const calc = calculateLoan(
-    data.principalAmount.toNumber(),
-    effectiveRate,
-    termMonthsForLoan,
-    loanConfig.type,
-    loanConfig.rateType,
-    { termDays }
-  );
-
   return db.$transaction(async (tx) => {
     const calendar = await loadOperatingCalendar(tx, tenantId);
-    const schedule = buildSchedule({
-      principal: data.principalAmount,
-      totalAmount: calc.totalAmount,
-      frequency,
-      count,
-      disbursedAt,
-      calendar,
-      roundToRp500: frequency !== "MONTHLY"
+    const { calc, schedule, termMonthsForLoan } = priceNewSchedule({
+      principal: data.principalAmount, annualRate: effectiveRate,
+      type: loanConfig.type, rateType: loanConfig.rateType, frequency, count, disbursedAt, calendar
     });
     // count >= 1 is enforced above, so buildSchedule always returns at least one installment.
     const lastInstallment = schedule[schedule.length - 1]!;
@@ -520,6 +512,8 @@ export async function recordLoanPayment(
   collector?: { batchId: string }
 ) {
   const result = await db.$transaction(async (tx) => {
+    if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount.plus(data.penalty));
+    await tx.$queryRaw`SELECT id FROM "Loan" WHERE id = ${loanId} AND "tenantId" = ${tenantId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({
       where: { id: loanId },
       include: { installments: { orderBy: { seq: "asc" } } }
@@ -536,6 +530,9 @@ export async function recordLoanPayment(
 
     const paidAt = new Date(data.paidAt);
 
+    const tellerCashSessionId = data.cashAtTeller && !collector
+      ? await applyTellerCash(tx, tenantId, createdBy, loan.unitId, amount.plus(data.penalty))
+      : undefined;
     const payment = await tx.loanPayment.create({
       data: {
         loanId,
@@ -545,7 +542,8 @@ export async function recordLoanPayment(
         paidAt,
         note: data.note,
         createdBy,
-        collectionBatchId: collector?.batchId ?? null
+        collectionBatchId: collector?.batchId ?? null,
+        tellerCashSessionId
       }
     });
 

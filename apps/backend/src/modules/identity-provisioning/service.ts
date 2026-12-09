@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db, type TxClient } from "../../lib/db.js";
 import { conflict } from "../../lib/errors.js";
+import { localAccountPassword, localAccountsEnabled } from "../auth/local-account-email.js";
+import { createNativeStaffIdentity } from "../auth/native-staff-identity.js";
+import { hashMigratedStaffPassword } from "../auth/staff-password-activation.js";
 import { firebaseAuth } from "../onboarding/firebase.js";
 
 type AccountInput = { email: string; name: string; password: string };
-type IdentityFields = { id: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
+type IdentityFields = { id: string; identityId?: string; email: string; passwordHash: string | null; firebaseUid: string | null; authProvider: string | null };
 type PersistIdentity<T> = (fields: IdentityFields, tx: TxClient) => Promise<T>;
 /** Interactive-transaction limits for `persist`; Prisma's 5s default is too short for bulk work such as a koperasi migration. */
 type TxOptions = { timeout?: number; maxWait?: number };
@@ -14,9 +17,9 @@ export interface IdentityProvider {
   remove(uid: string): Promise<void>;
 }
 const firebaseProvider: IdentityProvider = {
-  async create({ uid, email, name, password }) { await firebaseAuth().createUser({ uid, email, displayName: name, password }); },
+  async create({ uid, email, name, password }) { await (await firebaseAuth()).createUser({ uid, email, displayName: name, password }); },
   async remove(uid) {
-    try { await firebaseAuth().deleteUser(uid); }
+    try { await (await firebaseAuth()).deleteUser(uid); }
     catch (error) { if ((error as { code?: string }).code !== "auth/user-not-found") throw error; }
   }
 };
@@ -85,6 +88,11 @@ export class IdentityProvisioner {
 }
 export const identityProvisioner = new IdentityProvisioner(firebaseProvider);
 export async function withManagedIdentity<T>(input: AccountInput, persist: PersistIdentity<T>, options?: TxOptions): Promise<T> {
+  if (localAccountsEnabled()) {
+    const passwordHash = await hashMigratedStaffPassword(localAccountPassword.parse(input.password));
+    const email = input.email.trim().toLowerCase();
+    return db.$transaction(async tx => persist({ id: randomUUID(), ...await createNativeStaffIdentity(tx, email, passwordHash, null) }, tx), options);
+  }
   if (process.env.FIREBASE_ACCOUNT_PROVISIONING_ENABLED === "true") return identityProvisioner.create(input, persist, options);
   const passwordHash = await bcrypt.hash(input.password, 10);
   return db.$transaction(tx => persist({ id: randomUUID(), email: input.email.trim().toLowerCase(), passwordHash, firebaseUid: null, authProvider: null }, tx), options);

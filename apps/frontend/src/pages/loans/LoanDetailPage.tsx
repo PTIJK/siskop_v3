@@ -81,6 +81,7 @@ export function LoanDetailPage() {
   const [payAmount, setPayAmount] = useState("");
   const [penalty, setPenalty] = useState("0");
   const [payDate, setPayDate] = useState(new Date().toISOString().split("T")[0]);
+  const [cashAtTeller, setCashAtTeller] = useState(false);
   const [payNote, setPayNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -114,11 +115,14 @@ export function LoanDetailPage() {
         amount: parseFloat(payAmount),
         penalty: parseFloat(penalty) || 0,
         paidAt: payDate,
+        cashAtTeller,
         note: payNote || undefined
       });
       toast({ title: "Pembayaran berhasil dicatat" });
       setPayDialog(false);
+      setCashAtTeller(false);
       await queryClient.invalidateQueries({ queryKey: ["loans", id] });
+      if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
     } catch (err) {
       const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
       toast({ title: "Gagal", description: message, variant: "destructive" });
@@ -161,7 +165,7 @@ export function LoanDetailPage() {
         breadcrumb={[{ label: "Pinjaman", href: "/loans" }, { label: loan.loanConfig.name }]}
         actions={
           loan.status === "ACTIVE" && can("loans", "update") ? (
-            <Button variant="brand" onClick={() => setPayDialog(true)}>
+            <Button variant="brand" onClick={() => { setCashAtTeller(false); setPayDialog(true); }}>
               <CreditCard className="h-4 w-4" /> Catat Pembayaran
             </Button>
           ) : undefined
@@ -318,6 +322,10 @@ export function LoanDetailPage() {
               <Label>Tanggal Bayar</Label>
               <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={cashAtTeller} onChange={event => setCashAtTeller(event.target.checked)} />
+              Tunai di kas teller
+            </label>
             <div className="space-y-1.5">
               <Label>Catatan (opsional)</Label>
               <Textarea rows={2} value={payNote} onChange={(e) => setPayNote(e.target.value)} />

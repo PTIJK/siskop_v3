@@ -7,6 +7,7 @@ import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DataTable } from "@/components/shared/DataTable";
@@ -41,11 +42,10 @@ function Choice({ label, choices, value, onChange }: {
   label: string; choices: { id: string; name: string }[]; value: string; onChange: (value: string) => void;
 }) {
   return <Label className="flex min-w-0 flex-col gap-1.5">{label}
-    <select value={value} onChange={(event) => onChange(event.target.value)}
-      className="min-h-11 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <NativeSelect value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">Pilih…</option>
       {choices.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-    </select>
+    </NativeSelect>
   </Label>;
 }
 
@@ -194,7 +194,7 @@ export function KopkarRatPublishPage() {
                     <Choice label="Tindakan anggota" value={fields.action ?? "create"} onChange={(v) => update("action", v)}
                       choices={[{ id: "create", name: "Buat anggota aktif" }, { id: "link", name: "Tautkan anggota yang sudah ada" }]} />
                     {fields.action === "link" ? <>
-                      <TextField label="ID anggota di SISKOP" value={fields.memberId ?? ""} onChange={(v) => update("memberId", v)} />
+                      <TextField label="ID anggota di NexKop" value={fields.memberId ?? ""} onChange={(v) => update("memberId", v)} />
                       <TextField label="NIK terverifikasi" value={fields.verifiedNik ?? ""} onChange={(v) => update("verifiedNik", v)} />
                     </> : memberFields.map(([key, label, type]) => <TextField key={key} label={label} type={type} value={fields[key] ?? ""} onChange={(v) => update(key, v)} />)}
                   </> : <>

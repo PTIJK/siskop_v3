@@ -1,37 +1,12 @@
-import { useMemo } from "react";
-import type { BillingCycle, PricingQuote, PricingSelection, PublicPricingCatalog } from "@siskop/types";
+import { useEffect, useMemo, useRef } from "react";
+import type { PricingQuote, PricingSelection, PublicPricingCatalog } from "@siskop/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { buildFeatureRows, toggleCustomFeature } from "@/lib/featureTree";
 import { rupiah } from "../api";
-import { formatTaxRate, priceOf, requiredCustomFeatures, unitAllowed, UNIT_CHOICES, yearlySaving, type UnitChoiceType } from "../registration";
-import { PackageFeatures } from "./PackageFeatures";
+import { formatTaxRate, requiredCustomFeatures, unitAllowed, UNIT_CHOICES, type UnitChoiceType } from "../registration";
+import { LandingPackageCard } from "./LandingPackageCard";
 
 type Package = PublicPricingCatalog["packages"][number];
-
-export function CycleToggle({ cycles, value, onChange, saving }: { cycles: BillingCycle[]; value: BillingCycle; onChange: (c: BillingCycle) => void; saving: number | null }) {
-  if (cycles.length < 2) return null;
-  return (
-    <div className='billing-choice'>
-      <div className='cycle-toggle' role='group' aria-label='Periode tagihan'>
-        {cycles.map((c) => (
-          <button key={c} type='button' aria-pressed={value === c} onClick={() => onChange(c)}>
-            {c === "MONTHLY" ? "Bulanan" : "Tahunan"}
-          </button>
-        ))}
-      </div>
-      <p className='form-note' aria-live='polite'>
-        {value === "MONTHLY" ? "Paket berbayar ditagih setiap bulan." : "Paket berbayar ditagih sekaligus untuk 12 bulan."}
-        {value === "YEARLY" && saving !== null && saving > 0 ? ` Hemat hingga ${saving}% dibandingkan tagihan bulanan.` : null}
-      </p>
-    </div>
-  );
-}
-
-function priceLabel(pkg: Package, cycle: BillingCycle): string {
-  if (pkg.isCustom) return "Sesuai pilihan";
-  const price = priceOf(pkg, cycle);
-  return price === null ? "Gratis" : rupiah(price);
-}
 
 /** The quote the server computed for this selection. The browser never adds prices up itself. */
 export function QuoteSummary({ quote, taxRate, loading, compact = false }: {
@@ -75,55 +50,57 @@ export function PackagePicker({
   catalog,
   selection,
   onChange,
-  unitType
+  unitType,
+  disabled
 }: {
   catalog: PublicPricingCatalog;
   selection: PricingSelection;
   onChange: (next: PricingSelection) => void;
   unitType: UnitChoiceType;
+  disabled?: boolean;
 }) {
-  const cycle = selection.billingCycle;
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const selected = row?.querySelector<HTMLElement>("[data-featured='true']");
+    if (!row || !selected) return;
+    const rowBounds = row.getBoundingClientRect();
+    const cardBounds = selected.getBoundingClientRect();
+    if (cardBounds.left < rowBounds.left) row.scrollLeft += cardBounds.left - rowBounds.left - 4;
+    else if (cardBounds.right > rowBounds.right) row.scrollLeft += cardBounds.right - rowBounds.right + 4;
+  }, [selection.packageCode, catalog.packages]);
+
   const chosen = catalog.packages.find((p) => p.code === selection.packageCode);
+  const packages = catalog.packages.filter((pkg) => !pkg.isCustom || catalog.settings.customEnabled);
   const locked = useMemo(() => requiredCustomFeatures(unitType), [unitType]);
-  const maxSaving = useMemo(() => Math.max(0, ...catalog.packages.map((p) => yearlySaving(p) ?? 0)), [catalog.packages]);
   const priced = useMemo(() => buildFeatureRows(catalog.features.filter((f) => Number(f.customPrice) > 0)), [catalog.features]);
   const unitLabel = UNIT_CHOICES.find((u) => u.type === unitType)?.label ?? "";
 
-  const pick = (pkg: Package) =>
+  const pick = (pkg: Package) => {
+    if (disabled || selection.packageCode === pkg.code) return;
     onChange({
       ...selection,
       packageCode: pkg.code,
       featureKeys: pkg.isCustom ? [...locked] : [],
       addons: []
     });
+  };
+
+  const card = (pkg: Package) => (
+    <LandingPackageCard key={pkg.code} pkg={pkg} catalog={catalog} cycle={selection.billingCycle}
+      choice={{
+        selected: selection.packageCode === pkg.code,
+        disabled,
+        unavailable: !pkg.isCustom && !unitAllowed(unitType, pkg.features) ? `Tidak mencakup unit ${unitLabel}` : undefined,
+        onSelect: () => pick(pkg)
+      }}
+    />
+  );
 
   return (
     <div className='package-picker'>
-      <CycleToggle cycles={catalog.settings.enabledCycles} value={cycle} onChange={(c) => onChange({ ...selection, billingCycle: c })} saving={maxSaving} />
-
-      <div className='package-choices' role='group' aria-label='Pilih paket'>
-        {catalog.packages.map((pkg) => {
-          const blocked = !pkg.isCustom && !unitAllowed(unitType, pkg.features);
-          const price = priceOf(pkg, cycle);
-          return (
-            <button
-              key={pkg.code}
-              type='button'
-              className='package-choice'
-              aria-pressed={selection.packageCode === pkg.code}
-              disabled={blocked || (pkg.isCustom && !catalog.settings.customEnabled)}
-              onClick={() => pick(pkg)}
-            >
-              <h3>{pkg.name}</h3>
-              <p className='package-choice-price'>
-                {priceLabel(pkg, cycle)}
-                {!pkg.isCustom && price !== null ? <span> / {cycle === "MONTHLY" ? "bulan" : "tahun"}</span> : null}
-              </p>
-              <PackageFeatures pkg={pkg} catalog={catalog} max={2} />
-              {blocked ? <small className='package-choice-note'>Tidak mencakup unit {unitLabel}</small> : null}
-            </button>
-          );
-        })}
+      <div ref={rowRef} className='package-choices' role='group' aria-label='Pilih paket'>
+        {packages.map(card)}
       </div>
 
       {chosen?.isCustom ? (

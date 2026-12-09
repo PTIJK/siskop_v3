@@ -10,6 +10,7 @@ export interface DashboardSummary {
   savingsLiability: string;
   totalActiveLoans: string;
   memberCount: number;
+  memberActivity?: { current: number; previous: number };
   monthlyPayments: string;
   /** Count of ACTIVE loans in the worst KOL bucket (MACET) only. */
   overdueCount: number;
@@ -79,10 +80,19 @@ export interface LoanQualityDashboard {
   byKol: { category: "LANCAR" | "DALAM_PERHATIAN" | "KURANG_LANCAR" | "DIRAGUKAN" | "MACET"; count: number; outstanding: string }[];
   /** (kurang lancar + diragukan + macet) / outstanding × 100; null with nothing outstanding. */
   nplRatio: string | null;
+  nplBreakdown?: { dimension: "product"; id: string; name: string; outstanding: string }[];
   /** Outstanding / savings that are a liability × 100; null without such savings. */
   ldr: string | null;
   /** The five largest non-LANCAR loans. */
   topOverdue: { loanId: string; memberName: string; kolCategory: string; outstanding: string }[];
+}
+
+export interface DashboardFinances {
+  cashBalance: string | null;
+  yearToDateSurplus: string;
+  yearToDateIncome: string;
+  yearToDateExpenses: string;
+  riskReserve: string;
 }
 
 // ── Koperasi pasar plan F7 — dashboard widgets ───────────────────────────────

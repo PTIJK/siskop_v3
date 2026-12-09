@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { PAR_BUCKETS, type CollectionEfficiency, type ParBucket, type ParLoanRow, type PortfolioPar } from "@siskop/types";
 import { db } from "../../lib/db.js";
-import { businessDate, dateKey } from "../../lib/operating-calendar.js";
+import { activeLoansSql, outstandingPrincipalSql } from "../../lib/loan-portfolio.js";
+import { businessDate, dateKey, endOfBusinessDay, startOfBusinessDay } from "../../lib/operating-calendar.js";
 import { assertValidPeriod } from "./regulatory-service.js";
 
 /**
@@ -27,19 +28,6 @@ const BUCKET_SQL = Prisma.sql`CASE
   WHEN l."daysOverdue" <= 90 THEN 'D61_90'
   ELSE 'D90_PLUS' END`;
 
-/**
- * Principal still owed on a loan: the unpaid principal of its schedule when it has one,
- * otherwise (a loan older than the schedule feature) the remaining payable scaled by the
- * principal share of the total, the same flat split the rest of the system uses.
- */
-const outstandingSql = (tenantId: string) => Prisma.sql`COALESCE(
-  (SELECT SUM(i."principalDue" - i."principalPaid") FROM "LoanInstallment" i WHERE i."loanId" = l."id" AND i."tenantId" = ${tenantId}),
-  l."remainingAmount" * l."principalAmount" / NULLIF(l."totalAmount", 0),
-  0)`;
-
-const activeLoans = (tenantId: string, unitId?: string) =>
-  Prisma.sql`l."tenantId" = ${tenantId} AND l."status" = 'ACTIVE' ${unitId ? Prisma.sql`AND l."unitId" = ${unitId}` : Prisma.empty}`;
-
 interface BucketRow {
   bucket: ParBucket;
   loans: number;
@@ -55,8 +43,8 @@ interface ProductRow {
 }
 
 export async function getPortfolioPar(tenantId: string, unitId?: string): Promise<PortfolioPar> {
-  const outstanding = outstandingSql(tenantId);
-  const scope = activeLoans(tenantId, unitId);
+  const outstanding = outstandingPrincipalSql(tenantId);
+  const scope = activeLoansSql(tenantId, unitId);
 
   const [bucketRows, productRows] = await Promise.all([
     db.$queryRaw<BucketRow[]>(Prisma.sql`
@@ -130,8 +118,8 @@ export async function listParLoans(
   page: number,
   limit: number
 ): Promise<{ items: ParLoanRow[]; total: number }> {
-  const outstanding = outstandingSql(tenantId);
-  const scope = activeLoans(tenantId, unitId);
+  const outstanding = outstandingPrincipalSql(tenantId);
+  const scope = activeLoansSql(tenantId, unitId);
 
   const [rows, count] = await Promise.all([
     db.$queryRaw<LoanListRow[]>(Prisma.sql`
@@ -155,7 +143,7 @@ export async function listParLoans(
 
 /**
  * How much of what fell due in [from, to] has been collected: the installments due in the
- * period against what has been paid on them to date. Loans still PENDING are not collectable
+ * period against payments allocated by the end of that period. Loans still PENDING are not collectable
  * yet and stay out; loans without a schedule cannot be measured and are only counted.
  */
 export async function getCollectionEfficiency(
@@ -166,34 +154,53 @@ export async function getCollectionEfficiency(
   assertValidPeriod(period.start, period.end);
   const from = dateKey(businessDate(period.start));
   const to = dateKey(businessDate(period.end));
+  const periodStart = startOfBusinessDay(new Date(from));
+  const periodEnd = endOfBusinessDay(new Date(to));
   const loanScope = unitId ? { unitId } : {};
 
   const [due, cash, withoutSchedule] = await Promise.all([
-    db.loanInstallment.aggregate({
-      where: {
-        tenantId,
-        dueDate: { gte: new Date(from), lte: new Date(to) },
-        loan: { status: { in: ["ACTIVE", "COMPLETED"] }, ...loanScope }
-      },
-      _count: { _all: true },
-      _sum: { principalDue: true, interestDue: true, principalPaid: true, interestPaid: true }
-    }),
+    db.$queryRaw<{ installments: number; due: Prisma.Decimal | null; paid: Prisma.Decimal | null; unverified: Prisma.Decimal | null }[]>`
+      WITH due AS (
+        SELECT i.id, i."loanId", i."principalDue", i."interestDue", i."principalPaid", i."interestPaid"
+        FROM "LoanInstallment" i
+        JOIN "Loan" l ON l.id = i."loanId" AND l."tenantId" = i."tenantId"
+        WHERE i."tenantId" = ${tenantId}
+          AND i."dueDate" BETWEEN ${from}::date AND ${to}::date
+          AND l.status IN ('ACTIVE', 'COMPLETED')
+          ${unitId ? Prisma.sql`AND l."unitId" = ${unitId}` : Prisma.empty}
+      ), allocated AS (
+        SELECT i.id,
+               SUM(a.principal + a.interest) FILTER (WHERE p."paidAt" <= ${periodEnd.toISOString()}::timestamp) AS by_cutoff,
+               SUM(a.principal + a.interest) AS all_time
+        FROM due i
+        JOIN "LoanPaymentAllocation" a ON a."installmentId" = i.id
+        JOIN "LoanPayment" p ON p.id = a."paymentId" AND p."tenantId" = ${tenantId} AND p."loanId" = i."loanId"
+        GROUP BY i.id
+      )
+      SELECT COUNT(*)::int AS installments,
+             SUM(i."principalDue" + i."interestDue") AS due,
+             SUM(COALESCE(a.by_cutoff, 0)) AS paid,
+             SUM(GREATEST(i."principalPaid" + i."interestPaid" - COALESCE(a.all_time, 0), 0)) AS unverified
+      FROM due i LEFT JOIN allocated a ON a.id = i.id
+    `,
     db.loanPayment.aggregate({
-      where: { tenantId, paidAt: { gte: period.start, lte: period.end }, loan: loanScope },
+      where: { tenantId, paidAt: { gte: periodStart, lte: periodEnd }, loan: loanScope },
       _sum: { amount: true }
     }),
     db.loan.count({ where: { tenantId, status: "ACTIVE", installments: { none: {} }, ...loanScope } })
   ]);
 
-  const amountDue = D(due._sum.principalDue ?? 0).plus(due._sum.interestDue ?? 0);
-  const paidOnDue = D(due._sum.principalPaid ?? 0).plus(due._sum.interestPaid ?? 0);
+  const amountDue = D(due[0]?.due ?? 0);
+  const paidOnDue = D(due[0]?.paid ?? 0);
+  const unverifiedPayments = D(due[0]?.unverified ?? 0);
 
   return {
     periode: { from, to },
-    installmentsDue: due._count._all,
+    installmentsDue: due[0]?.installments ?? 0,
     amountDue: money(amountDue),
     paidOnDue: money(paidOnDue),
-    efficiency: amountDue.isZero() ? null : pct(paidOnDue, amountDue),
+    unverifiedPayments: money(unverifiedPayments),
+    efficiency: amountDue.isZero() || unverifiedPayments.gt(0) ? null : pct(paidOnDue, amountDue),
     cashCollected: money(D(cash._sum.amount ?? 0)),
     loansWithoutSchedule: withoutSchedule
   };

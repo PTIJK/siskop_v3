@@ -33,7 +33,7 @@ export async function setAssignments(tenantId: string, data: SetAssignmentsInput
 
       const collector = await tx.user.findFirst({ where: { id: collectorUserId, tenantId }, include: { role: true } });
       if (!collector) throw notFound(`Pengguna ${collectorUserId} tidak ditemukan`);
-      if (collector.role.name !== "Kolektor") {
+      if (collector.role?.name !== "Kolektor") {
         throw validationError(`${collector.name} tidak memiliki role Kolektor`);
       }
 
@@ -182,27 +182,11 @@ export async function getTodayForCollector(tenantId: string, collectorUserId: st
 
 // ── Batches ───────────────────────────────────────────────────────────────
 
-/**
- * Today's OPEN batch for this collector, creating one if none exists yet.
- * Throws BATCH_NOT_OPEN if today's batch has already moved past OPEN — a
- * collector cannot add a transaction after submitting (F4 plan "Aturan").
- *
- * Plain `db` calls, not a transaction: depositToSaving/recordLoanPayment
- * below open their own (each is already an atomic, self-contained unit —
- * audit + journal + balance update), so this can't be nested inside one
- * outer transaction without running it on a second, independent connection.
- * expectedTotal is incremented in a following statement, not this same one.
- */
-async function ensureOpenBatchToday(tenantId: string, collectorId: string) {
-  const today = businessDate();
-  const existing = await db.collectionBatch.findFirst({ where: { tenantId, collectorId, businessDate: today } });
-  if (existing) {
-    if (existing.status !== "OPEN") {
-      throw new AppError(ErrorCode.BATCH_NOT_OPEN, "Batch setoran hari ini sudah diserahkan/diverifikasi");
-    }
-    return existing;
-  }
-  return db.collectionBatch.create({ data: { tenantId, collectorId, businessDate: today, status: "OPEN" } });
+/** Finds today's batch, allowing concurrent first collections to share one row. */
+async function ensureBatchToday(tenantId: string, collectorId: string) {
+  const key = { tenantId, collectorId, businessDate: businessDate() };
+  await db.collectionBatch.createMany({ data: [key], skipDuplicates: true });
+  return db.collectionBatch.findFirstOrThrow({ where: key });
 }
 
 export async function depositAsCollector(tenantId: string, collectorUserId: string, data: CollectorDepositInput) {
@@ -210,12 +194,10 @@ export async function depositAsCollector(tenantId: string, collectorUserId: stri
   if (!saving) throw notFound("Rekening simpanan tidak ditemukan");
   await assertBinaan(tenantId, collectorUserId, saving.memberId);
 
-  const batch = await ensureOpenBatchToday(tenantId, collectorUserId);
-  const transaction = await depositToSaving(tenantId, data.savingId, { amount: data.amount, note: data.note }, collectorUserId, {
+  const batch = await ensureBatchToday(tenantId, collectorUserId);
+  return depositToSaving(tenantId, data.savingId, { amount: data.amount, note: data.note }, collectorUserId, {
     batchId: batch.id
   });
-  await db.collectionBatch.update({ where: { id: batch.id, tenantId }, data: { expectedTotal: { increment: data.amount } } });
-  return transaction;
 }
 
 export async function payLoanAsCollector(tenantId: string, collectorUserId: string, data: CollectorLoanPaymentInput) {
@@ -223,8 +205,8 @@ export async function payLoanAsCollector(tenantId: string, collectorUserId: stri
   if (!loan) throw notFound("Pinjaman tidak ditemukan");
   await assertBinaan(tenantId, collectorUserId, loan.memberId);
 
-  const batch = await ensureOpenBatchToday(tenantId, collectorUserId);
-  const result = await recordLoanPayment(
+  const batch = await ensureBatchToday(tenantId, collectorUserId);
+  return recordLoanPayment(
     tenantId,
     data.loanId,
     {
@@ -236,8 +218,6 @@ export async function payLoanAsCollector(tenantId: string, collectorUserId: stri
     collectorUserId,
     { batchId: batch.id }
   );
-  await db.collectionBatch.update({ where: { id: batch.id, tenantId }, data: { expectedTotal: { increment: data.amount } } });
-  return result;
 }
 
 /** A Kolektor paying a member's sewa/retribusi Charge in the field — same batch-accrual shape as depositAsCollector/payLoanAsCollector above. */
@@ -246,12 +226,10 @@ export async function payChargeAsCollector(tenantId: string, collectorUserId: st
   if (!charge) throw notFound("Tagihan tidak ditemukan");
   await assertBinaan(tenantId, collectorUserId, charge.memberId);
 
-  const batch = await ensureOpenBatchToday(tenantId, collectorUserId);
-  const result = await payCharge(tenantId, data.chargeId, { amount: data.amount, note: data.note }, collectorUserId, {
+  const batch = await ensureBatchToday(tenantId, collectorUserId);
+  return payCharge(tenantId, data.chargeId, { amount: data.amount, note: data.note }, collectorUserId, {
     batchId: batch.id
   });
-  await db.collectionBatch.update({ where: { id: batch.id, tenantId }, data: { expectedTotal: { increment: data.amount } } });
-  return result;
 }
 
 export async function submitBatch(tenantId: string, collectorUserId: string, batchId: string) {
@@ -261,10 +239,11 @@ export async function submitBatch(tenantId: string, collectorUserId: string, bat
     if (batch.collectorId !== collectorUserId) throw forbidden("Bukan batch Anda");
     if (batch.status !== "OPEN") throw conflict("Batch sudah diserahkan/diverifikasi");
 
-    const updated = await tx.collectionBatch.update({
-      where: { id: batchId, tenantId },
+    const updated = await tx.collectionBatch.updateMany({
+      where: { id: batchId, tenantId, collectorId: collectorUserId, status: "OPEN" },
       data: { status: "SUBMITTED", submittedAt: new Date() }
     });
+    if (updated.count !== 1) throw conflict("Batch sudah diserahkan/diverifikasi");
 
     await recordAudit(tx, {
       action: "collectionBatch.submit",
@@ -274,7 +253,7 @@ export async function submitBatch(tenantId: string, collectorUserId: string, bat
       after: { status: "SUBMITTED" }
     });
 
-    return updated;
+    return tx.collectionBatch.findFirstOrThrow({ where: { id: batchId, tenantId } });
   });
 }
 
@@ -285,21 +264,22 @@ export async function verifyBatch(tenantId: string, verifierUserId: string, batc
     if (batch.collectorId === verifierUserId) throw forbidden("Tidak dapat memverifikasi setoran sendiri");
     if (batch.status !== "SUBMITTED") throw conflict("Batch belum diserahkan atau sudah diverifikasi");
 
+    const received = new Prisma.Decimal(data.receivedTotal);
+    const variance = received.sub(batch.expectedTotal);
+
+    const updated = await tx.collectionBatch.updateMany({
+      where: { id: batchId, tenantId, status: "SUBMITTED" },
+      data: { status: "VERIFIED", receivedTotal: received, variance, verifiedAt: new Date(), verifiedBy: verifierUserId }
+    });
+    if (updated.count !== 1) throw conflict("Batch belum diserahkan atau sudah diverifikasi");
+
     await postCollectionBatchVerification(tx, {
       tenantId,
       batchId,
       entryDate: new Date(),
-      received: data.receivedTotal,
+      received,
       expected: batch.expectedTotal,
       description: "Verifikasi setoran kolektor"
-    });
-
-    const received = new Prisma.Decimal(data.receivedTotal);
-    const variance = received.sub(batch.expectedTotal);
-
-    const updated = await tx.collectionBatch.update({
-      where: { id: batchId, tenantId },
-      data: { status: "VERIFIED", receivedTotal: received, variance, verifiedAt: new Date(), verifiedBy: verifierUserId }
     });
 
     await recordAudit(tx, {
@@ -310,7 +290,7 @@ export async function verifyBatch(tenantId: string, verifierUserId: string, batc
       after: { status: "VERIFIED", receivedTotal: received, variance }
     });
 
-    return updated;
+    return tx.collectionBatch.findFirstOrThrow({ where: { id: batchId, tenantId } });
   });
 }
 

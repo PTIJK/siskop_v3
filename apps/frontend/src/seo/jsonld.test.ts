@@ -6,6 +6,7 @@ import { resolveSite } from "./site";
 const catalog = {
   version: 1,
   currency: "IDR",
+  settings: { enabledCycles: ["MONTHLY", "YEARLY"] },
   packages: [
     { code: "free", name: "Free", isCustom: false, sortOrder: 1, priceMonthly: null, priceYearly: null, limits: {}, features: [] },
     { code: "small", name: "Small", isCustom: false, sortOrder: 2, priceMonthly: "500000.00", priceYearly: "5000000.00", limits: {}, features: [] },

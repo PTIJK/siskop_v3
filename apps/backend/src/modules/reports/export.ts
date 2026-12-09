@@ -1,4 +1,3 @@
-import ExcelJS from "exceljs";
 import { safeText, toCsv } from "../../lib/csv.js";
 
 /**
@@ -74,6 +73,7 @@ export function renderCsv(sheet: ExportSheet): string {
 const MONEY_FORMAT = '#,##0.00;[Red]-#,##0.00;"-"';
 
 export async function renderXlsx(sheet: ExportSheet): Promise<Buffer> {
+  const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
   const ws = wb.addWorksheet(sheet.name.slice(0, 31));

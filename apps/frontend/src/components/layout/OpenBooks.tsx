@@ -58,7 +58,7 @@ export function OpenBooks({ onRefresh }: { onRefresh: () => Promise<void> }) {
   ];
   return <div className="space-y-5">
     <div className="space-y-2">
-      <p>{reconcile ? "Bandingkan data NexCoop dengan buku lama sebelum transaksi operasional dimulai." : "Impor saldo awal bila koperasi berpindah dari sistem lain. Untuk koperasi tanpa data awal, Anda bisa langsung membuka buku."}</p>
+      <p>{reconcile ? "Bandingkan data NexKop dengan buku lama sebelum transaksi operasional dimulai." : "Impor saldo awal bila koperasi berpindah dari sistem lain. Untuk koperasi tanpa data awal, Anda bisa langsung membuka buku."}</p>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline"><Link to="/impor-excel">Impor Excel</Link></Button>
         <Button asChild variant="outline"><Link to="/config">Pengaturan produk dan akun</Link></Button>
@@ -84,7 +84,7 @@ export function OpenBooks({ onRefresh }: { onRefresh: () => Promise<void> }) {
       {reconcile && <fieldset key={data.journalVersion} disabled={busy} className="space-y-4 rounded-lg border p-4">
         <legend className="px-2 font-semibold">Rekonsiliasi buku lama</legend>
         {fields.map(({ id, label, value, digits }) => <div key={id} className="grid gap-2 sm:grid-cols-2 sm:items-center">
-          <div><p className="text-sm font-medium">{label}</p><p className="text-sm text-muted-foreground">NexCoop {value}</p></div>
+          <div><p className="text-sm font-medium">{label}</p><p className="text-sm text-muted-foreground">NexKop {value}</p></div>
           <div className="space-y-1">
             <Label htmlFor={id}>Di buku lama<span className="sr-only"> · {label}</span></Label>
             <Input id={id} name={id} required inputMode={digits ? "numeric" : "decimal"}

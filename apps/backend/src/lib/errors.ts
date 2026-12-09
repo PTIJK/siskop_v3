@@ -10,6 +10,7 @@ const STATUS: Record<ErrorCode, number> = {
   [ErrorCode.WORKSPACE_MOVED]: 409,
   [ErrorCode.RATE_LIMIT]: 429,
   [ErrorCode.INTERNAL_ERROR]: 500,
+  [ErrorCode.NUMBERING_UNAVAILABLE]: 503,
   // Ported KSP business-rule codes — see packages/types/src/api.ts.
   [ErrorCode.NIK_EXISTS]: 409,
   [ErrorCode.INSUFFICIENT_BALANCE]: 422,

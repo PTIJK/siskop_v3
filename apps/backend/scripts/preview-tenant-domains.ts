@@ -14,7 +14,11 @@ try {
     const email = `${name}@tenant-preview.test`;
     const existing = await db.tenant.findUnique({ where: { registrationNo: `TENANT-PREVIEW-${name}` } });
     if (existing) continue;
-    try { const user = await firebaseAuth().getUserByEmail(email); await firebaseAuth().deleteUser(user.uid); }
+    try {
+      const auth = await firebaseAuth();
+      const user = await auth.getUserByEmail(email);
+      await auth.deleteUser(user.uid);
+    }
     catch (error) { if ((error as { code?: string }).code !== "auth/user-not-found") throw error; }
     const tenant = await createTenant({ tenantName: `Koperasi ${name.toUpperCase()} Preview`, slug: `${name}-preview`, registrationNo: `TENANT-PREVIEW-${name}`,
       address: "Jakarta preview", type: "KONVENSIONAL", adminName: `Admin ${name}`, adminEmail: email, adminPassword: "Preview-only-123", firstUnit: { type: "KSP", name: "Simpan pinjam" } });
@@ -23,12 +27,12 @@ try {
   const alpha = await db.tenant.findUniqueOrThrow({ where: { registrationNo: "TENANT-PREVIEW-alpha" }, include: { users: true, roles: true } });
   const beta = await db.tenant.findUniqueOrThrow({ where: { registrationNo: "TENANT-PREVIEW-beta" }, include: { users: true, roles: true } });
   await db.member.upsert({ where: { tenantId_nik: { tenantId: alpha.id, nik: "1234556787654321" } }, update: {},
-    create: { tenantId: alpha.id, nik: "1234556787654321", memberId: "PREVIEW-MEMBER-001", accountNumber: "PREVIEW-ACCOUNT-001",
+    create: { tenantId: alpha.id, nik: "1234556787654321", memberId: "PREVIEW-MEMBER-001",
       fullName: "Anggota Preview", address: "Synthetic preview", birthPlace: "Jakarta", birthDate: new Date("1990-01-01"), occupation: "Preview",
       passwordHash: await bcrypt.hash("Member-preview-123", 10), mustChangePassword: false } });
   for (const tenant of [alpha, beta]) {
     await db.member.upsert({ where: { tenantId_nik: { tenantId: tenant.id, nik: "9876543210987654" } }, update: {},
-      create: { tenantId: tenant.id, nik: "9876543210987654", memberId: `PREVIEW-MULTI-${tenant.slug}`, accountNumber: `PREVIEW-MULTI-ACC-${tenant.slug}`,
+      create: { tenantId: tenant.id, nik: "9876543210987654", memberId: `PREVIEW-MULTI-${tenant.slug}`,
         fullName: "Anggota Multi Preview", address: "Synthetic preview", birthPlace: "Jakarta", birthDate: new Date("1990-01-01"), occupation: "Preview",
         passwordHash: await bcrypt.hash("Member-multi-preview-123", 10), mustChangePassword: false } });
   }

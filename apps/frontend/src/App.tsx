@@ -34,6 +34,9 @@ const MemberFormPage = lazy(() =>
 const MemberDetailPage = lazy(() =>
   import("@/pages/members/MemberDetailPage").then((module) => ({ default: module.MemberDetailPage }))
 );
+const TellerCashPage = lazy(() =>
+  import("@/pages/teller-cash/TellerCashPage").then(module => ({ default: module.TellerCashPage }))
+);
 const SavingsPage = lazy(() =>
   import("@/pages/savings/SavingsPage").then((module) => ({ default: module.SavingsPage }))
 );
@@ -99,6 +102,12 @@ const LaporanPasarPage = lazy(() =>
 );
 const PlatformDashboardPage = lazy(() =>
   import("@/pages/platform/PlatformDashboardPage").then((module) => ({ default: module.PlatformDashboardPage }))
+);
+const PlatformRegistrationsPage = lazy(() =>
+  import("@/pages/platform/PlatformRegistrationsPage").then((module) => ({ default: module.PlatformRegistrationsPage }))
+);
+const PlatformRegistrationDetailPage = lazy(() =>
+  import("@/pages/platform/PlatformRegistrationDetailPage").then((module) => ({ default: module.PlatformRegistrationDetailPage }))
 );
 const PlatformTenantsPage = lazy(() =>
   import("@/pages/platform/PlatformTenantsPage").then((module) => ({ default: module.PlatformTenantsPage }))
@@ -171,7 +180,7 @@ export default function App() {
         <Suspense
           fallback={
             <div role='status' className='p-8'>
-              Memuat SISKOP…
+              Memuat NexKop…
             </div>
           }
         >
@@ -196,6 +205,7 @@ export default function App() {
               <Route path='/members/:id' element={<MemberDetailPage />} />
               <Route path='/members/:id/edit' element={<MemberFormPage />} />
 
+              <Route path='/kas-teller' element={<TellerCashPage />} />
               <Route path='/savings' element={<SavingsPage />} />
               <Route path='/savings/new' element={<NewSavingPage />} />
               <Route path='/savings/:id' element={<SavingDetailPage />} />
@@ -286,6 +296,8 @@ export default function App() {
               </Route>
 
               <Route path='/platform/dashboard' element={<PlatformDashboardPage />} />
+              <Route path='/platform/registrations' element={<PlatformRegistrationsPage />} />
+              <Route path='/platform/registrations/:id' element={<PlatformRegistrationDetailPage />} />
               <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
               <Route path='/platform/migration' element={<PlatformMigrationPage />} />
               <Route path='/platform/migration/kopkar-rat' element={<KopkarRatArchivePage platform />} />

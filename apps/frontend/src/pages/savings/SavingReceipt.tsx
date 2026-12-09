@@ -25,7 +25,7 @@ export function receiptNumber(id: string): string {
 
 function shareText(r: ReceiptData): string {
   const lines = [
-    `${MODE_LABEL[r.mode].posted} (SISKOP)`,
+    `${MODE_LABEL[r.mode].posted} (NexKop)`,
     `No. transaksi: ${receiptNumber(r.transactionId)}`,
     `Tanggal: ${formatTanggalJamWib(r.postedAt)}`,
     `Anggota: ${r.memberName} (${r.memberNumber})`,
