@@ -3,6 +3,7 @@ import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { sealPii } from "../src/lib/pii.js";
 import { clearCatalogCache } from "../src/lib/pricing/catalog.js";
+import { createInvoice } from "../src/lib/pricing/invoice.js";
 import type { CatalogSnapshot } from "../src/lib/pricing/snapshot.js";
 import { withoutTenantScope } from "../src/lib/tenant-scope.js";
 import { runBillingJobs } from "../src/modules/billing/jobs.js";
@@ -14,10 +15,11 @@ import {
   resetRegistrations, seedCatalog, signInAs
 } from "./registration-fixture.js";
 
+const deleteFirebaseUser = vi.hoisted(() => vi.fn());
 vi.mock("../src/modules/onboarding/firebase.js", () => ({
   verifyFirebaseIdentity: vi.fn(),
   assertFirebaseSession: vi.fn(),
-  firebaseAuth: vi.fn(async () => ({ deleteUser: vi.fn() }))
+  firebaseAuth: vi.fn(async () => ({ deleteUser: deleteFirebaseUser }))
 }));
 
 const DAY = 86_400_000;
@@ -58,6 +60,7 @@ beforeEach(async () => {
   await resetRegistrations();
   await seedCatalog();
   signInAs("pemohon");
+  deleteFirebaseUser.mockClear();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -232,6 +235,115 @@ describe("POST reject", () => {
 
     expect((await registerCooperative()).status).toBe(201);
     expect(await db.registrationApplication.count()).toBe(2);
+    expect(deleteFirebaseUser).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * What the previous API leaves behind when it takes a signup after the migration's
+ * backfill: tenant, account and subscription, an invoice when charged, no application.
+ */
+async function oldApiSignup(over: Record<string, unknown> = {}, invoiceTotal?: string) {
+  const { tenantId } = await registered(over);
+  await db.registrationApplication.deleteMany({ where: { tenantId } });
+  const { subscription } = { subscription: { packageCode: "free" }, ...over } as { subscription: { packageCode: string } };
+  if (subscription.packageCode === "free") {
+    await db.tenant.update({ where: { id: tenantId }, data: { trialRequestedAt: new Date() } });
+  }
+  if (invoiceTotal) {
+    const { id: subscriptionId } = await subscriptionOf(tenantId);
+    await withoutTenantScope(async () =>
+      db.$transaction((tx) => createInvoice(tx, {
+        tenantId, subscriptionId, type: "REGISTRATION", dueDate: new Date(Date.now() + DAY),
+        quote: { subtotal: invoiceTotal, taxRate: null, taxAmount: "0", total: invoiceTotal }
+      }))
+    );
+  }
+  return { tenantId };
+}
+
+const queue = (token: string) => request(app()).get("/api/platform/registrations").set("Authorization", `Bearer ${token}`);
+const withSupport = { subscription: { packageCode: "free", billingCycle: "MONTHLY", supportPlanCode: "SP1" } };
+const totals = async (tenantId: string) =>
+  (await invoicesOf(tenantId)).map((i) => [i.status, i.total.toString()]).sort();
+
+describe("signups taken by the old API during a deploy", () => {
+  it("appear in the queue as pending and can be approved", async () => {
+    const { tenantId } = await oldApiSignup();
+    const owner = await platformOwner();
+
+    const res = await queue(owner.accessToken);
+
+    expect(res.body.data).toMatchObject({ total: 1, pendingCount: 1 });
+    expect(await application()).toMatchObject({
+      tenantId, status: "PENDING", tenantName: "Koperasi Putusan", registrationNo: "DECIDE-1",
+      packageCode: "free", address: "Jl. Pengujian 1", adminName: "Admin Uji",
+      adminEmail: "pemohon@decision-test.example", firstUnitType: "KSP", billingCycle: "MONTHLY"
+    });
+    expect((await approveTenant(tenantId, owner.accessToken)).status).toBe(200);
+    expect((await login()).body.data.next).toBe("dashboard");
+  });
+
+  it("count a paid signup as approved, as the migration does", async () => {
+    await oldApiSignup(paid, "500000");
+
+    await queue((await platformOwner()).accessToken);
+
+    expect((await application()).status).toBe("APPROVED");
+  });
+
+  it("are recorded once however often the queue is read, and platform-made tenants never", async () => {
+    await oldApiSignup();
+    await setupTenant({ slug: "buatan-platform", registrationNo: "PLATFORM-1" });
+    const owner = await platformOwner();
+
+    const results = await Promise.all(Array.from({ length: 4 }, () => queue(owner.accessToken)));
+    await queue(owner.accessToken);
+
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(await db.registrationApplication.count()).toBe(1);
+  });
+});
+
+describe("approving a backfilled trial that already has an invoice", () => {
+  async function approveOld(over: Record<string, unknown>, invoiceTotal: string, before?: (tenantId: string) => Promise<unknown>) {
+    const { tenantId } = await oldApiSignup(over, invoiceTotal);
+    const owner = await platformOwner();
+    await queue(owner.accessToken);
+    await before?.(tenantId);
+    const res = await approveTenant(tenantId, owner.accessToken);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return tenantId;
+  }
+
+  it("voids the unpaid invoice and issues one at today's price and due date", async () => {
+    const tenantId = await approveOld(withSupport, "111111");
+
+    expect(await totals(tenantId)).toEqual([["OPEN", "5000000"], ["VOID", "111111"]]);
+    const open = (await invoicesOf(tenantId)).find((i) => i.status === "OPEN")!;
+    expect(open.dueDate.getTime()).toBeGreaterThan(Date.now() + 13 * DAY);
+  });
+
+  it("voids the unpaid invoice and issues none when nothing is owed any more", async () => {
+    const tenantId = await approveOld({}, "111111");
+
+    expect(await totals(tenantId)).toEqual([["VOID", "111111"]]);
+    expect(await subscriptionOf(tenantId)).toMatchObject({ status: "ACTIVE" });
+  });
+
+  it("leaves a paid invoice and the subscription it paid for as they are", async () => {
+    let before: Awaited<ReturnType<typeof subscriptionOf>> | undefined;
+    const tenantId = await approveOld(withSupport, "111111", async (id) => {
+      await withoutTenantScope(async () => db.invoice.updateMany({ where: { tenantId: id }, data: { status: "PAID" } }));
+      await withoutTenantScope(async () => db.tenantSubscription.update({ where: { tenantId: id }, data: { status: "ACTIVE" } }));
+      before = await subscriptionOf(id);
+    });
+
+    expect(await totals(tenantId)).toEqual([["PAID", "111111"]]);
+    const after = await subscriptionOf(tenantId);
+    expect([after.status, after.pricingVersion, after.amountPerCycle.toString()])
+      .toEqual(["ACTIVE", before!.pricingVersion, before!.amountPerCycle.toString()]);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).isActive).toBe(true);
   });
 });
 

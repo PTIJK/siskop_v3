@@ -7,11 +7,10 @@ import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { getPublishedCatalog } from "../../lib/pricing/catalog.js";
 import { buildSubscriptionSnapshot, quote } from "../../lib/pricing/engine.js";
 import { clearEntitlementCache } from "../../lib/pricing/entitlements.js";
+import { writePricingAudit } from "../../lib/pricing/audit.js";
 import { createInvoice } from "../../lib/pricing/invoice.js";
 import { assertFirstUnitAllowed } from "../../lib/pricing/unit-rules.js";
 import { recordAudit } from "../audit-log/service.js";
-import { nativeStaffUidPrefix } from "../auth/native-staff-identity.js";
-import { firebaseAuth } from "../onboarding/firebase.js";
 import { sendInvoiceEmail } from "../onboarding/invoice-email.js";
 import { sendTrialAccessEmail } from "../onboarding/trial-email.js";
 import { TRIAL_MS } from "../onboarding/trial.js";
@@ -77,7 +76,7 @@ export async function approveRegistration(id: string, adminId: string): Promise<
   const noCharge = new Prisma.Decimal(priced.subtotal).isZero();
   const trial = application.packageCode === "free";
 
-  const { invoice, trialEndsAt } = await db.$transaction(async (tx) => {
+  const { invoice, trialEndsAt, alreadyPaid } = await db.$transaction(async (tx) => {
     const claimed = await tx.registrationApplication.updateMany({
       where: { id, status: "PENDING" },
       data: { status: "APPROVED", decidedAt: now, decidedById: adminId }
@@ -89,36 +88,50 @@ export async function approveRegistration(id: string, adminId: string): Promise<
     const supportPlan = selection.supportPlanCode
       ? await tx.supportPlan.findUnique({ where: { code: selection.supportPlanCode } })
       : null;
-    const subscription = await tx.tenantSubscription.update({
-      where: { tenantId },
-      data: {
-        packageId: pkg.id,
-        pricingVersion: published.version,
-        supportPlanId: supportPlan?.id ?? null,
-        snapshot: snapshot as unknown as Prisma.InputJsonValue,
-        amountPerCycle: new Prisma.Decimal(priced.amountPerCycle),
-        status: noCharge ? "ACTIVE" : "PENDING_PAYMENT",
-        startsAt: now
-      }
+    // Registrations made before approval existed may already hold an invoice. The lock
+    // keeps a payment from landing on one while it is being replaced.
+    await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+    const earlier = await tx.invoice.findMany({
+      where: { tenantId, type: "REGISTRATION", status: { not: "VOID" } },
+      select: { id: true, status: true }
     });
+    // A paid invoice settles the price: the subscription it paid for stays as it is.
+    const paid = earlier.some((i) => i.status === "PAID");
+    const subscription = paid
+      ? null
+      : await tx.tenantSubscription.update({
+          where: { tenantId },
+          data: {
+            packageId: pkg.id,
+            pricingVersion: published.version,
+            supportPlanId: supportPlan?.id ?? null,
+            snapshot: snapshot as unknown as Prisma.InputJsonValue,
+            amountPerCycle: new Prisma.Decimal(priced.amountPerCycle),
+            status: noCharge ? "ACTIVE" : "PENDING_PAYMENT",
+            startsAt: now
+          }
+        });
 
     const ends = trial ? new Date(now.getTime() + TRIAL_MS) : null;
     await tx.tenant.update({
       where: { id: tenantId },
       data: {
-        packageId: pkg.id,
+        ...(paid ? {} : { packageId: pkg.id }),
         // A paid package waits for its payment; confirmPayment activates it.
-        isActive: trial || noCharge,
+        isActive: trial || noCharge || paid,
         ...(ends ? { trialRequestedAt: tenant.trialRequestedAt ?? now, trialApprovedAt: now, trialEndsAt: ends } : {})
       }
     });
 
-    // Registrations made before approval existed may already hold their invoice.
-    const existing = await tx.invoice.findFirst({
-      where: { tenantId, type: "REGISTRATION", status: { in: ["OPEN", "PAID"] } },
-      select: { id: true }
-    });
-    const created = noCharge || existing
+    // Unpaid ones carry the old price and deadline, so they are replaced, not reused.
+    for (const old of paid ? [] : earlier) {
+      await tx.invoice.update({ where: { id: old.id, tenantId }, data: { status: "VOID" } });
+      await writePricingAudit(tx, {
+        actorId: adminId, entity: "invoice", entityId: old.id, action: "VOIDED",
+        before: { status: old.status }, after: { status: "VOID" }
+      });
+    }
+    const created = noCharge || !subscription
       ? null
       : await createInvoice(tx, {
           tenantId,
@@ -132,7 +145,7 @@ export async function approveRegistration(id: string, adminId: string): Promise<
       action: "registration.approve", entityType: "RegistrationApplication", entityId: id,
       after: { tenantId, approvedAt: now.toISOString() }
     });
-    return { invoice: created, trialEndsAt: ends };
+    return { invoice: created, trialEndsAt: ends, alreadyPaid: paid };
   });
   clearEntitlementCache(tenantId);
 
@@ -155,7 +168,7 @@ export async function approveRegistration(id: string, adminId: string): Promise<
       dueDate: invoice.dueDate,
       paymentInstructions: published.snapshot.settings.paymentInstructions
     });
-  } else if (!trialEndsAt && noCharge && application.adminEmail) {
+  } else if (!trialEndsAt && (noCharge || alreadyPaid) && application.adminEmail) {
     await sendActivationEmail(tenantId, application.adminEmail, application.tenantName);
   }
 }
@@ -167,7 +180,7 @@ export async function rejectRegistration(id: string, adminId: string, input: unk
   const { tenantId } = application;
   const now = new Date();
 
-  const removedUids = await db.$transaction(async (tx) => {
+  await db.$transaction(async (tx) => {
     const claimed = await tx.registrationApplication.updateMany({
       where: { id, status: "PENDING" },
       data: { status: "REJECTED", decidedAt: now, decidedById: adminId, rejectionReason: reason, rejectionNote: note || null }
@@ -182,7 +195,7 @@ export async function rejectRegistration(id: string, adminId: string, input: unk
     // Only identities left with no membership anywhere else.
     const orphans = await tx.accountIdentity.findMany({
       where: { id: { in: users.flatMap((u) => (u.identityId ? [u.identityId] : [])) }, user: { is: null } },
-      select: { id: true, firebaseUid: true }
+      select: { id: true }
     });
     await tx.accountIdentity.deleteMany({ where: { id: { in: orphans.map((o) => o.id) } } });
 
@@ -190,17 +203,8 @@ export async function rejectRegistration(id: string, adminId: string, input: unk
       action: "registration.reject", entityType: "RegistrationApplication", entityId: id,
       after: { tenantId, rejectedAt: now.toISOString(), reason, note: note || null }
     });
-    return orphans.map((o) => o.firebaseUid);
   });
   clearEntitlementCache(tenantId);
-
-  for (const uid of removedUids.filter((u) => !u.startsWith(nativeStaffUidPrefix))) {
-    try {
-      await (await firebaseAuth()).deleteUser(uid);
-    } catch {
-      console.warn("Rejected registration: Firebase account not removed", { applicationId: id });
-    }
-  }
   if (application.adminEmail) {
     await sendRejectionEmail(id, application.adminEmail, application.tenantName, reason, note || null);
   }

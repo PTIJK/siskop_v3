@@ -5,6 +5,7 @@ import { db } from "../../lib/db.js";
 import { notFound } from "../../lib/errors.js";
 import { openPii } from "../../lib/pii.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { recordMissedRegistrations } from "./registration-reconcile.js";
 
 export const registrationListQuerySchema = z.object({
   status: z.enum(["PENDING", "APPROVED", "REJECTED"], { message: "Status tidak dikenal" }).optional(),
@@ -18,6 +19,7 @@ export async function listRegistrations(
   query: z.infer<typeof registrationListQuerySchema>
 ): Promise<RegistrationApplicationList> {
   const { status, q, page, pageSize } = query;
+  await recordMissedRegistrations();
   const where: Prisma.RegistrationApplicationWhereInput = {
     ...(status ? { status } : {}),
     ...(q ? { OR: [{ tenantName: { contains: q, mode: "insensitive" } }, { cooperativeNik: { contains: q } }] } : {})

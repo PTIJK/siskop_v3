@@ -33,6 +33,8 @@ Koperasi yang dibuat langsung oleh admin platform tidak melewati alur ini.
 | Selain Free dengan tagihan Rp0 | Belum aktif | Langsung aktif |
 
 - [Diputuskan] Harga faktur dihitung dari katalog yang berlaku **saat disetujui**. Langganan (`amountPerCycle`, `snapshot`, `pricingVersion`) diperbarui pada transaksi yang sama.
+- Pendaftaran lama yang sudah punya faktur: faktur belum lunas dibatalkan (`VOID`) dan diterbitkan ulang dengan harga serta jatuh tempo saat disetujui; bila tidak ada tagihan, hanya dibatalkan. Bila faktur sudah lunas, harga langganan tidak diubah.
+- Pendaftaran yang diterima API lama selama deploy (setelah backfill migrasi) dicatat otomatis saat daftar pendaftaran dibuka, dengan aturan status yang sama dengan backfill.
 - [Usulan] Form pendaftaran dan halaman status menyebut bahwa harga final mengikuti faktur saat disetujui.
 - [Usulan] Jika paket atau fitur yang dipilih sudah tidak tersedia di katalog, persetujuan gagal dengan pesan yang jelas dan pendaftaran tetap `PENDING`.
 - [Usulan] Jatuh tempo faktur dihitung dari waktu persetujuan, memakai `unpaidRegistrationPurgeDays`.
@@ -78,7 +80,7 @@ Akibatnya pendaftar yang ditolak tidak bisa masuk. Alasan penolakan disampaikan 
 
 - [Diputuskan] Setelah **30 hari**, data pribadi pada salinan dikosongkan (nama, email, NIK pengurus). Nama koperasi, nomor badan hukum, keputusan, alasan, admin, dan waktu tetap ada.
 - [Usulan] Aturan 30 hari yang sama berlaku bila tenant yang sudah disetujui dihapus karena tidak membayar.
-- [Usulan] Akun Firebase pendaftar yang ditolak ikut dihapus agar email bisa dipakai lagi.
+- Hanya akun lokal NexKop yang dihapus. Akun Firebase (mode lama, nonaktif di production) tidak disentuh; email tetap bisa dipakai mendaftar lagi.
 
 ## 8. NIK pengurus
 

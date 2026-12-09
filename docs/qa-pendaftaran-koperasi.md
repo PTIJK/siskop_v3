@@ -62,7 +62,7 @@ Catatan untuk `403` non-admin: pemeriksaan browser dilakukan dari alamat koperas
 ## Belum teruji
 
 - Pengiriman email sungguhan lewat Resend dan tampilannya di klien email.
-- Alur akun Firebase di browser, termasuk penghapusan akun Firebase saat ditolak.
+- Alur akun Firebase di browser (mode lama).
 - Isi otomatis dari foto sertifikat dan KTP.
 - Migrasi dan backfill pada salinan data staging atau produksi.
 - Penghapusan data 30 hari lewat scheduler yang berjalan (hanya test otomatis).
