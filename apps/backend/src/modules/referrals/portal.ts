@@ -3,14 +3,14 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import type { PartnerMarketingAsset, ReferralPartnerPortal } from "@siskop/types";
 import { db } from "../../lib/db.js";
-import { forbidden, unauthorized } from "../../lib/errors.js";
-import { assertFirebaseSession, verifyFirebaseIdentity } from "../onboarding/firebase.js";
+import { unauthorized } from "../../lib/errors.js";
+import { authenticatePartnerPassword, staffLocalPasswordEnabled, staffLocalTotpEnabled } from "../auth/staff-password-activation.js";
 import { getPartner } from "./service.js";
 
 const COOKIE = "siskop_mitra";
 const AUDIENCE = "siskop-mitra";
 const cookieOptions = { httpOnly: true, sameSite: "lax" as const, path: "/api/partners" };
-const claimsSchema = z.object({ sub: z.string().min(1), uid: z.string().min(1), email: z.string().email(), authTime: z.number(), typ: z.literal("mitra") });
+const claimsSchema = z.object({ sub: z.string().min(1), uid: z.string().min(1), email: z.string().email(), passwordVersion: z.number().int(), mfa: z.boolean(), typ: z.literal("mitra") });
 
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -25,26 +25,33 @@ async function requirePartner(req: Request) {
     if (typeof token !== "string") throw new Error("missing");
     claims = claimsSchema.parse(jwt.verify(token, secret(), { algorithms: ["HS256"], audience: AUDIENCE }));
   } catch { throw unauthorized("Masuk kembali ke portal mitra."); }
-  await assertFirebaseSession(claims.uid, claims.authTime);
+  const identity = await db.accountIdentity.findUnique({ where: { firebaseUid: claims.uid }, include: { user: { select: { isActive: true } } } });
+  if (!staffLocalPasswordEnabled() || (claims.mfa && !staffLocalTotpEnabled()) || !identity?.isActive || !identity.localPasswordHash || identity.localTemporaryPasswordExpiresAt ||
+      identity.localEmail?.toLowerCase() !== claims.email.toLowerCase() ||
+      identity.localPasswordChangedAt?.getTime() !== claims.passwordVersion || Boolean(identity.localTotpSecret) !== claims.mfa)
+    throw unauthorized("Sesi berakhir. Silakan masuk kembali.");
+  if (identity.user && !identity.user.isActive) throw unauthorized("Akun tidak aktif.");
   const partner = await db.referralPartner.findUnique({ where: { id: claims.sub } });
   if (!partner || partner.status !== "ACTIVE" || partner.email.toLowerCase() !== claims.email.toLowerCase())
     throw unauthorized("Akses mitra berubah. Silakan masuk kembali atau hubungi pengelola.");
   return partner;
 }
 
-export async function loginPartner(idToken: string, res: Response) {
+export async function loginPartner(input: unknown, res: Response) {
   res.clearCookie(COOKIE, cookieOptions);
-  const proof = await verifyFirebaseIdentity(idToken);
-  if (!proof.emailVerified) throw forbidden("Verifikasi email Anda sebelum masuk ke portal mitra.");
+  const proof = await authenticatePartnerPassword(input);
+  if ("next" in proof) return proof;
+  const identity = await db.accountIdentity.findUniqueOrThrow({ where: { firebaseUid: proof.uid } });
   // Historical rejected applications may share an email; never guess between active records.
   const partners = await db.referralPartner.findMany({
-    where: { email: { equals: proof.email, mode: "insensitive" }, status: "ACTIVE" }, take: 2
+    where: { email: { equals: identity.localEmail!, mode: "insensitive" }, status: "ACTIVE" }, take: 2
   });
-  if (partners.length !== 1) throw forbidden("Akses mitra belum tersedia. Pastikan pendaftaran Anda telah disetujui atau hubungi pengelola.");
-  const token = jwt.sign({ uid: proof.uid, email: proof.email, authTime: proof.authTime, typ: "mitra" }, secret(), {
+  if (partners.length !== 1) throw unauthorized("Email atau kata sandi tidak cocok.");
+  const token = jwt.sign({ uid: proof.uid, email: identity.localEmail, passwordVersion: proof.localPasswordVersion.getTime(), mfa: proof.firebaseMfa, typ: "mitra" }, secret(), {
     algorithm: "HS256", audience: AUDIENCE, subject: partners[0]!.id, expiresIn: "8h"
   });
   res.cookie(COOKIE, token, { ...cookieOptions, secure: process.env.NODE_ENV === "production", maxAge: 8 * 60 * 60_000 });
+  return { signedIn: true, ...("recoveryCodes" in proof ? { recoveryCodes: proof.recoveryCodes } : {}) };
 }
 
 export function logoutPartner(res: Response) {

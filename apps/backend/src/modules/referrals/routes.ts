@@ -42,9 +42,8 @@ export function partnerPublicRoutes(): Router {
     next(req.workspace ? forbidden("Gunakan situs pusat untuk portal mitra.") : undefined);
   });
   router.post("/login", limiter(10, 15 * 60_000), handle(async (req, res) => {
-    const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).strict().parse(req.body);
-    await loginPartner(idToken, res);
-    res.json({ success: true, data: { signedIn: true }, meta: res.locals.meta });
+    const result = await loginPartner(req.body, res);
+    res.json({ success: true, data: result, meta: res.locals.meta });
   }));
   router.post("/logout", handle(async (_req, res) => {
     logoutPartner(res);
