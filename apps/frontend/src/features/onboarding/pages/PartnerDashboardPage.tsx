@@ -151,14 +151,23 @@ function formatHumanDateTime(iso: string): string {
 
 function NexKopBrand() {
   return (
-    <span className="inline-flex items-center gap-2 font-extrabold tracking-tight text-foreground">
-      <img
-        src="/nexcoop-mark.png"
-        width={34}
-        height={24}
-        alt=""
-        className="workspace-brand-mark block shrink-0"
-      />
+    <span className="inline-flex items-center gap-2.5 font-extrabold tracking-tight text-foreground">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true" className="shrink-0">
+        <rect width="32" height="32" rx="9" fill="url(#nexkop-dash-grad)" />
+        <path
+          d="M11 22V14.5C11 11.7386 13.2386 9.5 16 9.5C18.7614 9.5 21 11.7386 21 14.5V22"
+          stroke="white"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <defs>
+          <linearGradient id="nexkop-dash-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#0A6CFF" />
+            <stop offset="1" stopColor="#26B7FF" />
+          </linearGradient>
+        </defs>
+      </svg>
       <span className="leading-tight">
         <span className="block text-[17px] tracking-[-0.03em]">NexKop</span>
         <span className="block text-[11px] font-semibold text-muted-foreground">Portal Mitra</span>
