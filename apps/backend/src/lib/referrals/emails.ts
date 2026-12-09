@@ -52,7 +52,8 @@ export function buildPartnerApprovedEmail(data: PartnerApprovedEmailData, from: 
       ["Kode referral", data.code],
       ["Komisi", percent(data.rate)],
       ["Masa komisi", `${data.months} bulan`],
-      ["Tautan pendaftaran", partnerShareLink(data.code)]
+      ["Tautan pendaftaran", partnerShareLink(data.code)],
+      ["Portal mitra", `${(process.env.PUBLIC_APP_URL ?? "").replace(/\/+$/, "")}/mitra/login`]
     ]
   });
 }

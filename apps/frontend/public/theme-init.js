@@ -1,7 +1,7 @@
 // Runs before first paint. Keep MARKETING in sync with src/lib/theme.ts.
 (function () {
   try {
-    var MARKETING = /^\/(?:$|login|register|checkout|mitra)/;
+    var MARKETING = /^\/(?:$|login|register|checkout|mitra(?!\/dashboard(?:\/|$)))/;
     var path = location.pathname;
     var el = document.documentElement;
     var t = localStorage.getItem("siskop.theme");

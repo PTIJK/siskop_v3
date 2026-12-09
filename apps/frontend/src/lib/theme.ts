@@ -29,7 +29,7 @@ export function applyTheme(theme: ThemeChoice): void {
 }
 
 // Marketing and sign-in pages are always light. Keep in sync with public/theme-init.js.
-const MARKETING = /^\/(?:$|login|register|checkout|mitra)/;
+const MARKETING = /^\/(?:$|login|register|checkout|mitra(?!\/dashboard(?:\/|$)))/;
 
 /** Applies the theme a route should show and tells useTheme() subscribers. */
 export function syncRouteTheme(pathname: string): void {

@@ -42,6 +42,8 @@ export function PartnerProgramPage() {
           </Link>
         </Button>
 
+        <p className="mt-4"><Link to="/mitra/login" className="inline-flex min-h-11 items-center font-semibold underline">Sudah menjadi mitra? Masuk ke portal mitra</Link></p>
+
         <h2>Cara kerjanya</h2>
         <ol className='review-list'>
           {HOW.map(([title, body], index) => (

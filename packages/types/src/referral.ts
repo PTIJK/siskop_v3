@@ -2,6 +2,14 @@
 // shapes, except the public code check and the partner application.
 // Money and rates are decimal strings; a rate is a fraction ("0.2000" = 20%).
 
+export function displayReferralCode(code: string | null): string {
+  return code?.replace(/^NEX-/i, "") ?? "";
+}
+
+export function referralSharePath(code: string): string {
+  return `/?ref=${encodeURIComponent(displayReferralCode(code))}#paket`;
+}
+
 export type ReferralPartnerStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REJECTED";
 export type ReferralPartnerSource = "APPLICATION" | "ADMIN";
 export type TenantReferralSource = "REGISTRATION" | "ADMIN";
@@ -69,6 +77,15 @@ export interface ReferralPartnerDetail extends ReferralPartnerSummary {
   commissions: ReferralCommissionRow[];
   payouts: ReferralPayoutRow[];
 }
+
+export type ReferralPartnerPortal = Pick<ReferralPartnerSummary,
+  "name" | "email" | "code" | "commissionRate" | "commissionMonths" | "referredTenants" |
+  "commissionPaid" | "commissionOutstanding"
+> & {
+  referrals: Pick<TenantReferralRow, "id" | "tenant" | "attributedAt" | "rate" | "months">[];
+  commissions: Pick<ReferralCommissionRow, "id" | "tenant" | "invoice" | "amount" | "status" | "accruedAt">[];
+  payouts: ReferralPayoutRow[];
+};
 
 export interface TenantReferralRow {
   id: string;
