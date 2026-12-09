@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
 import type { ReferralCommissionRow, ReferralPartnerDetail, ReferralSettings, TenantReferralRow } from "@siskop/types";
-import { db } from "../../lib/db.js";
+import { db, type TxClient } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { writePricingAudit } from "../../lib/pricing/audit.js";
 import { referralWindowEnd } from "../../lib/referrals/accrue.js";
 import { createUniqueReferralCode, isValidReferralCode, normalizeReferralCode } from "../../lib/referrals/code.js";
+import { financialApprovalEnabled } from "../financial-approval/service.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import {
   assignReferralSchema,
@@ -28,7 +29,7 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
   let vanity: string | undefined;
   if (requestedCode) {
     vanity = normalizeReferralCode(requestedCode);
-    if (!isValidReferralCode(vanity)) throw validationError("Kode referral tidak valid", { field: "code" });
+    if (!isValidReferralCode(vanity)) throw validationError("Kode mitra tidak valid", { field: "code" });
   }
 
   const id = await withoutTenantScope(async () => {
@@ -37,7 +38,7 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
         const dup = await tx.referralPartner.findFirst({ where: { OR: emailOrPhone(fields.email, fields.phone) }, select: { id: true } });
         if (dup) throw conflict("Email atau nomor WhatsApp sudah terdaftar sebagai mitra");
         const exists = async (code: string) => (await tx.referralPartner.findUnique({ where: { code }, select: { id: true } })) !== null;
-        if (vanity && (await exists(vanity))) throw conflict("Kode referral sudah dipakai");
+        if (vanity && (await exists(vanity))) throw conflict("Kode mitra sudah dipakai");
         const code = vanity ?? (await createUniqueReferralCode(exists));
         const settings = await tx.pricingSetting.findUniqueOrThrow({ where: { id: "singleton" } });
         const created = await tx.referralPartner.create({
@@ -61,26 +62,43 @@ export async function createPartner(actorId: string, input: unknown): Promise<Re
         return created.id;
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode referral sudah dipakai");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Kode mitra sudah dipakai");
       throw error;
     }
   });
   return getPartner(id);
 }
 
+export const partnerBankSelect = { bankName: true, bankAccountNo: true, bankAccountName: true } as const;
+export function partnerBankAccount(partner: Prisma.ReferralPartnerGetPayload<{ select: typeof partnerBankSelect }>) {
+  return { bankName: partner.bankName, bankAccountNo: partner.bankAccountNo, bankAccountName: partner.bankAccountName };
+}
+
 const EDITABLE = ["name", "email", "phone", "city", "province", "npwp", "bankName", "bankAccountNo", "bankAccountName", "notes"] as const;
 
 /**
- * Edits contact and bank data freely. Rate, months and status changes need a reason and
+ * Rate, months and status changes need a reason and
  * apply to koperasi referred from now on: snapshots on existing referrals never move.
  */
-export async function updatePartner(actorId: string, id: string, input: unknown): Promise<ReferralPartnerDetail> {
+export async function updatePartner(actorId: string, id: string, input: unknown,
+  approveBankChange?: (tx: TxClient, current: ReturnType<typeof partnerBankAccount>) => Promise<void>
+): Promise<ReferralPartnerDetail> {
   const { reason, status, commissionRate, commissionMonths, ...rest } = updatePartnerSchema.parse(input);
 
   await withoutTenantScope(async () =>
     db.$transaction(async (tx) => {
+      if (approveBankChange) await tx.$queryRaw`SELECT id FROM "ReferralPartner" WHERE id = ${id} FOR UPDATE`;
       const current = await tx.referralPartner.findUnique({ where: { id } });
       if (!current) throw notFound("Mitra tidak ditemukan");
+
+      const bank = partnerBankAccount(current);
+      const bankChanged = (Object.keys(bank) as (keyof typeof bank)[]).some((key) => rest[key] !== undefined && rest[key] !== bank[key]);
+      if (bankChanged && financialApprovalEnabled() && !approveBankChange)
+        throw conflict("Perubahan rekening pencairan memerlukan persetujuan terpisah.");
+      if (approveBankChange) {
+        if (!bankChanged) throw conflict("Rekening sudah menggunakan rincian tersebut.");
+        await approveBankChange(tx, bank);
+      }
 
       const rateChanged = commissionRate !== undefined && !dec(commissionRate).eq(current.commissionRate);
       const monthsChanged = commissionMonths !== undefined && commissionMonths !== current.commissionMonths;
@@ -108,8 +126,8 @@ export async function updatePartner(actorId: string, id: string, input: unknown)
         const next = rest[key];
         if (next !== undefined && next !== current[key]) {
           (data as Record<string, unknown>)[key] = next;
-          before[key] = current[key];
-          after[key] = next;
+          before[key] = key === "bankAccountNo" ? `•••• ${current[key].slice(-4)}` : current[key];
+          after[key] = key === "bankAccountNo" && typeof next === "string" ? `•••• ${next.slice(-4)}` : next;
         }
       }
       if (rateChanged) {
@@ -226,9 +244,14 @@ export async function updateTenantReferral(actorId: string, id: string, input: u
   return toReferralRow(row);
 }
 
-const settingsOf = (s: { referralDefaultRate: Prisma.Decimal; referralDefaultMonths: number }): ReferralSettings => ({
+const settingsOf = (s: {
+  referralDefaultRate: Prisma.Decimal;
+  referralDefaultMonths: number;
+  referralPromoDriveFolderId: string | null;
+}): ReferralSettings => ({
   defaultRate: s.referralDefaultRate.toFixed(4),
-  defaultMonths: s.referralDefaultMonths
+  defaultMonths: s.referralDefaultMonths,
+  promoDriveFolderId: s.referralPromoDriveFolderId
 });
 
 export async function getReferralSettings(): Promise<ReferralSettings> {
@@ -237,20 +260,33 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
 
 /** Prefills new partners only; existing partners and referrals keep their own terms. */
 export async function updateReferralSettings(actorId: string, input: unknown): Promise<ReferralSettings> {
-  const { defaultRate, defaultMonths, reason } = referralSettingsSchema.parse(input);
+  const { defaultRate, defaultMonths, promoDriveFolderId, reason } = referralSettingsSchema.parse(input);
   return db.$transaction(async (tx) => {
     const before = await tx.pricingSetting.findUniqueOrThrow({ where: { id: "singleton" } });
     const saved = await tx.pricingSetting.update({
       where: { id: "singleton" },
-      data: { referralDefaultRate: dec(defaultRate), referralDefaultMonths: defaultMonths }
+      data: {
+        referralDefaultRate: dec(defaultRate),
+        referralDefaultMonths: defaultMonths,
+        ...(promoDriveFolderId !== undefined ? { referralPromoDriveFolderId: promoDriveFolderId } : {})
+      }
     });
     await writePricingAudit(tx, {
       actorId,
       entity: "referral_settings",
       entityId: "singleton",
       action: "UPDATED",
-      before: { rate: before.referralDefaultRate.toString(), months: before.referralDefaultMonths },
-      after: { rate: saved.referralDefaultRate.toString(), months: saved.referralDefaultMonths, reason }
+      before: {
+        rate: before.referralDefaultRate.toString(),
+        months: before.referralDefaultMonths,
+        promoDriveFolderId: before.referralPromoDriveFolderId
+      },
+      after: {
+        rate: saved.referralDefaultRate.toString(),
+        months: saved.referralDefaultMonths,
+        promoDriveFolderId: saved.referralPromoDriveFolderId,
+        reason
+      }
     });
     return settingsOf(saved);
   });

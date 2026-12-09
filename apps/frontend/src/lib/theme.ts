@@ -30,10 +30,17 @@ export function applyTheme(theme: ThemeChoice): void {
 
 // Marketing and sign-in pages are always light. Keep in sync with public/theme-init.js.
 const MARKETING = /^\/(?:$|login|register|checkout|mitra(?!\/dashboard(?:\/|$)))/;
+const LIGHT_DEFAULT = /^\/mitra\/dashboard(?:\/|$)/;
 
 /** Applies the theme a route should show and tells useTheme() subscribers. */
 export function syncRouteTheme(pathname: string): void {
-  applyTheme(MARKETING.test(pathname) ? "light" : resolveTheme());
+  if (MARKETING.test(pathname)) {
+    applyTheme("light");
+  } else if (LIGHT_DEFAULT.test(pathname)) {
+    applyTheme(temporaryChoice ?? storedTheme() ?? "light");
+  } else {
+    applyTheme(resolveTheme());
+  }
   listeners.forEach((notify) => notify());
 }
 
