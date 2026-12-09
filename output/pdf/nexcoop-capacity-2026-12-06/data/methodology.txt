@@ -1,0 +1,7 @@
+Recorded staging results, not a new test. All times are 6 December 2026, Asia/Jakarta (UTC+07).
+Percentiles use nearest rank over individual requests, never averaged per-tenant percentiles. Failed requests remain in latency distributions.
+Time buckets are non-overlapping 60-second completion-time windows. The last bucket may be partial; use window_seconds and sample counts.
+CPU is Docker CPU percent divided by two to express share of the whole two-vCPU host. It is sampled container CPU, not total host utilization.
+requests.csv.gz contains only normalized paths and synthetic cooperative numbers; no tokens, cookies, request bodies, response bodies, IPs, or trace IDs.
+Public generator: GitHub Actions on Azure centralus. VPS physical location was not recorded and is not inferred from Cloudflare edge geography.
+Primary run: https://github.com/PTIJK/siskop_v3/actions/runs/47615839428

@@ -2,7 +2,7 @@ import { approvalProof } from "../auth/fresh-verification.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../lib/db.js";
-import { conflict, notFound } from "../../lib/errors.js";
+import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { payoutAccountSchema } from "./schema.js";
 import {
   approveFinancialRequest, financialApprovalEnabled, loadFinancialApproval, pendingFinancialApprovals,
@@ -23,11 +23,39 @@ import {
 } from "./admin-service.js";
 import { cancelPayout, createPayout, listPayouts, markPayoutPaid, partnerStatementCsv } from "./payout-service.js";
 import { applyAsPartner, approvePartner, getPartner, listPartners, rejectPartner } from "./service.js";
+import {
+  createMarketingAsset,
+  deleteMarketingAsset,
+  listAllMarketingAssets,
+  listPartnerMarketingAssets,
+  loginPartner,
+  logoutPartner,
+  partnerDashboard,
+  reorderMarketingAssets
+} from "./portal.js";
 
 /** Public partner application, mounted at /api/partners. Same guards as onboarding register. */
 export function partnerPublicRoutes(): Router {
   const router = Router();
   router.use(...publicJsonGuard());
+  router.use(["/login", "/logout", "/me", "/marketing-assets"], (req, _res, next) => {
+    next(req.workspace ? forbidden("Gunakan situs pusat untuk portal mitra.") : undefined);
+  });
+  router.post("/login", limiter(10, 15 * 60_000), handle(async (req, res) => {
+    const { idToken } = z.object({ idToken: z.string().min(1).max(10000) }).strict().parse(req.body);
+    await loginPartner(idToken, res);
+    res.json({ success: true, data: { signedIn: true }, meta: res.locals.meta });
+  }));
+  router.post("/logout", handle(async (_req, res) => {
+    logoutPartner(res);
+    res.json({ success: true, data: { signedOut: true }, meta: res.locals.meta });
+  }));
+  router.get("/me", limiter(60), handle(async (req, res) => {
+    res.json({ success: true, data: await partnerDashboard(req), meta: res.locals.meta });
+  }));
+  router.get("/marketing-assets", limiter(60), handle(async (req, res) => {
+    res.json({ success: true, data: await listPartnerMarketingAssets(req), meta: res.locals.meta });
+  }));
   router.post(
     "/apply",
     limiter(5, 15 * 60_000),
@@ -41,6 +69,30 @@ export function partnerPublicRoutes(): Router {
 /** Platform admin review of partners, mounted under /api/platform/partners (which already requires a platform admin). */
 export function partnerAdminRoutes(): Router {
   const router = Router();
+  router.get(
+    "/marketing-assets",
+    handle(async (_req, res) => {
+      res.json({ success: true, data: await listAllMarketingAssets(), meta: res.locals.meta });
+    })
+  );
+  router.post(
+    "/marketing-assets",
+    handle(async (req, res) => {
+      res.status(201).json({ success: true, data: await createMarketingAsset(req.body), meta: res.locals.meta });
+    })
+  );
+  router.put(
+    "/marketing-assets/reorder",
+    handle(async (req, res) => {
+      res.json({ success: true, data: await reorderMarketingAssets(req.body), meta: res.locals.meta });
+    })
+  );
+  router.delete(
+    "/marketing-assets/:assetId",
+    handle(async (req, res) => {
+      res.json({ success: true, data: await deleteMarketingAsset(requireParam(req, "assetId")), meta: res.locals.meta });
+    })
+  );
   router.get(
     "/",
     handle(async (req, res) => {

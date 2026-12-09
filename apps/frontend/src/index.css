@@ -73,41 +73,41 @@
   }
 
   .dark {
-    --background: 235 73% 11.8%;
-    --foreground: 214 28% 95%;
-    --card: 231 61% 18%;
-    --card-foreground: 214 28% 95%;
-    --popover: 231 61% 18%;
-    --popover-foreground: 214 28% 95%;
-    --primary: 212 96% 78.4%;
-    --primary-foreground: 226 76% 12%;
-    --secondary: 230 60% 22.5%;
-    --secondary-foreground: 214 28% 95%;
-    --muted: 230 60% 22.5%;
-    --muted-foreground: 218 43% 76.5%;
-    --accent: 230 60% 22.5%;
+    --background: 0 0% 7%;
+    --foreground: 0 0% 90%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 90%;
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 90%;
+    --primary: 196 92% 58%;
+    --primary-foreground: 0 0% 10%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 90%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 70%;
+    --accent: 206 52% 20%;
     --accent-foreground: 198 92% 85%;
-    --brand: 190 100% 46.9%;
-    --brand-foreground: 226 76% 12%;
+    --brand: 196 92% 58%;
+    --brand-foreground: 0 0% 10%;
     --brand-cyan: 196 92% 58%;
     --brand-gradient: linear-gradient(135deg, #0A6CFF 0%, #12B8F5 100%);
-    --destructive: 4 76% 65%;
-    --destructive-foreground: 226 76% 12%;
-    --success: 152 52% 56%;
-    --warning: 38 86% 60%;
-    --info: 204 82% 68%;
-    --border: 230 48% 29.2%;
-    --input: 220 14% 44%;
-    --ring: 190 100% 46.9%;
+    --destructive: 4 80% 68%;
+    --destructive-foreground: 0 0% 10%;
+    --success: 150 55% 60%;
+    --warning: 38 90% 62%;
+    --info: 198 92% 72%;
+    --border: 0 0% 22%;
+    --input: 0 0% 48%;
+    --ring: 196 92% 58%;
 
-    --hero: 231 61% 18%;
-    --hero-foreground: 214 28% 95%;
-    --hero-muted: 218 43% 76.5%;
-    --hero-line: 230 48% 29.2%;
+    --hero: 0 0% 10%;
+    --hero-foreground: 0 0% 90%;
+    --hero-muted: 0 0% 70%;
+    --hero-line: 0 0% 22%;
 
-    --sidebar: 234 66% 15.1%;
-    --sidebar-foreground: 213 67% 90.4%;
-    --sidebar-active: 230 60% 22.5%;
+    --sidebar: 0 0% 8%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-active: 0 0% 16%;
 
     --chart-1: 196 92% 58%;
     --chart-2: 213 100% 64%;

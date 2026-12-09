@@ -8,6 +8,7 @@ import type { Member } from "@siskop/types";
 import { apiFetchPage } from "@/api/client";
 import { maskNik } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { cn } from "@/lib/utils";
 import { buildQuickActions, matchesQuery } from "./nav";
 import { useNavSections } from "./Sidebar";
@@ -47,6 +48,8 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const { quota, isLocked } = useEntitlements();
+  const membersFull = quota("members")?.blocked;
   const sections = useNavSections();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -63,7 +66,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   });
 
   const items = useMemo<PaletteItem[]>(() => {
-    const quick: PaletteItem[] = buildQuickActions({ can, isPlatformAdmin: false })
+    const quick: PaletteItem[] = buildQuickActions({ can, isPlatformAdmin: false, isLocked, membersFull })
       .filter((a) => matchesQuery(a.label, query))
       .map((a) => ({ id: a.id, group: "Aksi cepat", label: a.label, icon: a.icon, to: a.href }));
     const pages: PaletteItem[] = sections
@@ -91,7 +94,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           }))
         : [];
     return [...quick, ...pages, ...people];
-  }, [can, sections, query, trimmed, debounced, members.data]);
+  }, [can, isLocked, membersFull, sections, query, trimmed, debounced, members.data]);
 
   useEffect(() => {
     setActive(0);

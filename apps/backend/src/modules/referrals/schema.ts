@@ -107,7 +107,21 @@ export const assignReferralSchema = z.object({ partnerId: z.string().min(1).max(
 
 export const updateReferralSchema = z.object({ rate: rate.optional(), months: months.optional(), reason }).strict();
 
-export const referralSettingsSchema = z.object({ defaultRate: rate, defaultMonths: months, reason }).strict();
+const driveFolderId = z
+  .string()
+  .trim()
+  .transform((v) => {
+    if (!v) return null;
+    const match = v.match(/\/folders\/([a-zA-Z0-9_-]{10,64})/);
+    return match ? match[1]! : v;
+  })
+  .refine((v) => v === null || /^[a-zA-Z0-9_-]{10,64}$/.test(v), "Masukkan ID folder atau URL folder Google Drive yang valid.")
+  .nullable()
+  .optional();
+
+export const referralSettingsSchema = z
+  .object({ defaultRate: rate, defaultMonths: months, promoDriveFolderId: driveFolderId, reason })
+  .strict();
 
 export const voidCommissionSchema = z.object({ reason }).strict();
 

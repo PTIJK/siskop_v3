@@ -113,6 +113,14 @@ describe("payment standing", () => {
 });
 
 describe("package features", () => {
+  it.each(["neraca", "%6eeraca", "arus-kas", "laporan-hasil-usaha", "perubahan-ekuitas", "shu-distribution", "jurnal-umum", "jurnal-penyesuaian", "neraca-saldo", "buku-besar", "%62uku-besar"])(
+    "blocks direct export of %s when the package lacks the report feature", async (report) => {
+      const t = await tenantWith({ packageCode: "free" });
+      const res = await t.api.get(`/api/reports/export/${report}?format=csv`);
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("FEATURE_NOT_ENTITLED");
+    }
+  );
   const custom = (featureKeys: string[]) => ({ packageCode: "custom", featureKeys });
 
   it("refuses a route whose feature the package lacks, naming the feature", async () => {

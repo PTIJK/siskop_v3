@@ -1,0 +1,4177 @@
+{
+  "restored": true,
+  "metadata": {
+    "variant": "baseline",
+    "base_release": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+    "base_image": "sha256:8c0de367d8558298acaace278b948772a3d4bb4c629a68870c976fe36129fa70",
+    "cpu_limit": 2,
+    "password_sha256": "daa4e4170ce9a1bf8c1b3ca46255fe15d9325a78957f1be6503af1fe62b0b86b",
+    "profiler_sha256": "82e39f700212599e24a755fc86797ebcb57ebb02ececf0a827ce23d734b429f9",
+    "app_sha256": "5170cd391e8d96ba9dbba299b4241a5d9da147a7416ebcbbf33f38aa950e4b50",
+    "started_epoch": 1796598410.6987796
+  },
+  "samples": [
+    {
+      "ts": 1796598413.155,
+      "variant": "baseline",
+      "interval_ms": 1820.4839929999998,
+      "process_cpu_cores": 1.1956029321703574,
+      "event_loop_utilization": 1,
+      "event_loop_p99_ms": 0.000511,
+      "event_loop_max_ms": 0,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598414.156,
+      "variant": "baseline",
+      "interval_ms": 1000.3074830000003,
+      "process_cpu_cores": 0.059411731902439424,
+      "event_loop_utilization": 0.02827425818483566,
+      "event_loop_p99_ms": 11.198463,
+      "event_loop_max_ms": 16.793599,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598415.156,
+      "variant": "baseline",
+      "interval_ms": 999.9259819999997,
+      "process_cpu_cores": 0.0022861692176731545,
+      "event_loop_utilization": 0.0012488063971530616,
+      "event_loop_p99_ms": 10.108927,
+      "event_loop_max_ms": 13.287423,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598416.155,
+      "variant": "baseline",
+      "interval_ms": 999.5106940000005,
+      "process_cpu_cores": 0.00234114553655791,
+      "event_loop_utilization": 0.0011704993711165112,
+      "event_loop_p99_ms": 10.993663,
+      "event_loop_max_ms": 16.400383,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598417.155,
+      "variant": "baseline",
+      "interval_ms": 1000.1657429999996,
+      "process_cpu_cores": 0.0019066839804770246,
+      "event_loop_utilization": 0.0009807766115745326,
+      "event_loop_p99_ms": 18.890751,
+      "event_loop_max_ms": 18.890751,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598418.155,
+      "variant": "baseline",
+      "interval_ms": 999.9328230000001,
+      "process_cpu_cores": 0.003147211420221576,
+      "event_loop_utilization": 0.002564228761911084,
+      "event_loop_p99_ms": 12.754943,
+      "event_loop_max_ms": 17.186815,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598419.156,
+      "variant": "baseline",
+      "interval_ms": 1000.6803920000002,
+      "process_cpu_cores": 0.0024543300934390644,
+      "event_loop_utilization": 0.0012352642872476103,
+      "event_loop_p99_ms": 11.100159,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598420.155,
+      "variant": "baseline",
+      "interval_ms": 999.2165850000001,
+      "process_cpu_cores": 0.0022107319205475354,
+      "event_loop_utilization": 0.0012245860945808082,
+      "event_loop_p99_ms": 11.042815,
+      "event_loop_max_ms": 12.148735,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598421.155,
+      "variant": "baseline",
+      "interval_ms": 1000.0760730000002,
+      "process_cpu_cores": 0.0022368298376437604,
+      "event_loop_utilization": 0.0012465950219283984,
+      "event_loop_p99_ms": 11.132927,
+      "event_loop_max_ms": 13.852671,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598422.156,
+      "variant": "baseline",
+      "interval_ms": 1000.2941119999996,
+      "process_cpu_cores": 0.11310773365823835,
+      "event_loop_utilization": 0.09769596122384151,
+      "event_loop_p99_ms": 15.269887,
+      "event_loop_max_ms": 15.343615,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598423.156,
+      "variant": "baseline",
+      "interval_ms": 1000.2139729999999,
+      "process_cpu_cores": 0.0024694715997533863,
+      "event_loop_utilization": 0.001063185677213703,
+      "event_loop_p99_ms": 10.108927,
+      "event_loop_max_ms": 10.108927,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598424.156,
+      "variant": "baseline",
+      "interval_ms": 1000.3294829999995,
+      "process_cpu_cores": 0.002273251002439964,
+      "event_loop_utilization": 0.0008881987672734633,
+      "event_loop_p99_ms": 11.198463,
+      "event_loop_max_ms": 11.943935,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598425.156,
+      "variant": "baseline",
+      "interval_ms": 1000.0965230000002,
+      "process_cpu_cores": 0.0019018164309726328,
+      "event_loop_utilization": 0.0008076343695045138,
+      "event_loop_p99_ms": 10.960895,
+      "event_loop_max_ms": 19.955711,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598426.157,
+      "variant": "baseline",
+      "interval_ms": 1000.9016609999999,
+      "process_cpu_cores": 0.002268954172511859,
+      "event_loop_utilization": 0.0009527654602316949,
+      "event_loop_p99_ms": 10.764287,
+      "event_loop_max_ms": 11.837439,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598427.158,
+      "variant": "baseline",
+      "interval_ms": 1000.8459930000008,
+      "process_cpu_cores": 0.0023719933102634683,
+      "event_loop_utilization": 0.001023089756114102,
+      "event_loop_p99_ms": 10.657791,
+      "event_loop_max_ms": 11.698175,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598428.158,
+      "variant": "baseline",
+      "interval_ms": 999.7463029999999,
+      "process_cpu_cores": 0.0023095859350229578,
+      "event_loop_utilization": 0.0009973971140359872,
+      "event_loop_p99_ms": 11.919359,
+      "event_loop_max_ms": 13.877247,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598429.157,
+      "variant": "baseline",
+      "interval_ms": 999.6098730000012,
+      "process_cpu_cores": 0.0019257512875725646,
+      "event_loop_utilization": 0.0007380756228854354,
+      "event_loop_p99_ms": 13.426687,
+      "event_loop_max_ms": 15.818751,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598430.157,
+      "variant": "baseline",
+      "interval_ms": 999.9850939999997,
+      "process_cpu_cores": 0.0019030283665408324,
+      "event_loop_utilization": 0.0007500448266876571,
+      "event_loop_p99_ms": 10.100735,
+      "event_loop_max_ms": 10.641407,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598431.157,
+      "variant": "baseline",
+      "interval_ms": 1000.0662429999975,
+      "process_cpu_cores": 0.0018768756701249886,
+      "event_loop_utilization": 0.0007267502655315582,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.190271,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598432.158,
+      "variant": "baseline",
+      "interval_ms": 1000.3000329999995,
+      "process_cpu_cores": 0.0018784364070894726,
+      "event_loop_utilization": 0.0012095505748559077,
+      "event_loop_p99_ms": 11.665407,
+      "event_loop_max_ms": 18.087935,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598433.157,
+      "variant": "baseline",
+      "interval_ms": 999.678573000001,
+      "process_cpu_cores": 0.002078668140064254,
+      "event_loop_utilization": 0.0008546529346520799,
+      "event_loop_p99_ms": 10.633215,
+      "event_loop_max_ms": 15.269887,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598434.158,
+      "variant": "baseline",
+      "interval_ms": 1000.7578319999993,
+      "process_cpu_cores": 0.0026809682764491237,
+      "event_loop_utilization": 0.001046932524426109,
+      "event_loop_p99_ms": 10.567679,
+      "event_loop_max_ms": 11.657215,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598435.159,
+      "variant": "baseline",
+      "interval_ms": 1000.6251730000004,
+      "process_cpu_cores": 0.002024734190851702,
+      "event_loop_utilization": 0.0008955389539624202,
+      "event_loop_p99_ms": 11.739135,
+      "event_loop_max_ms": 13.352959,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598436.159,
+      "variant": "baseline",
+      "interval_ms": 1000.3955910000004,
+      "process_cpu_cores": 0.0022890944548355162,
+      "event_loop_utilization": 0.001296885230068155,
+      "event_loop_p99_ms": 10.117119,
+      "event_loop_max_ms": 10.117119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598437.159,
+      "variant": "baseline",
+      "interval_ms": 1000.152234000001,
+      "process_cpu_cores": 0.0020586865979044526,
+      "event_loop_utilization": 0.001467224329401652,
+      "event_loop_p99_ms": 11.010047,
+      "event_loop_max_ms": 18.989055,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598438.16,
+      "variant": "baseline",
+      "interval_ms": 1000.5304519999991,
+      "process_cpu_cores": 0.002078897244798704,
+      "event_loop_utilization": 0.0008347234902311415,
+      "event_loop_p99_ms": 11.280383,
+      "event_loop_max_ms": 13.557759,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598439.159,
+      "variant": "baseline",
+      "interval_ms": 999.3124840000019,
+      "process_cpu_cores": 0.0022115204556976153,
+      "event_loop_utilization": 0.0021091978083180142,
+      "event_loop_p99_ms": 12.500991,
+      "event_loop_max_ms": 13.189119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598440.159,
+      "variant": "baseline",
+      "interval_ms": 1000.2907029999988,
+      "process_cpu_cores": 0.0021193838887453927,
+      "event_loop_utilization": 0.001347091262151678,
+      "event_loop_p99_ms": 12.910591,
+      "event_loop_max_ms": 14.286847,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598441.159,
+      "variant": "baseline",
+      "interval_ms": 1000.1539530000009,
+      "process_cpu_cores": 0.0020006919874664517,
+      "event_loop_utilization": 0.0007747966911506364,
+      "event_loop_p99_ms": 11.018239,
+      "event_loop_max_ms": 11.591679,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598442.159,
+      "variant": "baseline",
+      "interval_ms": 1000.0221029999993,
+      "process_cpu_cores": 0.002048954711954003,
+      "event_loop_utilization": 0.0011942186835131566,
+      "event_loop_p99_ms": 10.960895,
+      "event_loop_max_ms": 19.709951,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598443.159,
+      "variant": "baseline",
+      "interval_ms": 999.7488139999987,
+      "process_cpu_cores": 0.0022535660642454165,
+      "event_loop_utilization": 0.0010412400059133357,
+      "event_loop_p99_ms": 11.018239,
+      "event_loop_max_ms": 11.624447,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598444.159,
+      "variant": "baseline",
+      "interval_ms": 999.911462,
+      "process_cpu_cores": 0.001909169034007933,
+      "event_loop_utilization": 0.0008393370146998365,
+      "event_loop_p99_ms": 10.559487,
+      "event_loop_max_ms": 12.746751,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598445.159,
+      "variant": "baseline",
+      "interval_ms": 1000.0566830000025,
+      "process_cpu_cores": 0.0020728825028010884,
+      "event_loop_utilization": 0.0008792590000029187,
+      "event_loop_p99_ms": 10.829823,
+      "event_loop_max_ms": 12.746751,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598446.159,
+      "variant": "baseline",
+      "interval_ms": 1000.2856629999951,
+      "process_cpu_cores": 0.002279348874362514,
+      "event_loop_utilization": 0.0009925902951525055,
+      "event_loop_p99_ms": 11.649023,
+      "event_loop_max_ms": 13.410303,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598447.16,
+      "variant": "baseline",
+      "interval_ms": 1000.2635420000006,
+      "process_cpu_cores": 0.0021934219411947724,
+      "event_loop_utilization": 0.0011535517956376199,
+      "event_loop_p99_ms": 11.927551,
+      "event_loop_max_ms": 12.017663,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598448.159,
+      "variant": "baseline",
+      "interval_ms": 999.4195949999994,
+      "process_cpu_cores": 0.0022703177037468446,
+      "event_loop_utilization": 0.00106123854755108,
+      "event_loop_p99_ms": 10.575871,
+      "event_loop_max_ms": 10.715135,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598449.16,
+      "variant": "baseline",
+      "interval_ms": 1000.8470120000056,
+      "process_cpu_cores": 0.002251093296964339,
+      "event_loop_utilization": 0.00110389033793776,
+      "event_loop_p99_ms": 11.927551,
+      "event_loop_max_ms": 12.304383,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598450.159,
+      "variant": "baseline",
+      "interval_ms": 999.4634739999965,
+      "process_cpu_cores": 0.0022031820644603244,
+      "event_loop_utilization": 0.0010969281627750548,
+      "event_loop_p99_ms": 10.698751,
+      "event_loop_max_ms": 11.272191,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598451.16,
+      "variant": "baseline",
+      "interval_ms": 1000.6845719999983,
+      "process_cpu_cores": 0.0024203431008827467,
+      "event_loop_utilization": 0.001514879785060038,
+      "event_loop_p99_ms": 11.419647,
+      "event_loop_max_ms": 12.132351,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598452.161,
+      "variant": "baseline",
+      "interval_ms": 1000.6761920000063,
+      "process_cpu_cores": 0.0023454140497828346,
+      "event_loop_utilization": 0.0012333317744955888,
+      "event_loop_p99_ms": 11.599871,
+      "event_loop_max_ms": 11.755519,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598453.161,
+      "variant": "baseline",
+      "interval_ms": 1000.229241999994,
+      "process_cpu_cores": 0.0025714105247085102,
+      "event_loop_utilization": 0.0012513378079390882,
+      "event_loop_p99_ms": 11.608063,
+      "event_loop_max_ms": 12.804095,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598454.161,
+      "variant": "baseline",
+      "interval_ms": 1000.4023230000021,
+      "process_cpu_cores": 0.0024030332044720723,
+      "event_loop_utilization": 0.0011101986411640738,
+      "event_loop_p99_ms": 11.386879,
+      "event_loop_max_ms": 14.131199,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598455.162,
+      "variant": "baseline",
+      "interval_ms": 1000.3534129999971,
+      "process_cpu_cores": 0.002314182137948088,
+      "event_loop_utilization": 0.0010819052317410877,
+      "event_loop_p99_ms": 12.312575,
+      "event_loop_max_ms": 17.563647,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598456.161,
+      "variant": "baseline",
+      "interval_ms": 998.8433150000055,
+      "process_cpu_cores": 0.002267622925423481,
+      "event_loop_utilization": 0.0011100079041653148,
+      "event_loop_p99_ms": 11.444223,
+      "event_loop_max_ms": 12.500991,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598457.161,
+      "variant": "baseline",
+      "interval_ms": 1000.1951730000001,
+      "process_cpu_cores": 0.0021205861188454264,
+      "event_loop_utilization": 0.0013075666650332757,
+      "event_loop_p99_ms": 11.231231,
+      "event_loop_max_ms": 11.476991,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598458.161,
+      "variant": "baseline",
+      "interval_ms": 1000.4783619999944,
+      "process_cpu_cores": 0.002267915115589489,
+      "event_loop_utilization": 0.0008965455888455278,
+      "event_loop_p99_ms": 11.206655,
+      "event_loop_max_ms": 12.075007,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598459.16,
+      "variant": "baseline",
+      "interval_ms": 999.0772540000034,
+      "process_cpu_cores": 0.0021890199093652796,
+      "event_loop_utilization": 0.001516595846102104,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598460.162,
+      "variant": "baseline",
+      "interval_ms": 1001.0754910000032,
+      "process_cpu_cores": 0.0022236085290394877,
+      "event_loop_utilization": 0.0008274939429540593,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 19.742719,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598461.161,
+      "variant": "baseline",
+      "interval_ms": 999.7721139999994,
+      "process_cpu_cores": 0.002190499184097068,
+      "event_loop_utilization": 0.0008390083186578919,
+      "event_loop_p99_ms": 11.173887,
+      "event_loop_max_ms": 20.430847,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598462.161,
+      "variant": "baseline",
+      "interval_ms": 1000.1392639999976,
+      "process_cpu_cores": 0.0020787105104594764,
+      "event_loop_utilization": 0.0007969570333957253,
+      "event_loop_p99_ms": 11.132927,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598463.161,
+      "variant": "baseline",
+      "interval_ms": 999.3475939999989,
+      "process_cpu_cores": 0.0021834244792307994,
+      "event_loop_utilization": 0.0008371348952167596,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.173887,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598464.161,
+      "variant": "baseline",
+      "interval_ms": 1000.5605320000031,
+      "process_cpu_cores": 0.0020828325057298917,
+      "event_loop_utilization": 0.0007895110226617475,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598465.161,
+      "variant": "baseline",
+      "interval_ms": 999.351453999996,
+      "process_cpu_cores": 0.0020443258393458125,
+      "event_loop_utilization": 0.0007671881730600709,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.206655,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598466.161,
+      "variant": "baseline",
+      "interval_ms": 1000.0210430000006,
+      "process_cpu_cores": 0.0021739542534806424,
+      "event_loop_utilization": 0.0008361482531046827,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598467.161,
+      "variant": "baseline",
+      "interval_ms": 1000.3356110000022,
+      "process_cpu_cores": 0.0022602414381107092,
+      "event_loop_utilization": 0.0008751045056552828,
+      "event_loop_p99_ms": 11.182079,
+      "event_loop_max_ms": 15.040511,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598468.161,
+      "variant": "baseline",
+      "interval_ms": 999.7906939999957,
+      "process_cpu_cores": 0.0022074620350487173,
+      "event_loop_utilization": 0.0008086707337172558,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 11.386879,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598469.161,
+      "variant": "baseline",
+      "interval_ms": 1000.1016930000042,
+      "process_cpu_cores": 0.0020387926690570973,
+      "event_loop_utilization": 0.0008154314003610721,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598470.161,
+      "variant": "baseline",
+      "interval_ms": 1000.0997930000012,
+      "process_cpu_cores": 0.0022787725944464795,
+      "event_loop_utilization": 0.0008540148412959185,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 15.794175,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598471.162,
+      "variant": "baseline",
+      "interval_ms": 1000.7923029999947,
+      "process_cpu_cores": 0.00224422189625894,
+      "event_loop_utilization": 0.0008254193902663096,
+      "event_loop_p99_ms": 11.173887,
+      "event_loop_max_ms": 11.247615,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598472.164,
+      "variant": "baseline",
+      "interval_ms": 999.6696530000045,
+      "process_cpu_cores": 0.49871574925161577,
+      "event_loop_utilization": 0.15253862520693223,
+      "event_loop_p99_ms": 19.464191,
+      "event_loop_max_ms": 25.083903,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 16,
+          "mean_ms": 6.528272500000185,
+          "p95_ms": 25.808289000000514,
+          "p99_ms": 25.808289000000514
+        },
+        "member_lookup": {
+          "count": 15,
+          "mean_ms": 5.819926799998696,
+          "p95_ms": 13.772903999997652,
+          "p99_ms": 13.772903999997652
+        },
+        "native_bcrypt": {
+          "count": 6,
+          "mean_ms": 154.15677416666463,
+          "p95_ms": 225.39457799999946,
+          "p99_ms": 225.39457799999946
+        },
+        "password_total": {
+          "count": 6,
+          "mean_ms": 154.1777973333325,
+          "p95_ms": 225.40075799999613,
+          "p99_ms": 225.40075799999613
+        },
+        "entitlements": {
+          "count": 6,
+          "mean_ms": 0.016724833332167083,
+          "p95_ms": 0.06499999999505235,
+          "p99_ms": 0.06499999999505235
+        },
+        "last_login_update": {
+          "count": 6,
+          "mean_ms": 9.963850000000093,
+          "p95_ms": 31.223703000003297,
+          "p99_ms": 31.223703000003297
+        }
+      }
+    },
+    {
+      "ts": 1796598473.161,
+      "variant": "baseline",
+      "interval_ms": 999.5892029999959,
+      "process_cpu_cores": 1.8306440230727539,
+      "event_loop_utilization": 0.20707947793982845,
+      "event_loop_p99_ms": 15.622143,
+      "event_loop_max_ms": 24.002559,
+      "metrics": {
+        "member_lookup": {
+          "count": 42,
+          "mean_ms": 2.720254833334322,
+          "p95_ms": 4.643304999997781,
+          "p99_ms": 24.046040000001085
+        },
+        "tenant_lookup": {
+          "count": 41,
+          "mean_ms": 3.512603512194601,
+          "p95_ms": 6.36968099999649,
+          "p99_ms": 10.560957000001508
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 341.94653057575755,
+          "p95_ms": 442.49566600000253,
+          "p99_ms": 444.49080399999366
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 341.95142154545533,
+          "p95_ms": 442.49961600000097,
+          "p99_ms": 444.4958340000012
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.008803939394772786,
+          "p95_ms": 0.013460000001941808,
+          "p99_ms": 0.026570000001811422
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.269896969696812,
+          "p95_ms": 6.043782999993709,
+          "p99_ms": 17.97132799999963
+        }
+      }
+    },
+    {
+      "ts": 1796598474.163,
+      "variant": "baseline",
+      "interval_ms": 1001.6281510000044,
+      "process_cpu_cores": 1.8423853185012886,
+      "event_loop_utilization": 0.21373222959994648,
+      "event_loop_p99_ms": 16.957439,
+      "event_loop_max_ms": 17.285119,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 522.6896730882368,
+          "p95_ms": 637.5754500000039,
+          "p99_ms": 665.7307560000045
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 522.6943399705895,
+          "p95_ms": 637.5816200000045,
+          "p99_ms": 665.7340859999968
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.008461794117679614,
+          "p95_ms": 0.01791100000264123,
+          "p99_ms": 0.019289999996544793
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.712891470588682,
+          "p95_ms": 7.02590099999361,
+          "p99_ms": 8.42008899999928
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 3.9336770512822206,
+          "p95_ms": 11.843346000001475,
+          "p99_ms": 14.397683000002871
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 4.130149589743478,
+          "p95_ms": 12.014875000000757,
+          "p99_ms": 14.733791999999085
+        }
+      }
+    },
+    {
+      "ts": 1796598475.163,
+      "variant": "baseline",
+      "interval_ms": 999.9378339999967,
+      "process_cpu_cores": 1.838682303524087,
+      "event_loop_utilization": 0.18229815996330742,
+      "event_loop_p99_ms": 17.989631,
+      "event_loop_max_ms": 19.595263,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 41,
+          "mean_ms": 3.457201097561288,
+          "p95_ms": 8.594079999995301,
+          "p99_ms": 16.287739999999758
+        },
+        "member_lookup": {
+          "count": 41,
+          "mean_ms": 2.871839926829036,
+          "p95_ms": 5.598273000003246,
+          "p99_ms": 6.852183000002697
+        },
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 712.43352184375,
+          "p95_ms": 788.3244290000002,
+          "p99_ms": 792.6571440000043
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 712.4382417499994,
+          "p95_ms": 788.3280589999995,
+          "p99_ms": 792.6616439999998
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.009257437500309607,
+          "p95_ms": 0.021600000000034925,
+          "p99_ms": 0.023070000002917368
+        },
+        "last_login_update": {
+          "count": 32,
+          "mean_ms": 4.346956249999948,
+          "p95_ms": 8.677858999995806,
+          "p99_ms": 10.298936999999569
+        }
+      }
+    },
+    {
+      "ts": 1796598476.162,
+      "variant": "baseline",
+      "interval_ms": 999.4759830000039,
+      "process_cpu_cores": 1.867816767739173,
+      "event_loop_utilization": 0.16807516952113602,
+      "event_loop_p99_ms": 15.081471,
+      "event_loop_max_ms": 24.461311,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 871.6989958529412,
+          "p95_ms": 940.8815160000013,
+          "p99_ms": 969.9552399999957
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 871.7035997941166,
+          "p95_ms": 940.8846049999993,
+          "p99_ms": 969.9594399999987
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.008653000000776956,
+          "p95_ms": 0.021000000000640284,
+          "p99_ms": 0.022729999996954575
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.7840536176470994,
+          "p95_ms": 7.291422000002058,
+          "p99_ms": 9.181648999998288
+        },
+        "tenant_lookup": {
+          "count": 41,
+          "mean_ms": 2.7003642439026962,
+          "p95_ms": 4.856363999999303,
+          "p99_ms": 6.812892000001739
+        },
+        "member_lookup": {
+          "count": 41,
+          "mean_ms": 2.5115951463413673,
+          "p95_ms": 4.672264000000723,
+          "p99_ms": 14.717961000002106
+        }
+      }
+    },
+    {
+      "ts": 1796598477.164,
+      "variant": "baseline",
+      "interval_ms": 1002.0421709999937,
+      "process_cpu_cores": 1.7467258870485312,
+      "event_loop_utilization": 0.2199654483851456,
+      "event_loop_p99_ms": 15.196159,
+      "event_loop_max_ms": 15.253503,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 31,
+          "mean_ms": 1054.639032677419,
+          "p95_ms": 1185.0599699999948,
+          "p99_ms": 1186.1488480000044
+        },
+        "password_total": {
+          "count": 31,
+          "mean_ms": 1054.6438098709693,
+          "p95_ms": 1185.0668300000034,
+          "p99_ms": 1186.1537080000053
+        },
+        "entitlements": {
+          "count": 31,
+          "mean_ms": 0.008776677419401465,
+          "p95_ms": 0.012069999997038394,
+          "p99_ms": 0.032461000002513174
+        },
+        "last_login_update": {
+          "count": 31,
+          "mean_ms": 3.7519159999989617,
+          "p95_ms": 8.923159999998461,
+          "p99_ms": 11.089196000000811
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 3.416995051281843,
+          "p95_ms": 8.108059999998659,
+          "p99_ms": 8.475919999997132
+        },
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 3.3391712894732146,
+          "p95_ms": 11.286815999999817,
+          "p99_ms": 13.30258500000491
+        }
+      }
+    },
+    {
+      "ts": 1796598478.165,
+      "variant": "baseline",
+      "interval_ms": 1001.2882620000019,
+      "process_cpu_cores": 1.8661219460095864,
+      "event_loop_utilization": 0.1430813908351275,
+      "event_loop_p99_ms": 13.860863,
+      "event_loop_max_ms": 16.875519,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 1234.7169607142853,
+          "p95_ms": 1318.6538589999982,
+          "p99_ms": 1319.5043369999985
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 1234.7217027428558,
+          "p95_ms": 1318.6565279999995,
+          "p99_ms": 1319.5074170000007
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007322599999939224,
+          "p95_ms": 0.012360000007902272,
+          "p99_ms": 0.016419999999925494
+        },
+        "member_lookup": {
+          "count": 41,
+          "mean_ms": 2.7548389268301503,
+          "p95_ms": 6.222192000001087,
+          "p99_ms": 7.511530000003404
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.009003285714841,
+          "p95_ms": 6.241223000004538,
+          "p99_ms": 8.233748999991803
+        },
+        "tenant_lookup": {
+          "count": 40,
+          "mean_ms": 3.0990669749993685,
+          "p95_ms": 6.345872000005329,
+          "p99_ms": 21.825812999988557
+        }
+      }
+    },
+    {
+      "ts": 1796598479.166,
+      "variant": "baseline",
+      "interval_ms": 1000.3419710000016,
+      "process_cpu_cores": 1.6879267779918006,
+      "event_loop_utilization": 0.20900647012353227,
+      "event_loop_p99_ms": 17.924095,
+      "event_loop_max_ms": 26.312703,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 41,
+          "mean_ms": 3.131905512195705,
+          "p95_ms": 5.063894000006258,
+          "p99_ms": 10.09829800001171
+        },
+        "member_lookup": {
+          "count": 40,
+          "mean_ms": 3.0571575500005563,
+          "p95_ms": 5.2761429999955,
+          "p99_ms": 8.64176800000132
+        },
+        "native_bcrypt": {
+          "count": 30,
+          "mean_ms": 1430.5735218999994,
+          "p95_ms": 1571.1409529999946,
+          "p99_ms": 1577.8666449999873
+        },
+        "password_total": {
+          "count": 30,
+          "mean_ms": 1430.5777015333326,
+          "p95_ms": 1571.1445229999954,
+          "p99_ms": 1577.8706050000037
+        },
+        "entitlements": {
+          "count": 30,
+          "mean_ms": 0.007513299999118317,
+          "p95_ms": 0.01240999999572523,
+          "p99_ms": 0.013378999996348284
+        },
+        "last_login_update": {
+          "count": 30,
+          "mean_ms": 3.6922537333346552,
+          "p95_ms": 8.714200000002165,
+          "p99_ms": 17.45868999999948
+        }
+      }
+    },
+    {
+      "ts": 1796598480.166,
+      "variant": "baseline",
+      "interval_ms": 999.8161039999977,
+      "process_cpu_cores": 1.85845476239699,
+      "event_loop_utilization": 0.14656557396800932,
+      "event_loop_p99_ms": 14.057471,
+      "event_loop_max_ms": 16.228351,
+      "metrics": {
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 2.057139153846014,
+          "p95_ms": 4.627714000002015,
+          "p99_ms": 8.394389999986743
+        },
+        "tenant_lookup": {
+          "count": 38,
+          "mean_ms": 2.449024236842984,
+          "p95_ms": 6.50461199998972,
+          "p99_ms": 12.849885000003269
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 1650.674297787878,
+          "p95_ms": 1733.1378980000009,
+          "p99_ms": 1736.343353999997
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 1650.6781272121223,
+          "p95_ms": 1733.141398000007,
+          "p99_ms": 1736.3469049999985
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.007433393940146109,
+          "p95_ms": 0.013931000008597039,
+          "p99_ms": 0.017941000012797303
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 2.7257824545469536,
+          "p95_ms": 5.153544000000693,
+          "p99_ms": 5.740532999989227
+        }
+      }
+    },
+    {
+      "ts": 1796598481.166,
+      "variant": "baseline",
+      "interval_ms": 1000.3766830000095,
+      "process_cpu_cores": 1.8751086784376623,
+      "event_loop_utilization": 0.14472859878826771,
+      "event_loop_p99_ms": 15.261695,
+      "event_loop_max_ms": 16.474111,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 40,
+          "mean_ms": 2.671419100000276,
+          "p95_ms": 4.78035399998771,
+          "p99_ms": 13.855163000000175
+        },
+        "member_lookup": {
+          "count": 40,
+          "mean_ms": 2.801068850001684,
+          "p95_ms": 6.720201999996789,
+          "p99_ms": 10.777436000003945
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 1781.9959501428584,
+          "p95_ms": 1872.845758999989,
+          "p99_ms": 1876.2306749999989
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 1781.9995043714287,
+          "p95_ms": 1872.8501589999942,
+          "p99_ms": 1876.233705000006
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007618342854298785,
+          "p95_ms": 0.011708999998518266,
+          "p99_ms": 0.022759999992558733
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.3962492857140854,
+          "p95_ms": 6.80943200000911,
+          "p99_ms": 10.461018000001786
+        }
+      }
+    },
+    {
+      "ts": 1796598482.169,
+      "variant": "baseline",
+      "interval_ms": 1003.1326789999875,
+      "process_cpu_cores": 1.7740564506123742,
+      "event_loop_utilization": 0.19550398433827007,
+      "event_loop_p99_ms": 19.054591,
+      "event_loop_max_ms": 21.020671,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 1967.604551515151,
+          "p95_ms": 2064.123198000001,
+          "p99_ms": 2095.764930999998
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 1967.6087393030298,
+          "p95_ms": 2064.127468999999,
+          "p99_ms": 2095.7703390000097
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.0077757272736176455,
+          "p95_ms": 0.020440000007511117,
+          "p99_ms": 0.020470000003115274
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 4.195649878789537,
+          "p95_ms": 13.138143999996828,
+          "p99_ms": 15.042631000003894
+        },
+        "tenant_lookup": {
+          "count": 34,
+          "mean_ms": 5.266974470588406,
+          "p95_ms": 16.631200000003446,
+          "p99_ms": 28.369456000000355
+        },
+        "member_lookup": {
+          "count": 34,
+          "mean_ms": 4.926132382353364,
+          "p95_ms": 20.201105000000098,
+          "p99_ms": 21.16242500000226
+        }
+      }
+    },
+    {
+      "ts": 1796598483.171,
+      "variant": "baseline",
+      "interval_ms": 1002.013650000008,
+      "process_cpu_cores": 1.8676741579318654,
+      "event_loop_utilization": 0.17463078458638595,
+      "event_loop_p99_ms": 16.080895,
+      "event_loop_max_ms": 16.424959,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 48,
+          "mean_ms": 4.687748083333038,
+          "p95_ms": 9.367549000002327,
+          "p99_ms": 13.964102999991155
+        },
+        "member_lookup": {
+          "count": 47,
+          "mean_ms": 4.665203085107892,
+          "p95_ms": 12.821924000003492,
+          "p99_ms": 30.654653000005055
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 2080.5671792647063,
+          "p95_ms": 2171.895279000004,
+          "p99_ms": 2189.96392699999
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 2080.5705732058827,
+          "p95_ms": 2171.8992979999894,
+          "p99_ms": 2189.9665569999925
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.006606735293376807,
+          "p95_ms": 0.011829999988549389,
+          "p99_ms": 0.015599999998812564
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.940306441175327,
+          "p95_ms": 7.9245800000062445,
+          "p99_ms": 8.271119999990333
+        }
+      }
+    },
+    {
+      "ts": 1796598484.171,
+      "variant": "baseline",
+      "interval_ms": 999.8824539999914,
+      "process_cpu_cores": 1.8713249667645595,
+      "event_loop_utilization": 0.13550068136530022,
+      "event_loop_p99_ms": 13.410303,
+      "event_loop_max_ms": 14.016511,
+      "metrics": {
+        "member_lookup": {
+          "count": 40,
+          "mean_ms": 3.8644973249989563,
+          "p95_ms": 6.181442999994033,
+          "p99_ms": 15.099812000000384
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 2239.4807281999983,
+          "p95_ms": 2351.8849420000042,
+          "p99_ms": 2360.961620999995
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 2239.484340257143,
+          "p95_ms": 2351.887422,
+          "p99_ms": 2360.9647509999922
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007024314286952306,
+          "p95_ms": 0.010429999994812533,
+          "p99_ms": 0.023920000006910414
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 4.983928342856234,
+          "p95_ms": 9.156257999988156,
+          "p99_ms": 15.689331000001403
+        },
+        "tenant_lookup": {
+          "count": 40,
+          "mean_ms": 3.527643350001017,
+          "p95_ms": 5.912753000011435,
+          "p99_ms": 6.499771999995573
+        }
+      }
+    },
+    {
+      "ts": 1796598485.182,
+      "variant": "baseline",
+      "interval_ms": 1010.5957610000041,
+      "process_cpu_cores": 1.856053698606393,
+      "event_loop_utilization": 0.1286864771737818,
+      "event_loop_p99_ms": 15.417343,
+      "event_loop_max_ms": 16.375807,
+      "metrics": {
+        "member_lookup": {
+          "count": 40,
+          "mean_ms": 3.680277025001851,
+          "p95_ms": 6.282512999998289,
+          "p99_ms": 17.78002999999444
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 3.926851948717973,
+          "p95_ms": 9.906428000002052,
+          "p99_ms": 13.944652999998652
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 2209.7370774848487,
+          "p95_ms": 2382.735354999997,
+          "p99_ms": 2387.967497999998
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 2209.741750212122,
+          "p95_ms": 2382.739314999999,
+          "p99_ms": 2387.9703480000026
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.006660424242551072,
+          "p95_ms": 0.01007999999274034,
+          "p99_ms": 0.021459000010509044
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.195758212121842,
+          "p95_ms": 5.86475400000927,
+          "p99_ms": 5.9222330000047805
+        }
+      }
+    },
+    {
+      "ts": 1796598486.188,
+      "variant": "baseline",
+      "interval_ms": 1006.0966650000046,
+      "process_cpu_cores": 1.8774299386033562,
+      "event_loop_utilization": 0.24820104741321417,
+      "event_loop_p99_ms": 15.777791,
+      "event_loop_max_ms": 17.956863,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 2512.1039564571424,
+          "p95_ms": 2584.0613120000053,
+          "p99_ms": 2597.8013349999965
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 2512.1076034000007,
+          "p95_ms": 2584.066002000007,
+          "p99_ms": 2597.8055440000026
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007249171428598596,
+          "p95_ms": 0.01187200000276789,
+          "p99_ms": 0.021999999997206032
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 2.309302171428239,
+          "p95_ms": 5.181763999993564,
+          "p99_ms": 6.429151999996975
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 3.4931155945940535,
+          "p95_ms": 17.42166900000302,
+          "p99_ms": 18.39078800000425
+        },
+        "member_lookup": {
+          "count": 35,
+          "mean_ms": 1.7638141428586096,
+          "p95_ms": 4.210274999990361,
+          "p99_ms": 4.638495000006515
+        }
+      }
+    },
+    {
+      "ts": 1796598487.189,
+      "variant": "baseline",
+      "interval_ms": 1000.7452320000011,
+      "process_cpu_cores": 1.7531884678517238,
+      "event_loop_utilization": 0.14174959255907793,
+      "event_loop_p99_ms": 15.482879,
+      "event_loop_max_ms": 15.826943,
+      "metrics": {
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 3.1372589999989846,
+          "p95_ms": 6.468811999991885,
+          "p99_ms": 8.55341999999655
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 3.500898027778021,
+          "p95_ms": 6.449332000003778,
+          "p99_ms": 12.810945000004722
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 2729.266095454545,
+          "p95_ms": 2828.6694470000075,
+          "p99_ms": 2830.8330130000104
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 2729.269823424242,
+          "p95_ms": 2828.6709249999985,
+          "p99_ms": 2830.8360029999894
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.007301454542991423,
+          "p95_ms": 0.01286999999138061,
+          "p99_ms": 0.0210499999957392
+        },
+        "last_login_update": {
+          "count": 32,
+          "mean_ms": 3.3593113437500506,
+          "p95_ms": 5.111173000012059,
+          "p99_ms": 5.4108240000059595
+        }
+      }
+    },
+    {
+      "ts": 1796598488.189,
+      "variant": "baseline",
+      "interval_ms": 1000.3798929999903,
+      "process_cpu_cores": 1.8662410280971313,
+      "event_loop_utilization": 0.13651617897788423,
+      "event_loop_p99_ms": 12.361727,
+      "event_loop_max_ms": 14.196735,
+      "metrics": {
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 3.2159272222221866,
+          "p95_ms": 5.686664000008022,
+          "p99_ms": 8.36418999999296
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 3.4079689743573396,
+          "p95_ms": 7.212142000003951,
+          "p99_ms": 9.59652800000913
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 2.8171828974363726,
+          "p95_ms": 4.992974000007962,
+          "p99_ms": 5.4631829999998445
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 2875.1421417714287,
+          "p95_ms": 2916.882767999996,
+          "p99_ms": 2923.9204219999956
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 2875.145959942857,
+          "p95_ms": 2916.8863300000085,
+          "p99_ms": 2923.9238419999892
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007357114283201684,
+          "p95_ms": 0.020459999999729916,
+          "p99_ms": 0.023709999994025566
+        }
+      }
+    },
+    {
+      "ts": 1796598489.189,
+      "variant": "baseline",
+      "interval_ms": 1000.155082000012,
+      "process_cpu_cores": 1.704676635338018,
+      "event_loop_utilization": 0.15267946048817208,
+      "event_loop_p99_ms": 16.596991,
+      "event_loop_max_ms": 17.481727,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 30,
+          "mean_ms": 2960.2469228,
+          "p95_ms": 3047.366161999991,
+          "p99_ms": 3058.346059999996
+        },
+        "password_total": {
+          "count": 30,
+          "mean_ms": 2960.2508049666653,
+          "p95_ms": 3047.3697919999977,
+          "p99_ms": 3058.348558999991
+        },
+        "entitlements": {
+          "count": 30,
+          "mean_ms": 0.008377366669204396,
+          "p95_ms": 0.02260999999998603,
+          "p99_ms": 0.025269999998272397
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 3.3260336111096773,
+          "p95_ms": 9.269339000005857,
+          "p99_ms": 10.229718000002322
+        },
+        "last_login_update": {
+          "count": 30,
+          "mean_ms": 2.63449076666681,
+          "p95_ms": 7.367471999998088,
+          "p99_ms": 9.090859000003547
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.8765171111105396,
+          "p95_ms": 9.147727999996278,
+          "p99_ms": 12.953464000005624
+        }
+      }
+    },
+    {
+      "ts": 1796598490.19,
+      "variant": "baseline",
+      "interval_ms": 1000.9115429999947,
+      "process_cpu_cores": 1.86443548688299,
+      "event_loop_utilization": 0.12778162557122483,
+      "event_loop_p99_ms": 13.410303,
+      "event_loop_max_ms": 13.828095,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 3071.328170861111,
+          "p95_ms": 3118.46216499999,
+          "p99_ms": 3141.4283790000045
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 3071.331972583332,
+          "p95_ms": 3118.464875999998,
+          "p99_ms": 3141.432148000007
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.007720750001479044,
+          "p95_ms": 0.017670000001089647,
+          "p99_ms": 0.0250709999963874
+        },
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 2.6687492777778568,
+          "p95_ms": 4.44470399999409,
+          "p99_ms": 5.020533000002615
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 3.0706702702705484,
+          "p95_ms": 5.761851999995997,
+          "p99_ms": 5.971913000001223
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.981950459460259,
+          "p95_ms": 6.3429919999907725,
+          "p99_ms": 7.615911000000779
+        }
+      }
+    },
+    {
+      "ts": 1796598491.189,
+      "variant": "baseline",
+      "interval_ms": 999.387652999998,
+      "process_cpu_cores": 1.878471276250602,
+      "event_loop_utilization": 0.0975346056808804,
+      "event_loop_p99_ms": 11.862015,
+      "event_loop_max_ms": 12.689407,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.441587805557598,
+          "p95_ms": 4.995313000006718,
+          "p99_ms": 5.564763000002131
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.2039356111110666,
+          "p95_ms": 2.998405999998795,
+          "p99_ms": 5.5069840000069235
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 3122.1335102285707,
+          "p95_ms": 3176.2952379999915,
+          "p99_ms": 3181.183520000006
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 3122.1367996285708,
+          "p95_ms": 3176.2982880000054,
+          "p99_ms": 3181.1855110000033
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.006632885713978405,
+          "p95_ms": 0.01179000000411179,
+          "p99_ms": 0.02326099999481812
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 2.4634018285707238,
+          "p95_ms": 5.828552999999374,
+          "p99_ms": 6.002883000008296
+        }
+      }
+    },
+    {
+      "ts": 1796598492.189,
+      "variant": "baseline",
+      "interval_ms": 999.9220329999953,
+      "process_cpu_cores": 1.7626404277862415,
+      "event_loop_utilization": 0.12180843671201305,
+      "event_loop_p99_ms": 14.024703,
+      "event_loop_max_ms": 14.819327,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 3203.123803406249,
+          "p95_ms": 3288.4660009999934,
+          "p99_ms": 3318.8076939999883
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 3203.12746684375,
+          "p95_ms": 3288.469280999998,
+          "p99_ms": 3318.8106039999984
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.007406656249713706,
+          "p95_ms": 0.014739999998710118,
+          "p99_ms": 0.018880000003264286
+        },
+        "last_login_update": {
+          "count": 32,
+          "mean_ms": 3.0382729687494248,
+          "p95_ms": 6.671411999996053,
+          "p99_ms": 8.667969999994966
+        },
+        "tenant_lookup": {
+          "count": 38,
+          "mean_ms": 2.4791796578949863,
+          "p95_ms": 5.651344000012614,
+          "p99_ms": 6.265073000002303
+        },
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.6683350000005848,
+          "p95_ms": 4.681104000002961,
+          "p99_ms": 8.032991000000038
+        }
+      }
+    },
+    {
+      "ts": 1796598493.189,
+      "variant": "baseline",
+      "interval_ms": 1000.0117529999989,
+      "process_cpu_cores": 1.878853917829906,
+      "event_loop_utilization": 0.14297933601405796,
+      "event_loop_p99_ms": 13.967359,
+      "event_loop_max_ms": 16.367615,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 3277.5284728571396,
+          "p95_ms": 3314.8990489999996,
+          "p99_ms": 3325.029898000008
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 3277.5321003714294,
+          "p95_ms": 3314.903529000003,
+          "p99_ms": 3325.032527000003
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.008435371428744735,
+          "p95_ms": 0.02357000000483822,
+          "p99_ms": 0.02358999999705702
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.2165414857154246,
+          "p95_ms": 6.486371999999392,
+          "p99_ms": 6.910972000012407
+        },
+        "tenant_lookup": {
+          "count": 35,
+          "mean_ms": 3.628137885715114,
+          "p95_ms": 8.269720000011148,
+          "p99_ms": 8.545148999997764
+        },
+        "member_lookup": {
+          "count": 35,
+          "mean_ms": 2.9131641142860256,
+          "p95_ms": 6.017142999990028,
+          "p99_ms": 7.9862299999949755
+        }
+      }
+    },
+    {
+      "ts": 1796598494.189,
+      "variant": "baseline",
+      "interval_ms": 1000.1238630000007,
+      "process_cpu_cores": 1.9110892867476743,
+      "event_loop_utilization": 0.12136610413088134,
+      "event_loop_p99_ms": 17.186815,
+      "event_loop_max_ms": 19.857407,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 3341.934174857143,
+          "p95_ms": 3403.384042999998,
+          "p99_ms": 3417.9698939999944
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 3341.9375101428573,
+          "p95_ms": 3403.3869730000006,
+          "p99_ms": 3417.972544999997
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.00662257142872217,
+          "p95_ms": 0.009780000007594936,
+          "p99_ms": 0.016008999999030493
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 2.791671685716054,
+          "p95_ms": 5.741533000007621,
+          "p99_ms": 5.7418020000041
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 2.5465225384623644,
+          "p95_ms": 5.881112999995821,
+          "p99_ms": 6.648063000000548
+        },
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.9276413684197715,
+          "p95_ms": 5.360654000003706,
+          "p99_ms": 5.767223000002559
+        }
+      }
+    },
+    {
+      "ts": 1796598495.191,
+      "variant": "baseline",
+      "interval_ms": 1001.4889420000109,
+      "process_cpu_cores": 1.8647275288636982,
+      "event_loop_utilization": 0.1239429999692597,
+      "event_loop_p99_ms": 19.070975,
+      "event_loop_max_ms": 24.952831,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.049921027777196,
+          "p95_ms": 5.54929299998912,
+          "p99_ms": 5.591903000007733
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.2557697837847455,
+          "p95_ms": 5.05746400001226,
+          "p99_ms": 39.990391999992426
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 3423.5376602500005,
+          "p95_ms": 3489.968246999997,
+          "p99_ms": 3499.8918450000056
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 3423.540894694446,
+          "p95_ms": 3489.971617000003,
+          "p99_ms": 3499.8965060000046
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.007326972220956425,
+          "p95_ms": 0.01675999999861233,
+          "p99_ms": 0.018190000002505258
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 1.9560271999994125,
+          "p95_ms": 4.9968340000050375,
+          "p99_ms": 5.624872999993386
+        }
+      }
+    },
+    {
+      "ts": 1796598496.19,
+      "variant": "baseline",
+      "interval_ms": 999.2191329999914,
+      "process_cpu_cores": 1.694992563758299,
+      "event_loop_utilization": 0.18463817258634918,
+      "event_loop_p99_ms": 19.562495,
+      "event_loop_max_ms": 21.856255,
+      "metrics": {
+        "last_login_update": {
+          "count": 30,
+          "mean_ms": 4.284424233334236,
+          "p95_ms": 7.768291000000318,
+          "p99_ms": 15.54464100000041
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 3.7426638108114965,
+          "p95_ms": 8.092160000000149,
+          "p99_ms": 8.732329000005848
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 4.190671702700972,
+          "p95_ms": 15.296291999999085,
+          "p99_ms": 17.224989000009373
+        },
+        "native_bcrypt": {
+          "count": 29,
+          "mean_ms": 3488.8262541034483,
+          "p95_ms": 3596.789518999998,
+          "p99_ms": 3614.004258000001
+        },
+        "password_total": {
+          "count": 29,
+          "mean_ms": 3488.8298711379302,
+          "p95_ms": 3596.7944089999946,
+          "p99_ms": 3614.006997999997
+        },
+        "entitlements": {
+          "count": 29,
+          "mean_ms": 0.006487172413597301,
+          "p95_ms": 0.011440000002039596,
+          "p99_ms": 0.011509999996633269
+        }
+      }
+    },
+    {
+      "ts": 1796598497.191,
+      "variant": "baseline",
+      "interval_ms": 1000.9309730000095,
+      "process_cpu_cores": 1.769627524554566,
+      "event_loop_utilization": 0.1304363514537253,
+      "event_loop_p99_ms": 14.548991,
+      "event_loop_max_ms": 20.987903,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 3671.0176807187504,
+          "p95_ms": 3744.908739999999,
+          "p99_ms": 3748.802245999992
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 3671.021480843747,
+          "p95_ms": 3744.912249999994,
+          "p99_ms": 3748.805145999999
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.008052999999563326,
+          "p95_ms": 0.019969999993918464,
+          "p99_ms": 0.023660999999265186
+        },
+        "last_login_update": {
+          "count": 32,
+          "mean_ms": 3.2042861562490543,
+          "p95_ms": 5.019753999993554,
+          "p99_ms": 15.147582000005059
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 2.678106729730152,
+          "p95_ms": 4.73334399999294,
+          "p99_ms": 5.62329299999692
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.3891446486467847,
+          "p95_ms": 5.410313999993377,
+          "p99_ms": 6.640680999989854
+        }
+      }
+    },
+    {
+      "ts": 1796598498.191,
+      "variant": "baseline",
+      "interval_ms": 1000.4477819999884,
+      "process_cpu_cores": 1.8645151036978576,
+      "event_loop_utilization": 0.13866327474916737,
+      "event_loop_p99_ms": 14.049279,
+      "event_loop_max_ms": 14.827519,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 3785.787272388887,
+          "p95_ms": 3845.9607079999987,
+          "p99_ms": 3856.8923039999936
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 3785.7907311388894,
+          "p95_ms": 3845.966637999998,
+          "p99_ms": 3856.895384999996
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.006613111110507614,
+          "p95_ms": 0.010820000010426156,
+          "p99_ms": 0.012140000006183982
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 2.852144971428788,
+          "p95_ms": 6.139452999996138,
+          "p99_ms": 7.237870999990264
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 3.0239157777776,
+          "p95_ms": 6.978751000002376,
+          "p99_ms": 9.389049999997951
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.5423358888874645,
+          "p95_ms": 4.9737329999916255,
+          "p99_ms": 9.050059000001056
+        }
+      }
+    },
+    {
+      "ts": 1796598499.192,
+      "variant": "baseline",
+      "interval_ms": 1000.3263030000089,
+      "process_cpu_cores": 1.7182353346555805,
+      "event_loop_utilization": 0.1361706764421155,
+      "event_loop_p99_ms": 15.679487,
+      "event_loop_max_ms": 21.020671,
+      "metrics": {
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.417696848483915,
+          "p95_ms": 8.672318999990239,
+          "p99_ms": 9.83427799999481
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 3.7145524166662653,
+          "p95_ms": 9.247867999991286,
+          "p99_ms": 9.379838000008021
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 3.432065833333278,
+          "p95_ms": 6.952161000008346,
+          "p99_ms": 14.213073000006261
+        },
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 3872.3949836250004,
+          "p95_ms": 3970.4808889999986,
+          "p99_ms": 3974.7107019999967
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 3872.398608874999,
+          "p95_ms": 3970.4849689999974,
+          "p99_ms": 3974.716822000002
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.0068717812505383336,
+          "p95_ms": 0.009659000003011897,
+          "p99_ms": 0.02366999999503605
+        }
+      }
+    },
+    {
+      "ts": 1796598500.191,
+      "variant": "baseline",
+      "interval_ms": 999.4505839999911,
+      "process_cpu_cores": 1.874455856038618,
+      "event_loop_utilization": 0.11498825892858909,
+      "event_loop_p99_ms": 13.942783,
+      "event_loop_max_ms": 14.123007,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 38,
+          "mean_ms": 2.829924973683343,
+          "p95_ms": 5.887432999996236,
+          "p99_ms": 7.320810999997775
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.20927543243129,
+          "p95_ms": 4.853573999993387,
+          "p99_ms": 5.337505000003148
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 3984.55578447059,
+          "p95_ms": 4034.883480000004,
+          "p99_ms": 4046.7257659999887
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 3984.559637382353,
+          "p95_ms": 4034.8872989999945,
+          "p99_ms": 4046.7285559999873
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.00786005882315187,
+          "p95_ms": 0.019939999998314306,
+          "p99_ms": 0.0239199999923585
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 2.8369646470605137,
+          "p95_ms": 5.199632999996538,
+          "p99_ms": 6.012763999999152
+        }
+      }
+    },
+    {
+      "ts": 1796598501.192,
+      "variant": "baseline",
+      "interval_ms": 1000.7822110000125,
+      "process_cpu_cores": 1.8989136488557912,
+      "event_loop_utilization": 0.11457120973964736,
+      "event_loop_p99_ms": 21.282815,
+      "event_loop_max_ms": 25.886719,
+      "metrics": {
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.402792763159117,
+          "p95_ms": 4.859153999990667,
+          "p99_ms": 4.958163000002969
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 3987.984286342857,
+          "p95_ms": 4064.8865439999936,
+          "p99_ms": 4068.750659000012
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 3987.9878756285693,
+          "p95_ms": 4064.8907340000005,
+          "p99_ms": 4068.754608999996
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.006244942857301794,
+          "p95_ms": 0.009860000005573966,
+          "p99_ms": 0.011230000003706664
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.1221742857147805,
+          "p95_ms": 5.705583000002662,
+          "p99_ms": 5.994274000011501
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 2.9333052702717692,
+          "p95_ms": 6.546461999998428,
+          "p99_ms": 7.8059400000056485
+        }
+      }
+    },
+    {
+      "ts": 1796598502.192,
+      "variant": "baseline",
+      "interval_ms": 1000.0437129999918,
+      "process_cpu_cores": 1.7828200675864,
+      "event_loop_utilization": 0.14411300412076838,
+      "event_loop_p99_ms": 17.547263,
+      "event_loop_max_ms": 23.707647,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 2.839925540540748,
+          "p95_ms": 7.3443220000044676,
+          "p99_ms": 20.59335500000452
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.0495727027025437,
+          "p95_ms": 5.995882999995956,
+          "p99_ms": 7.499620999995386
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 4039.0735851212125,
+          "p95_ms": 4138.179945999989,
+          "p99_ms": 4162.216645999986
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 4039.077264787878,
+          "p95_ms": 4138.184085999994,
+          "p99_ms": 4162.219765999995
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.00758342424171243,
+          "p95_ms": 0.01852000001235865,
+          "p99_ms": 0.0246400000032736
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.586382757575572,
+          "p95_ms": 9.68795800000953,
+          "p99_ms": 12.686784000004991
+        }
+      }
+    },
+    {
+      "ts": 1796598503.194,
+      "variant": "baseline",
+      "interval_ms": 1002.4333800000022,
+      "process_cpu_cores": 1.9119475051798411,
+      "event_loop_utilization": 0.10064375289812581,
+      "event_loop_p99_ms": 13.230079,
+      "event_loop_max_ms": 18.907135,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 4148.568187638889,
+          "p95_ms": 4191.277780999997,
+          "p99_ms": 4210.760869000005
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 4148.576910194444,
+          "p95_ms": 4191.280830999996,
+          "p99_ms": 4210.764177999998
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.0069373333353723865,
+          "p95_ms": 0.014150000002700835,
+          "p99_ms": 0.021950000009383075
+        },
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 3.3161525555563762,
+          "p95_ms": 4.595833999992465,
+          "p99_ms": 5.716302000000724
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.427504305554774,
+          "p95_ms": 4.190545999997994,
+          "p99_ms": 5.80051299999468
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.454155138888988,
+          "p95_ms": 4.018194999996922,
+          "p99_ms": 4.090125000002445
+        }
+      }
+    },
+    {
+      "ts": 1796598504.195,
+      "variant": "baseline",
+      "interval_ms": 1000.6474230000022,
+      "process_cpu_cores": 1.8900043677022451,
+      "event_loop_utilization": 0.12529539236558584,
+      "event_loop_p99_ms": 14.811135,
+      "event_loop_max_ms": 16.146431,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 40,
+          "mean_ms": 3.3401922000004562,
+          "p95_ms": 5.225833000004059,
+          "p99_ms": 13.730863999997382
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 2.772391641025957,
+          "p95_ms": 6.012874000007287,
+          "p99_ms": 7.225420999995549
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 4146.290435444445,
+          "p95_ms": 4192.513330000002,
+          "p99_ms": 4197.971662999989
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 4146.294356055556,
+          "p95_ms": 4192.517240000001,
+          "p99_ms": 4197.974413000004
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.007355027776712732,
+          "p95_ms": 0.02049999999871943,
+          "p99_ms": 0.033259999996516854
+        },
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 4.229711472222132,
+          "p95_ms": 15.489390999995521,
+          "p99_ms": 32.45291100000031
+        }
+      }
+    },
+    {
+      "ts": 1796598505.203,
+      "variant": "baseline",
+      "interval_ms": 1008.2123330000031,
+      "process_cpu_cores": 1.8904539625384589,
+      "event_loop_utilization": 0.13247318540622918,
+      "event_loop_p99_ms": 23.937023,
+      "event_loop_max_ms": 38.469631,
+      "metrics": {
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.2464294166667163,
+          "p95_ms": 4.0664749999996275,
+          "p99_ms": 5.36229399999138
+        },
+        "tenant_lookup": {
+          "count": 35,
+          "mean_ms": 2.348755199998933,
+          "p95_ms": 4.272824000014225,
+          "p99_ms": 4.773753999994369
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 4204.9755563529425,
+          "p95_ms": 4266.552280999997,
+          "p99_ms": 4280.964852999998
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 4204.978918264707,
+          "p95_ms": 4266.555051000003,
+          "p99_ms": 4280.967233000003
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.006851058822255307,
+          "p95_ms": 0.01346999999077525,
+          "p99_ms": 0.025370000003022142
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.4486837058827993,
+          "p95_ms": 8.34816999999748,
+          "p99_ms": 8.516810000000987
+        }
+      }
+    },
+    {
+      "ts": 1796598506.203,
+      "variant": "baseline",
+      "interval_ms": 999.9843929999915,
+      "process_cpu_cores": 1.7847648548251045,
+      "event_loop_utilization": 0.14034486957940762,
+      "event_loop_p99_ms": 14.761983,
+      "event_loop_max_ms": 21.250047,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 4285.889098147059,
+          "p95_ms": 4379.9677139999985,
+          "p99_ms": 4400.177179000006
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 4285.893228911764,
+          "p95_ms": 4379.970723999999,
+          "p99_ms": 4400.192089000004
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.03847020588428302,
+          "p95_ms": 0.019050000002607703,
+          "p99_ms": 1.0763390000065556
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 2.461880435897351,
+          "p95_ms": 6.809522000010475,
+          "p99_ms": 6.865861000012956
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 2.4146695294120413,
+          "p95_ms": 5.264673999990919,
+          "p99_ms": 5.986552999995183
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 2.2259808974359214,
+          "p95_ms": 6.127722999997786,
+          "p99_ms": 8.86283800000092
+        }
+      }
+    },
+    {
+      "ts": 1796598507.203,
+      "variant": "baseline",
+      "interval_ms": 999.7069940000074,
+      "process_cpu_cores": 1.891827316754759,
+      "event_loop_utilization": 0.12630966671042534,
+      "event_loop_p99_ms": 14.368767,
+      "event_loop_max_ms": 15.155199,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 38,
+          "mean_ms": 2.642647105262624,
+          "p95_ms": 5.647683000002871,
+          "p99_ms": 7.891042000002926
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 4373.59797397143,
+          "p95_ms": 4426.800357,
+          "p99_ms": 4428.762795999995
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 4373.601265028571,
+          "p95_ms": 4426.803397000011,
+          "p99_ms": 4428.766074999992
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.006967857142860469,
+          "p95_ms": 0.011969999992288649,
+          "p99_ms": 0.020160000000032596
+        },
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.566178368422889,
+          "p95_ms": 5.995592000006582,
+          "p99_ms": 7.929341000010027
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 4.227166742854336,
+          "p95_ms": 7.010292999999365,
+          "p99_ms": 8.042819999987842
+        }
+      }
+    },
+    {
+      "ts": 1796598508.203,
+      "variant": "baseline",
+      "interval_ms": 1000.0726029999933,
+      "process_cpu_cores": 1.8979122058801292,
+      "event_loop_utilization": 0.18890380584060656,
+      "event_loop_p99_ms": 17.776639,
+      "event_loop_max_ms": 20.889599,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 4432.189352542857,
+          "p95_ms": 4497.9308410000085,
+          "p99_ms": 4499.984630000006
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 4432.1929434,
+          "p95_ms": 4497.932440999997,
+          "p99_ms": 4499.987509999992
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007327971427418691,
+          "p95_ms": 0.018869999999878928,
+          "p99_ms": 0.020971000005374663
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.515385342857917,
+          "p95_ms": 5.031013999992865,
+          "p99_ms": 20.52509499998996
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 2.717680027027224,
+          "p95_ms": 7.888141000003088,
+          "p99_ms": 10.877137000003131
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.2698381351349513,
+          "p95_ms": 5.094603000005009,
+          "p99_ms": 6.955670999988797
+        }
+      }
+    },
+    {
+      "ts": 1796598509.206,
+      "variant": "baseline",
+      "interval_ms": 1002.5354300000035,
+      "process_cpu_cores": 1.775114321894832,
+      "event_loop_utilization": 0.15620715015161263,
+      "event_loop_p99_ms": 15.900671,
+      "event_loop_max_ms": 16.023551,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 3.371156756757488,
+          "p95_ms": 10.052337000000989,
+          "p99_ms": 12.798624999995809
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 3.193616333334729,
+          "p95_ms": 5.925663000001805,
+          "p99_ms": 13.013974000001326
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 4515.84705212121,
+          "p95_ms": 4570.093074999997,
+          "p99_ms": 4614.300611999992
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 4515.851007939394,
+          "p95_ms": 4570.096795000005,
+          "p99_ms": 4614.307430000001
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.008400272729252747,
+          "p95_ms": 0.022679999994579703,
+          "p99_ms": 0.023450000007869676
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.474115848483934,
+          "p95_ms": 5.59311400000297,
+          "p99_ms": 9.076010000004317
+        }
+      }
+    },
+    {
+      "ts": 1796598510.205,
+      "variant": "baseline",
+      "interval_ms": 999.5610730000044,
+      "process_cpu_cores": 1.79940280647563,
+      "event_loop_utilization": 0.13549217504271216,
+      "event_loop_p99_ms": 16.080895,
+      "event_loop_max_ms": 20.021247,
+      "metrics": {
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.1078363243251332,
+          "p95_ms": 5.8352020000020275,
+          "p99_ms": 15.82862099999329
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 4676.287138000001,
+          "p95_ms": 4734.268576000002,
+          "p99_ms": 4759.883344000002
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 4676.290655090907,
+          "p95_ms": 4734.2713959999965,
+          "p99_ms": 4759.886214999991
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.007582121212511662,
+          "p95_ms": 0.014340000008814968,
+          "p99_ms": 0.02485000000160653
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.4366185833342673,
+          "p95_ms": 5.545943999997689,
+          "p99_ms": 6.036713000008604
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.1195262727273847,
+          "p95_ms": 7.248382000005222,
+          "p99_ms": 7.976278999994975
+        }
+      }
+    },
+    {
+      "ts": 1796598511.205,
+      "variant": "baseline",
+      "interval_ms": 999.982972999991,
+      "process_cpu_cores": 1.7722361758653822,
+      "event_loop_utilization": 0.15694945876919614,
+      "event_loop_p99_ms": 14.491647,
+      "event_loop_max_ms": 17.350655,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 4745.707711499999,
+          "p95_ms": 4834.611445000002,
+          "p99_ms": 4836.938852000007
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 4745.711350911764,
+          "p95_ms": 4834.614314999999,
+          "p99_ms": 4836.941921000005
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.009319705882208998,
+          "p95_ms": 0.01983000000473112,
+          "p99_ms": 0.10265000000072177
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.390001794118742,
+          "p95_ms": 7.124110999997356,
+          "p99_ms": 8.529470000008587
+        },
+        "tenant_lookup": {
+          "count": 38,
+          "mean_ms": 2.7417527631585377,
+          "p95_ms": 7.045010000001639,
+          "p99_ms": 7.505999999993946
+        },
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.8745684736836425,
+          "p95_ms": 7.084770999994362,
+          "p99_ms": 11.688567000004696
+        }
+      }
+    },
+    {
+      "ts": 1796598512.206,
+      "variant": "baseline",
+      "interval_ms": 1000.3764930000034,
+      "process_cpu_cores": 1.9004874797672735,
+      "event_loop_utilization": 0.12352963431495706,
+      "event_loop_p99_ms": 13.418495,
+      "event_loop_max_ms": 17.580031,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 4851.28013225,
+          "p95_ms": 4908.138236000013,
+          "p99_ms": 4916.877676000004
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 4851.283981861108,
+          "p95_ms": 4908.1412259999925,
+          "p99_ms": 4916.884036000003
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.00845350000195645,
+          "p95_ms": 0.023150000008172356,
+          "p99_ms": 0.032889999987673946
+        },
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 2.4934539722210807,
+          "p95_ms": 5.260392999989563,
+          "p99_ms": 7.017711999986204
+        },
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.3544399166672116,
+          "p95_ms": 4.294464999999036,
+          "p99_ms": 4.965095000006841
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 1.9678356666671688,
+          "p95_ms": 4.007054000001517,
+          "p99_ms": 4.7082550000050105
+        }
+      }
+    },
+    {
+      "ts": 1796598513.206,
+      "variant": "baseline",
+      "interval_ms": 1000.3185229999945,
+      "process_cpu_cores": 1.8883775083309244,
+      "event_loop_utilization": 0.10408728030671036,
+      "event_loop_p99_ms": 19.038207,
+      "event_loop_max_ms": 22.020095,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 3.2914063888888956,
+          "p95_ms": 8.605360999994446,
+          "p99_ms": 12.857575000001816
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 3.1210061666667266,
+          "p95_ms": 5.732221999991452,
+          "p99_ms": 9.599988000001758
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 4906.219517205881,
+          "p95_ms": 4958.501136000006,
+          "p99_ms": 4962.885620999994
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 4906.223376852941,
+          "p95_ms": 4958.505176000006,
+          "p99_ms": 4962.8892510000005
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.007970411764878971,
+          "p95_ms": 0.01937000000907574,
+          "p99_ms": 0.02412000000185799
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.6858014411760345,
+          "p95_ms": 5.999991999997292,
+          "p99_ms": 6.77346199999738
+        }
+      }
+    },
+    {
+      "ts": 1796598514.206,
+      "variant": "baseline",
+      "interval_ms": 999.9806720000051,
+      "process_cpu_cores": 1.8453486668990244,
+      "event_loop_utilization": 0.122539772601646,
+      "event_loop_p99_ms": 17.580031,
+      "event_loop_max_ms": 20.774911,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 2.4433375897426277,
+          "p95_ms": 7.206860999998753,
+          "p99_ms": 7.445309999995516
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 2.018125487182167,
+          "p95_ms": 4.873544000001857,
+          "p99_ms": 4.920264000000316
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 4964.980163294118,
+          "p95_ms": 5023.884696000008,
+          "p99_ms": 5037.905930000008
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 4964.983876705882,
+          "p95_ms": 5023.887216000003,
+          "p99_ms": 5037.909299999999
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.007488588236275759,
+          "p95_ms": 0.014240000004065223,
+          "p99_ms": 0.023540999987744726
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.0263915588233536,
+          "p95_ms": 5.799172999992152,
+          "p99_ms": 6.085891000009724
+        }
+      }
+    },
+    {
+      "ts": 1796598515.206,
+      "variant": "baseline",
+      "interval_ms": 1000.2484740000073,
+      "process_cpu_cores": 1.888899657546477,
+      "event_loop_utilization": 0.1513323422710768,
+      "event_loop_p99_ms": 19.005439,
+      "event_loop_max_ms": 23.642111,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5002.1206804444455,
+          "p95_ms": 5060.888571000003,
+          "p99_ms": 5072.079909000007
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5002.124706333332,
+          "p95_ms": 5060.892380999998,
+          "p99_ms": 5072.0823390000005
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.007860027777496725,
+          "p95_ms": 0.013820000007399358,
+          "p99_ms": 0.025620999993407167
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 2.155849314286024,
+          "p95_ms": 4.610824000003049,
+          "p99_ms": 6.02979200000118
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 2.032565538462875,
+          "p95_ms": 5.243522999997367,
+          "p99_ms": 5.763613000002806
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 1.7303062820514568,
+          "p95_ms": 3.623744999989867,
+          "p99_ms": 23.746799999993527
+        }
+      }
+    },
+    {
+      "ts": 1796598516.206,
+      "variant": "baseline",
+      "interval_ms": 1000.1104129999876,
+      "process_cpu_cores": 1.7819152533911495,
+      "event_loop_utilization": 0.11841096230717595,
+      "event_loop_p99_ms": 15.400959,
+      "event_loop_max_ms": 17.399807,
+      "metrics": {
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 2.9397495294123313,
+          "p95_ms": 7.014991000003647,
+          "p99_ms": 8.423148999994737
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 5069.869427500003,
+          "p95_ms": 5172.81147700001,
+          "p99_ms": 5213.599188000007
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 5069.873091117647,
+          "p95_ms": 5172.815136999998,
+          "p99_ms": 5213.601788
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.008338264706681538,
+          "p95_ms": 0.022280000004684553,
+          "p99_ms": 0.024069999999483116
+        },
+        "tenant_lookup": {
+          "count": 35,
+          "mean_ms": 2.621965171426668,
+          "p95_ms": 5.900892000005115,
+          "p99_ms": 8.811509000006481
+        },
+        "member_lookup": {
+          "count": 35,
+          "mean_ms": 2.465658657142194,
+          "p95_ms": 5.914392000006046,
+          "p99_ms": 5.929003000012017
+        }
+      }
+    },
+    {
+      "ts": 1796598517.206,
+      "variant": "baseline",
+      "interval_ms": 999.880302000005,
+      "process_cpu_cores": 1.9119408554965116,
+      "event_loop_utilization": 0.136174371081975,
+      "event_loop_p99_ms": 14.303231,
+      "event_loop_max_ms": 19.005439,
+      "metrics": {
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.144722794117115,
+          "p95_ms": 6.2041319999989355,
+          "p99_ms": 9.026700000002165
+        },
+        "tenant_lookup": {
+          "count": 39,
+          "mean_ms": 1.7679122564101515,
+          "p95_ms": 3.4327959999936866,
+          "p99_ms": 3.625125000005937
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 5154.022270242426,
+          "p95_ms": 5194.89976,
+          "p99_ms": 5200.45818300001
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 5154.025957606061,
+          "p95_ms": 5194.903230000011,
+          "p99_ms": 5200.461083000002
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.008666696968827058,
+          "p95_ms": 0.025609999996959232,
+          "p99_ms": 0.026559000005363487
+        },
+        "member_lookup": {
+          "count": 39,
+          "mean_ms": 1.6245380000010556,
+          "p95_ms": 3.909674999988056,
+          "p99_ms": 4.761614000002737
+        }
+      }
+    },
+    {
+      "ts": 1796598518.206,
+      "variant": "baseline",
+      "interval_ms": 1000.0279529999971,
+      "process_cpu_cores": 1.9098566137780808,
+      "event_loop_utilization": 0.10360534561549252,
+      "event_loop_p99_ms": 13.713407,
+      "event_loop_max_ms": 17.711103,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 38,
+          "mean_ms": 5201.742414947369,
+          "p95_ms": 5270.9809280000045,
+          "p99_ms": 5271.9664880000055
+        },
+        "password_total": {
+          "count": 38,
+          "mean_ms": 5201.746084473684,
+          "p95_ms": 5270.985688000001,
+          "p99_ms": 5271.970348000003
+        },
+        "entitlements": {
+          "count": 38,
+          "mean_ms": 0.00727507894809701,
+          "p95_ms": 0.015520000000833534,
+          "p99_ms": 0.020839999997406267
+        },
+        "last_login_update": {
+          "count": 38,
+          "mean_ms": 3.1588573157902204,
+          "p95_ms": 5.8495030000049155,
+          "p99_ms": 6.027822999996715
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 3.0142319999993905,
+          "p95_ms": 5.191012999988743,
+          "p99_ms": 13.713573000000906
+        },
+        "member_lookup": {
+          "count": 37,
+          "mean_ms": 2.590450081079915,
+          "p95_ms": 4.810114000007161,
+          "p99_ms": 4.970612999997684
+        }
+      }
+    },
+    {
+      "ts": 1796598519.207,
+      "variant": "baseline",
+      "interval_ms": 1000.5013830000098,
+      "process_cpu_cores": 1.892021372648099,
+      "event_loop_utilization": 0.10618244859243181,
+      "event_loop_p99_ms": 20.594687,
+      "event_loop_max_ms": 21.725183,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.5309587500010418,
+          "p95_ms": 4.837513999998919,
+          "p99_ms": 5.774602999998024
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 1.7791597777771433,
+          "p95_ms": 4.000045999986469,
+          "p99_ms": 4.17643500000122
+        },
+        "native_bcrypt": {
+          "count": 34,
+          "mean_ms": 5253.418988205882,
+          "p95_ms": 5305.812575999997,
+          "p99_ms": 5309.675050999998
+        },
+        "password_total": {
+          "count": 34,
+          "mean_ms": 5253.422587117649,
+          "p95_ms": 5305.815795999995,
+          "p99_ms": 5309.678941999999
+        },
+        "entitlements": {
+          "count": 34,
+          "mean_ms": 0.007453588236410937,
+          "p95_ms": 0.0134189999953378,
+          "p99_ms": 0.01996000000508502
+        },
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.285589088236413,
+          "p95_ms": 5.178364000006695,
+          "p99_ms": 17.060310000000754
+        }
+      }
+    },
+    {
+      "ts": 1796598520.207,
+      "variant": "baseline",
+      "interval_ms": 1000.5339429999876,
+      "process_cpu_cores": 1.7302131647921728,
+      "event_loop_utilization": 0.08593029906257867,
+      "event_loop_p99_ms": 20.103167,
+      "event_loop_max_ms": 22.151167,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 30,
+          "mean_ms": 3.209078566666479,
+          "p95_ms": 11.481375000003027,
+          "p99_ms": 18.74647700000787
+        },
+        "member_lookup": {
+          "count": 30,
+          "mean_ms": 2.3653314999988653,
+          "p95_ms": 9.432419999997364,
+          "p99_ms": 9.528587999986485
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 5392.5217393030325,
+          "p95_ms": 5459.667161999998,
+          "p99_ms": 5469.511519000007
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 5392.525737121211,
+          "p95_ms": 5459.671471999987,
+          "p99_ms": 5469.515438999995
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.007731484849390461,
+          "p95_ms": 0.012619999994058162,
+          "p99_ms": 0.014900000009220093
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.539469393940773,
+          "p95_ms": 8.090259999997215,
+          "p99_ms": 13.03071400000772
+        }
+      }
+    },
+    {
+      "ts": 1796598521.207,
+      "variant": "baseline",
+      "interval_ms": 999.898583000002,
+      "process_cpu_cores": 1.7874862814962071,
+      "event_loop_utilization": 0.10163093341379288,
+      "event_loop_p99_ms": 14.041087,
+      "event_loop_max_ms": 14.950399,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.954247305554519,
+          "p95_ms": 8.855068999997457,
+          "p99_ms": 11.993236000009347
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.4792081388893874,
+          "p95_ms": 5.021625000008498,
+          "p99_ms": 8.120620000001509
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 5460.027176272727,
+          "p95_ms": 5563.35790599999,
+          "p99_ms": 5580.996513999999
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 5460.03092978788,
+          "p95_ms": 5563.361145999996,
+          "p99_ms": 5581.0003949999955
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.008621363637785456,
+          "p95_ms": 0.022320000003674068,
+          "p99_ms": 0.026140999994822778
+        },
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 3.6374506363645196,
+          "p95_ms": 7.017372000002069,
+          "p99_ms": 11.601906000010786
+        }
+      }
+    },
+    {
+      "ts": 1796598522.208,
+      "variant": "baseline",
+      "interval_ms": 1000.9497709999996,
+      "process_cpu_cores": 1.917956380650394,
+      "event_loop_utilization": 0.17623837560493663,
+      "event_loop_p99_ms": 17.006591,
+      "event_loop_max_ms": 20.955135,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 34,
+          "mean_ms": 2.8553780882353106,
+          "p95_ms": 7.343511999992188,
+          "p99_ms": 9.785877999995137
+        },
+        "member_lookup": {
+          "count": 34,
+          "mean_ms": 2.0916491470578715,
+          "p95_ms": 5.798343000002205,
+          "p99_ms": 5.981592000011005
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 5577.565924800004,
+          "p95_ms": 5630.89581300001,
+          "p99_ms": 5652.787637000001
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 5577.570562771427,
+          "p95_ms": 5630.898742999998,
+          "p99_ms": 5652.792226999998
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.008987171429076365,
+          "p95_ms": 0.023980000012670644,
+          "p99_ms": 0.02607999999599997
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.459368885714295,
+          "p95_ms": 6.010722999999416,
+          "p99_ms": 12.496724999989965
+        }
+      }
+    },
+    {
+      "ts": 1796598523.209,
+      "variant": "baseline",
+      "interval_ms": 1001.2216530000005,
+      "process_cpu_cores": 1.910507023363386,
+      "event_loop_utilization": 0.10495675900631703,
+      "event_loop_p99_ms": 12.460031,
+      "event_loop_max_ms": 14.335999,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 36,
+          "mean_ms": 2.9888612777782932,
+          "p95_ms": 5.855513000002247,
+          "p99_ms": 6.1831420000089565
+        },
+        "member_lookup": {
+          "count": 35,
+          "mean_ms": 2.6138791714287697,
+          "p95_ms": 4.947574000005261,
+          "p99_ms": 4.969295000002603
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 5616.878923914285,
+          "p95_ms": 5657.997090999997,
+          "p99_ms": 5668.964269000004
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 5616.882737542856,
+          "p95_ms": 5658.000140999997,
+          "p99_ms": 5668.973719000001
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.015349485713107113,
+          "p95_ms": 0.024999999994179234,
+          "p99_ms": 0.25255900000047404
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 4.569743028571663,
+          "p95_ms": 14.489672000010614,
+          "p99_ms": 31.194562999997288
+        }
+      }
+    },
+    {
+      "ts": 1796598524.209,
+      "variant": "baseline",
+      "interval_ms": 999.9443319999991,
+      "process_cpu_cores": 1.9063021200264192,
+      "event_loop_utilization": 0.11246685020957624,
+      "event_loop_p99_ms": 15.949823,
+      "event_loop_max_ms": 23.461887,
+      "metrics": {
+        "member_lookup": {
+          "count": 38,
+          "mean_ms": 2.177018184210235,
+          "p95_ms": 5.348423999996157,
+          "p99_ms": 6.4822129999956815
+        },
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 2.114656864863276,
+          "p95_ms": 4.084504999991623,
+          "p99_ms": 4.635175000003073
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5674.047801583334,
+          "p95_ms": 5726.981878000006,
+          "p99_ms": 5731.281054000006
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5674.051728722221,
+          "p95_ms": 5726.985728,
+          "p99_ms": 5731.285493000003
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.0086174722220878,
+          "p95_ms": 0.020239000004949048,
+          "p99_ms": 0.024669999998877756
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.2911394285699185,
+          "p95_ms": 6.395552999994834,
+          "p99_ms": 6.785381999987294
+        }
+      }
+    },
+    {
+      "ts": 1796598525.21,
+      "variant": "baseline",
+      "interval_ms": 1000.4463430000033,
+      "process_cpu_cores": 1.8877774037702628,
+      "event_loop_utilization": 0.09739381009171633,
+      "event_loop_p99_ms": 15.679487,
+      "event_loop_max_ms": 16.809983,
+      "metrics": {
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.3510061714282657,
+          "p95_ms": 5.748284000001149,
+          "p99_ms": 6.295962000003783
+        },
+        "tenant_lookup": {
+          "count": 34,
+          "mean_ms": 2.4547780882361727,
+          "p95_ms": 4.869284000000334,
+          "p99_ms": 5.723873000009917
+        },
+        "member_lookup": {
+          "count": 34,
+          "mean_ms": 2.558128176471441,
+          "p95_ms": 5.657902999999351,
+          "p99_ms": 13.014903999996022
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5698.457446972221,
+          "p95_ms": 5750.50404,
+          "p99_ms": 5766.270790999988
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5698.46116638889,
+          "p95_ms": 5750.507079000003,
+          "p99_ms": 5766.274610000008
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.00815475000045909,
+          "p95_ms": 0.020329999999376014,
+          "p99_ms": 0.024160000000847504
+        }
+      }
+    },
+    {
+      "ts": 1796598526.209,
+      "variant": "baseline",
+      "interval_ms": 999.8065729999944,
+      "process_cpu_cores": 1.7874837476188605,
+      "event_loop_utilization": 0.10845768616252305,
+      "event_loop_p99_ms": 16.383999,
+      "event_loop_max_ms": 24.002559,
+      "metrics": {
+        "last_login_update": {
+          "count": 34,
+          "mean_ms": 3.8386840882367856,
+          "p95_ms": 7.139840999996522,
+          "p99_ms": 7.221300999997766
+        },
+        "tenant_lookup": {
+          "count": 35,
+          "mean_ms": 3.122213685713775,
+          "p95_ms": 11.611716999992495,
+          "p99_ms": 12.446085000003222
+        },
+        "member_lookup": {
+          "count": 34,
+          "mean_ms": 2.4268188235296027,
+          "p95_ms": 5.212553999997908,
+          "p99_ms": 6.84962199999427
+        },
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 5627.344503156249,
+          "p95_ms": 5667.740699000002,
+          "p99_ms": 5683.0842910000065
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 5627.348383156251,
+          "p95_ms": 5667.743619000001,
+          "p99_ms": 5683.0876010000065
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.00839781250078886,
+          "p95_ms": 0.02261900001030881,
+          "p99_ms": 0.02557899999374058
+        }
+      }
+    },
+    {
+      "ts": 1796598527.209,
+      "variant": "baseline",
+      "interval_ms": 1000.0453530000086,
+      "process_cpu_cores": 1.8814996683455254,
+      "event_loop_utilization": 0.11249482302673941,
+      "event_loop_p99_ms": 18.087935,
+      "event_loop_max_ms": 26.198015,
+      "metrics": {
+        "member_lookup": {
+          "count": 34,
+          "mean_ms": 2.6375595000016108,
+          "p95_ms": 4.75745299999835,
+          "p99_ms": 14.012063000001945
+        },
+        "tenant_lookup": {
+          "count": 33,
+          "mean_ms": 2.374239181817481,
+          "p95_ms": 3.883545000004233,
+          "p99_ms": 3.8881450000044424
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 5671.50530557143,
+          "p95_ms": 5743.109708000004,
+          "p99_ms": 5746.820173
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 5671.508983800001,
+          "p95_ms": 5743.112538999994,
+          "p99_ms": 5746.823663000003
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.007517400001026024,
+          "p95_ms": 0.022100000001955777,
+          "p99_ms": 0.023010000004433095
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.2898532571441526,
+          "p95_ms": 5.232843000005232,
+          "p99_ms": 7.122481000013067
+        }
+      }
+    },
+    {
+      "ts": 1796598528.209,
+      "variant": "baseline",
+      "interval_ms": 999.8003840000019,
+      "process_cpu_cores": 1.8591491159099178,
+      "event_loop_utilization": 0.13149607488506013,
+      "event_loop_p99_ms": 14.909439,
+      "event_loop_max_ms": 22.020095,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 35,
+          "mean_ms": 2.287750599998565,
+          "p95_ms": 4.857523999991827,
+          "p99_ms": 9.786288000002969
+        },
+        "member_lookup": {
+          "count": 35,
+          "mean_ms": 1.817016057141674,
+          "p95_ms": 4.000834999998915,
+          "p99_ms": 4.025555000000168
+        },
+        "native_bcrypt": {
+          "count": 35,
+          "mean_ms": 5634.896448228571,
+          "p95_ms": 5683.864589999997,
+          "p99_ms": 5685.963577000002
+        },
+        "password_total": {
+          "count": 35,
+          "mean_ms": 5634.900987200001,
+          "p95_ms": 5683.867971,
+          "p99_ms": 5685.966526000004
+        },
+        "entitlements": {
+          "count": 35,
+          "mean_ms": 0.008531714287320418,
+          "p95_ms": 0.02118999999947846,
+          "p99_ms": 0.02547999999660533
+        },
+        "last_login_update": {
+          "count": 35,
+          "mean_ms": 3.092963714285205,
+          "p95_ms": 6.029283000010764,
+          "p99_ms": 6.385221999997157
+        }
+      }
+    },
+    {
+      "ts": 1796598529.209,
+      "variant": "baseline",
+      "interval_ms": 999.9341829999903,
+      "process_cpu_cores": 1.9094476741175859,
+      "event_loop_utilization": 0.10929526634727114,
+      "event_loop_p99_ms": 14.131199,
+      "event_loop_max_ms": 19.595263,
+      "metrics": {
+        "tenant_lookup": {
+          "count": 37,
+          "mean_ms": 1.9667944594587645,
+          "p95_ms": 3.8912249999993946,
+          "p99_ms": 3.9248650000081398
+        },
+        "member_lookup": {
+          "count": 36,
+          "mean_ms": 2.554075472221383,
+          "p95_ms": 4.153525000001537,
+          "p99_ms": 13.009103999997023
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5638.058733138886,
+          "p95_ms": 5683.974610000005,
+          "p99_ms": 5693.726947999996
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5638.0626285,
+          "p95_ms": 5683.9788899999985,
+          "p99_ms": 5693.730798000004
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.008241472222127615,
+          "p95_ms": 0.021540000001550652,
+          "p99_ms": 0.024890000000596046
+        },
+        "last_login_update": {
+          "count": 36,
+          "mean_ms": 2.781863055553307,
+          "p95_ms": 5.058583000005456,
+          "p99_ms": 5.489793999993708
+        }
+      }
+    },
+    {
+      "ts": 1796598530.21,
+      "variant": "baseline",
+      "interval_ms": 1000.8943220000074,
+      "process_cpu_cores": 1.703287712326524,
+      "event_loop_utilization": 0.11970498181281113,
+      "event_loop_p99_ms": 18.563071,
+      "event_loop_max_ms": 19.546111,
+      "metrics": {
+        "member_lookup": {
+          "count": 32,
+          "mean_ms": 3.045196343750831,
+          "p95_ms": 8.004279999993742,
+          "p99_ms": 9.717468000002555
+        },
+        "native_bcrypt": {
+          "count": 32,
+          "mean_ms": 5725.172586531249,
+          "p95_ms": 5786.358766999998,
+          "p99_ms": 5809.986087999991
+        },
+        "password_total": {
+          "count": 32,
+          "mean_ms": 5725.1765805000005,
+          "p95_ms": 5786.361548000001,
+          "p99_ms": 5809.990487000003
+        },
+        "entitlements": {
+          "count": 32,
+          "mean_ms": 0.00817690624808165,
+          "p95_ms": 0.018500000005587935,
+          "p99_ms": 0.02382000000216067
+        },
+        "tenant_lookup": {
+          "count": 31,
+          "mean_ms": 3.0835669677406026,
+          "p95_ms": 6.354881999999634,
+          "p99_ms": 6.4934119999961695
+        },
+        "last_login_update": {
+          "count": 31,
+          "mean_ms": 3.9675381612915155,
+          "p95_ms": 10.008688000001712,
+          "p99_ms": 11.148807000005036
+        }
+      }
+    },
+    {
+      "ts": 1796598531.21,
+      "variant": "baseline",
+      "interval_ms": 999.9353030000057,
+      "process_cpu_cores": 1.8110671706127268,
+      "event_loop_utilization": 0.12976077990802656,
+      "event_loop_p99_ms": 16.941055,
+      "event_loop_max_ms": 23.461887,
+      "metrics": {
+        "last_login_update": {
+          "count": 33,
+          "mean_ms": 2.8336492727275155,
+          "p95_ms": 6.09269299999869,
+          "p99_ms": 6.686632000011741
+        },
+        "native_bcrypt": {
+          "count": 33,
+          "mean_ms": 5746.672816030302,
+          "p95_ms": 5798.182222999996,
+          "p99_ms": 5799.582160000005
+        },
+        "password_total": {
+          "count": 33,
+          "mean_ms": 5746.677066090909,
+          "p95_ms": 5798.184573000006,
+          "p99_ms": 5799.587639999998
+        },
+        "entitlements": {
+          "count": 33,
+          "mean_ms": 0.009253181818304725,
+          "p95_ms": 0.0202900000003865,
+          "p99_ms": 0.025690000009490177
+        },
+        "tenant_lookup": {
+          "count": 33,
+          "mean_ms": 3.227374484847656,
+          "p95_ms": 9.243169000008493,
+          "p99_ms": 11.784086000014213
+        },
+        "member_lookup": {
+          "count": 32,
+          "mean_ms": 2.3559009062491896,
+          "p95_ms": 5.386723000003258,
+          "p99_ms": 8.48974000000453
+        }
+      }
+    },
+    {
+      "ts": 1796598532.211,
+      "variant": "baseline",
+      "interval_ms": 1000.7521319999942,
+      "process_cpu_cores": 1.8785051161899606,
+      "event_loop_utilization": 0.11339268777062725,
+      "event_loop_p99_ms": 15.728639,
+      "event_loop_max_ms": 24.150015,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5792.510607166669,
+          "p95_ms": 5872.6834119999985,
+          "p99_ms": 5873.981820000001
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5792.514722583333,
+          "p95_ms": 5872.686971999996,
+          "p99_ms": 5873.987410000002
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.010758388888967197,
+          "p95_ms": 0.02425000000221189,
+          "p99_ms": 0.02668900000571739
+        },
+        "tenant_lookup": {
+          "count": 18,
+          "mean_ms": 7.461919944445577,
+          "p95_ms": 75.18536999999196,
+          "p99_ms": 75.18536999999196
+        },
+        "member_lookup": {
+          "count": 19,
+          "mean_ms": 6.216100210525359,
+          "p95_ms": 75.13147899998876,
+          "p99_ms": 75.13147899998876
+        },
+        "last_login_update": {
+          "count": 37,
+          "mean_ms": 4.547411729728746,
+          "p95_ms": 6.326923000000534,
+          "p99_ms": 48.72180100000696
+        }
+      }
+    },
+    {
+      "ts": 1796598533.211,
+      "variant": "baseline",
+      "interval_ms": 1000.0842730000004,
+      "process_cpu_cores": 1.9482528148905298,
+      "event_loop_utilization": 0.07704921575177087,
+      "event_loop_p99_ms": 15.228927,
+      "event_loop_max_ms": 16.941055,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 39,
+          "mean_ms": 5659.576596589746,
+          "p95_ms": 5729.833834999998,
+          "p99_ms": 5730.9636140000075
+        },
+        "password_total": {
+          "count": 39,
+          "mean_ms": 5659.580921999998,
+          "p95_ms": 5729.836344999989,
+          "p99_ms": 5730.967092999999
+        },
+        "entitlements": {
+          "count": 39,
+          "mean_ms": 0.013591025641429812,
+          "p95_ms": 0.024619999996502884,
+          "p99_ms": 0.029160000005504116
+        },
+        "last_login_update": {
+          "count": 39,
+          "mean_ms": 2.37990164102573,
+          "p95_ms": 5.017282999993768,
+          "p99_ms": 7.08211200000369
+        }
+      }
+    },
+    {
+      "ts": 1796598534.211,
+      "variant": "baseline",
+      "interval_ms": 999.8739039999928,
+      "process_cpu_cores": 1.9576068463929168,
+      "event_loop_utilization": 0.07430213560542392,
+      "event_loop_p99_ms": 15.138815,
+      "event_loop_max_ms": 21.020671,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 38,
+          "mean_ms": 5559.655144736842,
+          "p95_ms": 5626.749509000001,
+          "p99_ms": 5634.905209000004
+        },
+        "password_total": {
+          "count": 38,
+          "mean_ms": 5559.65969518421,
+          "p95_ms": 5626.753588000007,
+          "p99_ms": 5634.907959999997
+        },
+        "entitlements": {
+          "count": 38,
+          "mean_ms": 0.012636026315464588,
+          "p95_ms": 0.022850000008475035,
+          "p99_ms": 0.022909000006620772
+        },
+        "last_login_update": {
+          "count": 38,
+          "mean_ms": 1.599701263157553,
+          "p95_ms": 3.903565000000526,
+          "p99_ms": 3.9953459999960614
+        }
+      }
+    },
+    {
+      "ts": 1796598535.21,
+      "variant": "baseline",
+      "interval_ms": 999.4501930000115,
+      "process_cpu_cores": 1.929554882781415,
+      "event_loop_utilization": 0.06414122110799254,
+      "event_loop_p99_ms": 14.352383,
+      "event_loop_max_ms": 16.146431,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 39,
+          "mean_ms": 5455.9248053076935,
+          "p95_ms": 5535.158420000007,
+          "p99_ms": 5553.1151180000015
+        },
+        "password_total": {
+          "count": 39,
+          "mean_ms": 5455.929344025641,
+          "p95_ms": 5535.1619699999865,
+          "p99_ms": 5553.119028000001
+        },
+        "entitlements": {
+          "count": 39,
+          "mean_ms": 0.011857846155553723,
+          "p95_ms": 0.025030000004335307,
+          "p99_ms": 0.02586900000460446
+        },
+        "last_login_update": {
+          "count": 38,
+          "mean_ms": 2.9183635263149257,
+          "p95_ms": 10.221558000004734,
+          "p99_ms": 11.511757000000216
+        }
+      }
+    },
+    {
+      "ts": 1796598536.212,
+      "variant": "baseline",
+      "interval_ms": 1001.7968709999986,
+      "process_cpu_cores": 1.876763697737685,
+      "event_loop_utilization": 0.07788655347890301,
+      "event_loop_p99_ms": 13.877247,
+      "event_loop_max_ms": 16.285695,
+      "metrics": {
+        "last_login_update": {
+          "count": 37,
+          "mean_ms": 3.7118746216205967,
+          "p95_ms": 8.917459999996936,
+          "p99_ms": 12.268335000000661
+        },
+        "native_bcrypt": {
+          "count": 36,
+          "mean_ms": 5300.6214677222215,
+          "p95_ms": 5365.820624,
+          "p99_ms": 5377.265558999992
+        },
+        "password_total": {
+          "count": 36,
+          "mean_ms": 5300.625490722223,
+          "p95_ms": 5365.827833999996,
+          "p99_ms": 5377.269488999998
+        },
+        "entitlements": {
+          "count": 36,
+          "mean_ms": 0.010029666666620566,
+          "p95_ms": 0.020471000010729767,
+          "p99_ms": 0.02682900000945665
+        }
+      }
+    },
+    {
+      "ts": 1796598537.212,
+      "variant": "baseline",
+      "interval_ms": 1000.1409829999902,
+      "process_cpu_cores": 1.2829021326086512,
+      "event_loop_utilization": 0.05561725937179947,
+      "event_loop_p99_ms": 14.131199,
+      "event_loop_max_ms": 14.606335,
+      "metrics": {
+        "native_bcrypt": {
+          "count": 27,
+          "mean_ms": 5228.31011703704,
+          "p95_ms": 5333.974673000004,
+          "p99_ms": 5338.07673700001
+        },
+        "password_total": {
+          "count": 27,
+          "mean_ms": 5228.314674259258,
+          "p95_ms": 5333.978982999994,
+          "p99_ms": 5338.082527000006
+        },
+        "entitlements": {
+          "count": 27,
+          "mean_ms": 0.013117962962564046,
+          "p95_ms": 0.0272009999898728,
+          "p99_ms": 0.03999999999359716
+        },
+        "last_login_update": {
+          "count": 27,
+          "mean_ms": 2.9483441111111057,
+          "p95_ms": 4.704934000008507,
+          "p99_ms": 4.9914649999991525
+        }
+      }
+    },
+    {
+      "ts": 1796598538.213,
+      "variant": "baseline",
+      "interval_ms": 1000.6607420000073,
+      "process_cpu_cores": 0.008436425699210591,
+      "event_loop_utilization": 0.00673324431633637,
+      "event_loop_p99_ms": 11.206655,
+      "event_loop_max_ms": 11.231231,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598539.213,
+      "variant": "baseline",
+      "interval_ms": 1000.2203630000004,
+      "process_cpu_cores": 0.009016013204282263,
+      "event_loop_utilization": 0.007155172493811932,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 11.173887,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598540.213,
+      "variant": "baseline",
+      "interval_ms": 999.6003939999937,
+      "process_cpu_cores": 0.008454378420343094,
+      "event_loop_utilization": 0.007014284494419825,
+      "event_loop_p99_ms": 11.190271,
+      "event_loop_max_ms": 11.403263,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598541.214,
+      "variant": "baseline",
+      "interval_ms": 1001.226330999998,
+      "process_cpu_cores": 0.006359201514048088,
+      "event_loop_utilization": 0.004771126847244599,
+      "event_loop_p99_ms": 11.255807,
+      "event_loop_max_ms": 19.693567,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598542.213,
+      "variant": "baseline",
+      "interval_ms": 998.7145550000132,
+      "process_cpu_cores": 0.002211843202785776,
+      "event_loop_utilization": 0.0008281222812986439,
+      "event_loop_p99_ms": 11.182079,
+      "event_loop_max_ms": 16.588799,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598543.214,
+      "variant": "baseline",
+      "interval_ms": 1001.370831999986,
+      "process_cpu_cores": 0.0020731580486059425,
+      "event_loop_utilization": 0.0007601954697499723,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.247615,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598544.215,
+      "variant": "baseline",
+      "interval_ms": 1000.9253610000014,
+      "process_cpu_cores": 0.06666730867257933,
+      "event_loop_utilization": 0.03437986432485328,
+      "event_loop_p99_ms": 13.131775,
+      "event_loop_max_ms": 17.399807,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598545.215,
+      "variant": "baseline",
+      "interval_ms": 999.7061739999917,
+      "process_cpu_cores": 0.06430589474382954,
+      "event_loop_utilization": 0.03308645312487265,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 17.448959,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598546.215,
+      "variant": "baseline",
+      "interval_ms": 1000.3194530000037,
+      "process_cpu_cores": 0.0021423156308447715,
+      "event_loop_utilization": 0.000927607437411287,
+      "event_loop_p99_ms": 11.173887,
+      "event_loop_max_ms": 14.213119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598547.215,
+      "variant": "baseline",
+      "interval_ms": 1000.1171930000128,
+      "process_cpu_cores": 0.0020717572045578997,
+      "event_loop_utilization": 0.000982679097111136,
+      "event_loop_p99_ms": 11.362303,
+      "event_loop_max_ms": 16.154623,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598548.215,
+      "variant": "baseline",
+      "interval_ms": 1000.1021119999932,
+      "process_cpu_cores": 0.0019228036586728186,
+      "event_loop_utilization": 0.0007072121209546469,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.157503,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598549.215,
+      "variant": "baseline",
+      "interval_ms": 1000.2711230000132,
+      "process_cpu_cores": 0.001950471182401588,
+      "event_loop_utilization": 0.0006778198099235111,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 13.311999,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598550.215,
+      "variant": "baseline",
+      "interval_ms": 999.8704140000045,
+      "process_cpu_cores": 0.0019392512998189296,
+      "event_loop_utilization": 0.0007216174554883933,
+      "event_loop_p99_ms": 11.173887,
+      "event_loop_max_ms": 17.432575,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598551.214,
+      "variant": "baseline",
+      "interval_ms": 999.1855439999781,
+      "process_cpu_cores": 0.00206868485279051,
+      "event_loop_utilization": 0.0007164591228236305,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.157503,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598552.214,
+      "variant": "baseline",
+      "interval_ms": 999.998282000015,
+      "process_cpu_cores": 0.0019900034188258435,
+      "event_loop_utilization": 0.0007473463922125314,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 12.107775,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598553.215,
+      "variant": "baseline",
+      "interval_ms": 1000.2229119999975,
+      "process_cpu_cores": 0.001992555835393626,
+      "event_loop_utilization": 0.0007159132307797074,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 12.623871,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598554.215,
+      "variant": "baseline",
+      "interval_ms": 1000.1039339999843,
+      "process_cpu_cores": 0.0019008024419990231,
+      "event_loop_utilization": 0.0006873588125617576,
+      "event_loop_p99_ms": 11.132927,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598555.215,
+      "variant": "baseline",
+      "interval_ms": 1000.3570030000119,
+      "process_cpu_cores": 0.0020592648362756307,
+      "event_loop_utilization": 0.0007726282786625284,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.198463,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598556.215,
+      "variant": "baseline",
+      "interval_ms": 999.704184000002,
+      "process_cpu_cores": 0.0019345722774328172,
+      "event_loop_utilization": 0.0007043230271325601,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 16.891903,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598557.214,
+      "variant": "baseline",
+      "interval_ms": 999.6338329999999,
+      "process_cpu_cores": 0.002192802932071228,
+      "event_loop_utilization": 0.0008496604277132447,
+      "event_loop_p99_ms": 11.182079,
+      "event_loop_max_ms": 18.431999,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598558.216,
+      "variant": "baseline",
+      "interval_ms": 1001.5694409999996,
+      "process_cpu_cores": 0.0021576137525146405,
+      "event_loop_utilization": 0.0007945196394819427,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598559.217,
+      "variant": "baseline",
+      "interval_ms": 1000.8958209999837,
+      "process_cpu_cores": 0.001984222491823185,
+      "event_loop_utilization": 0.0007207113658500043,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598560.217,
+      "variant": "baseline",
+      "interval_ms": 1000.263323000021,
+      "process_cpu_cores": 0.001981478231207682,
+      "event_loop_utilization": 0.0007925105636161547,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598561.217,
+      "variant": "baseline",
+      "interval_ms": 999.7680439999967,
+      "process_cpu_cores": 0.002189507869487382,
+      "event_loop_utilization": 0.000852438177524805,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 13.516799,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598562.217,
+      "variant": "baseline",
+      "interval_ms": 1000.2162329999846,
+      "process_cpu_cores": 0.002191526119732586,
+      "event_loop_utilization": 0.0008887917922679179,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 11.804671,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598563.217,
+      "variant": "baseline",
+      "interval_ms": 999.3975429999991,
+      "process_cpu_cores": 0.0020982641139032717,
+      "event_loop_utilization": 0.0008004221491072352,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598564.217,
+      "variant": "baseline",
+      "interval_ms": 1000.2917740000121,
+      "process_cpu_cores": 0.0019384344152369054,
+      "event_loop_utilization": 0.0006830629955909962,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598565.218,
+      "variant": "baseline",
+      "interval_ms": 1001.0268410000135,
+      "process_cpu_cores": 0.0019539935592995487,
+      "event_loop_utilization": 0.0006990389250360829,
+      "event_loop_p99_ms": 11.124735,
+      "event_loop_max_ms": 11.132927,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598566.217,
+      "variant": "baseline",
+      "interval_ms": 999.255713999999,
+      "process_cpu_cores": 0.0020054926601100246,
+      "event_loop_utilization": 0.0007416538306738871,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 12.263423,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598567.217,
+      "variant": "baseline",
+      "interval_ms": 999.5270840000012,
+      "process_cpu_cores": 0.002122003529421117,
+      "event_loop_utilization": 0.0008010166748187686,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.165695,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598568.217,
+      "variant": "baseline",
+      "interval_ms": 1000.4428619999962,
+      "process_cpu_cores": 0.002159043841526262,
+      "event_loop_utilization": 0.0008225204163933707,
+      "event_loop_p99_ms": 11.165695,
+      "event_loop_max_ms": 11.173887,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598569.217,
+      "variant": "baseline",
+      "interval_ms": 1000.0950029999949,
+      "process_cpu_cores": 0.002081802222543462,
+      "event_loop_utilization": 0.0007532131009878108,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 21.151743,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598570.217,
+      "variant": "baseline",
+      "interval_ms": 999.3187239999825,
+      "process_cpu_cores": 0.0021264486984635318,
+      "event_loop_utilization": 0.0008638306766381512,
+      "event_loop_p99_ms": 14.868479,
+      "event_loop_max_ms": 17.760255,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598571.217,
+      "variant": "baseline",
+      "interval_ms": 1000.220124000014,
+      "process_cpu_cores": 0.0019435721731189371,
+      "event_loop_utilization": 0.0006953583257676898,
+      "event_loop_p99_ms": 11.157503,
+      "event_loop_max_ms": 11.395071,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598572.217,
+      "variant": "baseline",
+      "interval_ms": 1000.228941999987,
+      "process_cpu_cores": 0.002132511778488437,
+      "event_loop_utilization": 0.000826630336538079,
+      "event_loop_p99_ms": 11.149311,
+      "event_loop_max_ms": 11.182079,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598573.217,
+      "variant": "baseline",
+      "interval_ms": 1000.4850430000224,
+      "process_cpu_cores": 0.0019890352323837343,
+      "event_loop_utilization": 0.0007217977032456115,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.378687,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598574.218,
+      "variant": "baseline",
+      "interval_ms": 1000.8833520000044,
+      "process_cpu_cores": 0.0018863337033504697,
+      "event_loop_utilization": 0.0006799782642722872,
+      "event_loop_p99_ms": 11.132927,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598575.218,
+      "variant": "baseline",
+      "interval_ms": 999.2883239999937,
+      "process_cpu_cores": 0.00205746424792612,
+      "event_loop_utilization": 0.0007352525062088955,
+      "event_loop_p99_ms": 11.542527,
+      "event_loop_max_ms": 13.828095,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598576.218,
+      "variant": "baseline",
+      "interval_ms": 1000.0869709999824,
+      "process_cpu_cores": 0.0019468306821887737,
+      "event_loop_utilization": 0.0006937081015716021,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598577.218,
+      "variant": "baseline",
+      "interval_ms": 1000.7611120000074,
+      "process_cpu_cores": 0.00204544318864379,
+      "event_loop_utilization": 0.0009706266435441021,
+      "event_loop_p99_ms": 10.862591,
+      "event_loop_max_ms": 12.017663,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598578.218,
+      "variant": "baseline",
+      "interval_ms": 999.7402850000071,
+      "process_cpu_cores": 0.0021635619094813054,
+      "event_loop_utilization": 0.001015131983948457,
+      "event_loop_p99_ms": 11.730943,
+      "event_loop_max_ms": 13.852671,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598579.218,
+      "variant": "baseline",
+      "interval_ms": 1000.0285520000034,
+      "process_cpu_cores": 0.002225936445062613,
+      "event_loop_utilization": 0.0011459873832663,
+      "event_loop_p99_ms": 14.065663,
+      "event_loop_max_ms": 17.973247,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598580.219,
+      "variant": "baseline",
+      "interval_ms": 1000.7091229999787,
+      "process_cpu_cores": 0.00208152394349666,
+      "event_loop_utilization": 0.0010740132209054462,
+      "event_loop_p99_ms": 11.599871,
+      "event_loop_max_ms": 11.894783,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598581.218,
+      "variant": "baseline",
+      "interval_ms": 999.1943130000145,
+      "process_cpu_cores": 0.002309861024999615,
+      "event_loop_utilization": 0.0011368899171985652,
+      "event_loop_p99_ms": 11.018239,
+      "event_loop_max_ms": 11.141119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598582.219,
+      "variant": "baseline",
+      "interval_ms": 1000.8495629999961,
+      "process_cpu_cores": 0.0023510026751143312,
+      "event_loop_utilization": 0.0011790422256461794,
+      "event_loop_p99_ms": 11.362303,
+      "event_loop_max_ms": 12.091391,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598583.22,
+      "variant": "baseline",
+      "interval_ms": 1000.5705320000125,
+      "process_cpu_cores": 0.0023206759800916974,
+      "event_loop_utilization": 0.001131383166812957,
+      "event_loop_p99_ms": 11.173887,
+      "event_loop_max_ms": 12.165119,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598584.219,
+      "variant": "baseline",
+      "interval_ms": 998.9818839999789,
+      "process_cpu_cores": 0.0022633043063271887,
+      "event_loop_utilization": 0.0011008971879547247,
+      "event_loop_p99_ms": 11.288575,
+      "event_loop_max_ms": 13.869055,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598585.22,
+      "variant": "baseline",
+      "interval_ms": 1001.5033920000133,
+      "process_cpu_cores": 0.0023864122868592027,
+      "event_loop_utilization": 0.001132392945165356,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.149311,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598586.221,
+      "variant": "baseline",
+      "interval_ms": 1000.8992009999929,
+      "process_cpu_cores": 0.002341894166423674,
+      "event_loop_utilization": 0.0011126733606548935,
+      "event_loop_p99_ms": 11.141119,
+      "event_loop_max_ms": 11.182079,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598587.22,
+      "variant": "baseline",
+      "interval_ms": 999.4667440000048,
+      "process_cpu_cores": 0.0023062298108840217,
+      "event_loop_utilization": 0.0012833064200926255,
+      "event_loop_p99_ms": 12.017663,
+      "event_loop_max_ms": 14.401535,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598588.221,
+      "variant": "baseline",
+      "interval_ms": 1000.3988919999974,
+      "process_cpu_cores": 0.002189126774842535,
+      "event_loop_utilization": 0.0011493762115112956,
+      "event_loop_p99_ms": 11.132927,
+      "event_loop_max_ms": 11.165695,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598589.221,
+      "variant": "baseline",
+      "interval_ms": 999.7670240000007,
+      "process_cpu_cores": 0.0021094914608825893,
+      "event_loop_utilization": 0.0011203080175697362,
+      "event_loop_p99_ms": 10.854399,
+      "event_loop_max_ms": 10.870783,
+      "metrics": {}
+    },
+    {
+      "ts": 1796598590.22,
+      "variant": "baseline",
+      "interval_ms": 999.7023629999894,
+      "process_cpu_cores": 0.006219851257868904,
+      "event_loop_utilization": 0.005224075395839625,
+      "event_loop_p99_ms": 12.214271,
+      "event_loop_max_ms": 14.360575,
+      "metrics": {}
+    }
+  ]
+}

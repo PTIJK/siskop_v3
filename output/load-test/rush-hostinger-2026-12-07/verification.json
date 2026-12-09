@@ -1,0 +1,33 @@
+{
+  "run": "k6-d2fa432b2314",
+  "commit": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+  "source": "vmi3303548",
+  "target": "srv2242978",
+  "customers": 960,
+  "expected_customers": 960,
+  "completed": 960,
+  "attempted_writes": 960,
+  "acknowledged": 960,
+  "committed": 960,
+  "ack_without_commit": 0,
+  "commit_without_ack": 0,
+  "journal_anomalies": 0,
+  "cash_and_batch_verified": 4,
+  "checks_after": true,
+  "dashboard_rounds": 24,
+  "dashboard_failed": 0,
+  "api_errors": [],
+  "workflow_failures": [],
+  "stop_reason": null,
+  "units_stopped": true,
+  "generator_samples": 34,
+  "production_containers_stable": true,
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "rush_accounts_disabled": true
+  },
+  "passed": true
+}

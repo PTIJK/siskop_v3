@@ -1,0 +1,7 @@
+; Pre-change DNS values, verified on 5 December 2026.
+$ORIGIN nextcoop.tech.
+@       50   IN A     2.57.91.91
+www     300  IN CNAME nextcoop.tech.
+@       3600 IN MX    0 .
+@       3600 IN TXT   "v=spf1 -all"
+_dmarc  3600 IN TXT   "v=DMARC1; p=reject"

@@ -21,9 +21,9 @@ Read on every request, so changing it needs a restart of the process only, not a
 
 | Value | Effect |
 | --- | --- |
-| `off` (default) | Nothing is checked. Legacy package flags keep working exactly as before. |
+| `off` (explicit opt-out) | Nothing is checked. Legacy package flags keep working exactly as before. |
 | `shadow` | Everything is evaluated and every breach is logged as a `PRICING_SHADOW ...` line; nothing is blocked. Legacy flags still decide. |
-| `on` | Blocks. Legacy accounting, whitelabel and pasar checks step aside; the subscription decides. A tenant with no subscription gets 402 on every data route. |
+| `on` (default, including missing or invalid values) | Blocks. Legacy accounting, whitelabel and pasar checks step aside; the subscription decides. A tenant with no subscription gets 402 on every data route. |
 
 Log lines to watch in shadow mode:
 
@@ -33,7 +33,7 @@ Log lines to watch in shadow mode:
 
 ## 3. Rollout order
 
-1. **Deploy** with the flag `off`. Run `pnpm --filter @siskop/backend db:migrate` (the Pricing V2 migrations are additive).
+1. **Legacy migration only:** explicitly use `off` until subscriptions are mapped. Normal deployments enforce packages by default. Run `pnpm --filter @siskop/backend db:migrate` (the Pricing V2 migrations are additive).
 2. **Owner prepares the catalog** in `/platform/pricing`: confirm the VAT rate (seeded 11%), type the bank-transfer text into Rules (`paymentInstructions`), review prices, then **Publish** v1. Nothing is quoted or enforced before the first publish.
 3. **Migration plan.** `pnpm pricing:migration-plan <mapping.json> --out plan.json` is read-only. The mapping is `{ "<legacy package id>": "<new package code>", "none": "<code>" }` and is the owner's decision; tenants with no entry are listed as unmapped and are never guessed. Review `lost` (features the tenant has today and the new package lacks) and `overrides` (usage already above the new limit; the apply step keeps it, never trims).
 4. **Rehearse on a staging copy** of production: `pnpm pricing:migration-apply <mapping.json> --confirm`. Without `--confirm` it refuses. A tenant that would lose features is **blocked** unless `--allow-feature-loss` is given, and that flag should only be used after the owner has accepted the list. Inactive tenants are skipped and reported. Safe to repeat. Verify price, next billing date and access per tenant against the plan.
@@ -81,8 +81,8 @@ Always reachable: sign-in, `/api/config/subscription`, notifications. Platform a
 ## 7. Known gaps and follow-ups
 
 - **Ops (infra):** `infra/contabo/siskop/configure_runtime.py` still requires `XENDIT_SECRET_KEY` to start staging, `infra/firebase/staging-env.yaml` and `infra/tenant-web/preview-api.sh` still set Xendit variables, `infra/firebase/check-hosted.mjs` posts to the removed `/api/onboarding/webhook`, and `infra/firebase/*.sql` query the old checkout tables. None of the runtime reads them any more. Left untouched because they cannot be tested from here.
-- **Legacy Kelola dialog** (`/platform/tenants`) still sets `Tenant.packageId` directly. After migration that changes nothing the tenant can do (the subscription decides when the flag is `on`) but it can mislead; retire it with the step 8 cleanup, and use the subscription dialog instead.
+- **Package changes:** use the Langganan dialog in `/platform/tenants`. Kelola edits tenant details only. The legacy tenant endpoint refuses package or billing-date changes when a subscription exists.
 - **Legacy unpaid Xendit tenants** are inactive with no subscription. The purge job ignores them on purpose. Review them by hand.
-- **Collector access** is checked at sign-in; an already-issued collector token keeps working until it expires (15 minutes access, refresh checks again).
+- **Collector and member access** is checked at sign-in and on data requests. Package changes become visible within the entitlement cache's 60-second lifetime, or immediately in the process that clears the cache.
 - **Not built:** GDC gateway (adapter, checkout redirect, webhook verification), AI chatbot and OCR features (catalog entries exist, no code behind them), owner payment-settings tab, add-on purchase flow for an existing tenant (the owner changes a subscription through the tenant dialog).
 - Docs that still describe the Xendit flow: `docs/landing-page/*`, `docs/tenant-domains.md`, `apps/frontend/src/features/onboarding/README.md`, the 2026-10-28 Contabo notes. Historical; superseded by this file.

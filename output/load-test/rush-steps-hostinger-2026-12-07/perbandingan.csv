@@ -1,0 +1,7 @@
+run,per_role,seconds,customer_target,teller_in_window,collector_in_window,teller_p95_ms,teller_p99_ms,collector_p95_ms,collector_p99_ms,dashboard_p95_ms,dashboard_p99_ms,tx_ack,tx_commit,cash_batches_verified,journal_anomalies,operational_pass,stop_reason
+k6-23cfd1baca81,4,300,2400,1200,1200,396,800,382,712,769,831,2400,2400,4,0,True,
+k6-01c8d2029d22,5,120,1200,600,600,408,608,380,476,901,902,1200,1200,5,0,True,
+k6-22adff5a3ed0,5,300,3000,1500,1500,479,1313,469,822,761,838,3000,3000,5,0,True,
+k6-e5dce7455697,6,120,1440,132,132,1353,1405,1223,1236,1110,1110,264,264,0,0,False,production_container_state_changed
+k6-eb6d3e8f1409,6,120,1440,684,720,4269,4614,4773,5238,3528,3568,1404,1404,6,0,False,
+k6-5174b6356b89,8,120,1920,838,933,10374,13324,9590,13311,3606,3612,1811,1811,5,0,False,

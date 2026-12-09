@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly NexCoop QA encrypted backup
+
+[Timer]
+OnCalendar=*-*-* *:17:00
+RandomizedDelaySec=30s
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

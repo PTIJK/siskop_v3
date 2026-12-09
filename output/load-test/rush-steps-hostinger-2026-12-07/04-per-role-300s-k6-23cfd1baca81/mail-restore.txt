@@ -1,0 +1,1 @@
+Guard finish succeeded on retry; independent read-back: no backstop file, no tagged iptables rule, nginx enabled.

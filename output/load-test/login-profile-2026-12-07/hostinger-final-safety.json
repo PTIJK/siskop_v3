@@ -1,0 +1,16 @@
+{
+  "hostinger_staging_only": true,
+  "base_release": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+  "api_cpus": 2.0,
+  "api_running": true,
+  "api_command_restored": true,
+  "profile_files_removed": true,
+  "mail_http_guard_removed": true,
+  "mail_backstop_removed": true,
+  "timers": {
+    "backup": "active",
+    "daily": "active",
+    "health": "active"
+  },
+  "health_ok": 1
+}

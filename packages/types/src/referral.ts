@@ -15,6 +15,22 @@ export type ReferralPartnerSource = "APPLICATION" | "ADMIN";
 export type TenantReferralSource = "REGISTRATION" | "ADMIN";
 export type ReferralCommissionStatus = "ACCRUED" | "PAID" | "VOID";
 export type ReferralPayoutStatus = "DRAFT" | "PAID" | "CANCELLED";
+export type ReferralPipelineStage =
+  | "PENDING_CMO"
+  | "DEAL_CONTRACT"
+  | "WAITING_PAYMENT"
+  | "VERIFYING_PAYMENT"
+  | "ACTIVE"
+  | "INACTIVE";
+
+export interface PartnerMarketingAsset {
+  id: string;
+  title: string;
+  category: string;
+  url: string;
+  sortOrder: number;
+  createdAt: string;
+}
 
 /** GET /api/onboarding/referral/:code — never reveals more than the display name. */
 export interface ReferralCodeCheck {
@@ -78,15 +94,40 @@ export interface ReferralPartnerDetail extends ReferralPartnerSummary {
   payouts: ReferralPayoutRow[];
 }
 
+export type ReferralPartnerPortal = Pick<ReferralPartnerSummary,
+  "name" | "email" | "code" | "commissionRate" | "commissionMonths" | "referredTenants" |
+  "commissionPaid" | "commissionOutstanding"
+> & {
+  referrals: Pick<
+    TenantReferralRow,
+    "id" | "tenant" | "attributedAt" | "rate" | "months" | "pipelineStage" | "contactName" | "contactPhone"
+  >[];
+  commissions: Pick<ReferralCommissionRow, "id" | "tenant" | "invoice" | "amount" | "status" | "accruedAt" | "payoutId">[];
+  payouts: ReferralPayoutRow[];
+};
+
 export interface TenantReferralRow {
   id: string;
-  tenant: { id: string; name: string; slug: string; isActive: boolean };
+  tenant: {
+    id: string;
+    name: string;
+    slug: string;
+    isActive: boolean;
+    cooperativeType?: string | null;
+    memberCount?: number | null;
+    address?: string | null;
+    deactivatedAt?: string | null;
+    deactivationReason?: string | null;
+  };
   codeUsed: string;
   rate: string;
   months: number;
   attributedAt: string;
   windowEndsAt: string;
   source: TenantReferralSource;
+  pipelineStage?: ReferralPipelineStage;
+  contactName?: string | null;
+  contactPhone?: string | null;
   flaggedSelfReferral: boolean;
 }
 
@@ -168,6 +209,7 @@ export interface UpdateTenantReferralInput {
 export interface ReferralSettings {
   defaultRate: string;
   defaultMonths: number;
+  promoDriveFolderId?: string | null;
 }
 
 export interface UpdateReferralSettingsInput extends ReferralSettings {

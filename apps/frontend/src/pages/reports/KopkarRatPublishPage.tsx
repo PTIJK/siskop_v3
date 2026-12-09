@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import type { RatPublishKind, RatPublishOptions, RatPublishPreview, RatPublishReceipt, RatPublishSource } from "@siskop/types";
 import { apiFetch, apiPost } from "@/api/client";
+import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,6 +132,7 @@ export function KopkarRatPublishPage() {
       setConfirmed(false);
       setReceipt(result);
       await Promise.all([
+        client.invalidateQueries({ queryKey: SUBSCRIPTION_KEY }),
         client.invalidateQueries({ queryKey }),
         client.invalidateQueries({ queryKey: [kind === "member" ? "members" : kind === "saving" ? "savings" : "loans"] })
       ]);

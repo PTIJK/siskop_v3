@@ -143,6 +143,11 @@ export async function updateTenantStatus(tenantId: string, data: UpdateTenantSta
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw notFound("Koperasi tidak ditemukan");
 
+  if ((data.packageId !== undefined || data.nextBillingDate !== undefined) &&
+      await withoutTenantScope(() => db.tenantSubscription.findUnique({ where: { tenantId }, select: { id: true } }))) {
+    throw validationError("Ubah paket dan tanggal tagihan melalui menu Langganan.");
+  }
+
   if (data.isActive === true && !tenant.isActive) {
     if ((tenant.trialRequestedAt && !tenant.trialApprovedAt) || await awaitingApproval(tenantId)) {
       throw conflict("Setujui pendaftaran terlebih dahulu di menu Pendaftaran Koperasi.");

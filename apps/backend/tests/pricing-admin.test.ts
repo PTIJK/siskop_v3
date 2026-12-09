@@ -589,6 +589,16 @@ describe("tenant subscription (platform admin)", () => {
     expect(res.status).toBe(403);
   });
 
+  it("rejects legacy package edits for a tenant with a real subscription", async () => {
+    const tenantId = await aTenant("legacy-package-edit");
+    await putSub(tenantId, { packageCode: "free", billingCycle: "MONTHLY" });
+    const pkg = await db.subscriptionPackage.findUniqueOrThrow({ where: { code: "enterprise" } });
+    const res = await request(app()).put(`/api/platform/tenants/${tenantId}`)
+      .auth(token, { type: "bearer" }).send({ packageId: pkg.id });
+    expect(res.status).toBe(422);
+    expect((await getTenantEntitlements(tenantId))?.packageCode).toBe("free");
+  });
+
   // A catalog package carries no legacy `modules` flags, so with enforcement
   // off or shadow the legacy accounting gate must ask the subscription instead.
   describe("legacy-gated routes after a package change", () => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Settings } from "lucide-react";
+import { Megaphone, Plus, Settings } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReferralPartnerDetail, ReferralPartnerSummary } from "@siskop/types";
 import { displayReferralCode } from "@siskop/types";
@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { approveBody, percent, rejectProblem, shareLink } from "./partners/helpers";
-import { PartnerFormDialog, ReferralSettingsDialog } from "./partners/PartnerDialogs";
+import { MarketingAssetsDialog, PartnerFormDialog, ReferralSettingsDialog } from "./partners/PartnerDialogs";
 import { CopyButton, day, rupiah, STATUS_LABEL, STATUS_VARIANT } from "./partners/shared";
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -157,6 +157,7 @@ export function PlatformPartnersPage() {
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [assetsOpen, setAssetsOpen] = useState(false);
   const list = useQuery({ queryKey: ["platform", "partners"], queryFn: () => apiFetch<ReferralPartnerSummary[]>("/platform/partners") });
   const rows = list.data ?? [];
   const pending = rows.filter((r) => r.status === "PENDING");
@@ -221,7 +222,11 @@ export function PlatformPartnersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Mitra referral" description="Tinjau pendaftaran mitra dan pantau komisi dari koperasi yang dirujuk" />
-      <div className="flex justify-end gap-3">
+      <div className="flex flex-wrap justify-end gap-3">
+        <Button variant="outline" onClick={() => setAssetsOpen(true)}>
+          <Megaphone className="mr-2 h-4 w-4" />
+          Bahan promosi
+        </Button>
         <Button variant="outline" onClick={() => setSettings(true)}>
           <Settings className="mr-2 h-4 w-4" />
           Pengaturan program
@@ -245,6 +250,7 @@ export function PlatformPartnersPage() {
       </Tabs>
       {creating && <PartnerFormDialog partner={null} onClose={() => setCreating(false)} onSaved={refresh} />}
       {settings && <ReferralSettingsDialog onClose={() => setSettings(false)} />}
+      {assetsOpen && <MarketingAssetsDialog onClose={() => setAssetsOpen(false)} />}
       {reviewing && <ReviewDialog key={reviewing} id={reviewing} onClose={() => setReviewing(null)} onDone={refresh} />}
     </div>
   );

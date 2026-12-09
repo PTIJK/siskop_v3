@@ -1,0 +1,1 @@
+{"confirmed_stopped": true, "k6_exit_codes": {"member": 105, "staff": 105}, "stop_reason": "production_load_pressure", "bounded_units_stopped": true}
