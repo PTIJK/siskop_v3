@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["completed", "blocked"] },
+    "markdown": { "type": "string" }
+  },
+  "required": ["status", "markdown"],
+  "additionalProperties": false
+}

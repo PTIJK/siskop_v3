@@ -96,6 +96,11 @@ describe("buildNav", () => {
 });
 
 describe("buildQuickActions", () => {
+  it("removes member creation at full quota and package-locked actions", () => {
+    expect(buildQuickActions({ ...ctx(MANAGER), membersFull: true }).map((a) => a.id)).not.toContain("qa-anggota");
+    const locked = buildQuickActions(ctx(MANAGER, { isLocked: (key) => key === "unit_konsumen" }));
+    expect(locked.map((a) => a.id)).not.toContain("qa-kasir");
+  });
   it("leads with a new member for a manager", () => {
     expect(buildQuickActions(ctx(MANAGER))[0]?.label).toBe("Anggota baru");
   });

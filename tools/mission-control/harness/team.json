@@ -1,0 +1,72 @@
+[
+  {
+    "id": "orchestrator",
+    "name": "Orchestrator",
+    "task": "Break the feature brief into scoped assignments, acceptance criteria and handoffs.",
+    "needs": [],
+    "file": "PLAN.md"
+  },
+  {
+    "id": "product",
+    "name": "Product",
+    "task": "Define the user problem, business rules and acceptance criteria.",
+    "needs": ["orchestrator"],
+    "file": "PRD.md"
+  },
+  {
+    "id": "design",
+    "name": "UI/UX",
+    "task": "Specify user flows, interaction states and accessibility requirements for the feature.",
+    "needs": ["product"],
+    "file": "DESIGN.md"
+  },
+  {
+    "id": "architect",
+    "name": "Architect",
+    "task": "Define component boundaries, data contracts, migrations and failure handling.",
+    "needs": ["product"],
+    "file": "ARCHITECTURE.md"
+  },
+  {
+    "id": "backend",
+    "name": "Backend",
+    "task": "Implement the scoped backend changes and record validation results and changed paths.",
+    "needs": ["architect"],
+    "file": "BACKEND.md"
+  },
+  {
+    "id": "frontend",
+    "name": "Frontend",
+    "task": "Implement the scoped interface using the design and agreed data contracts. Verify its user flow.",
+    "needs": ["design", "architect"],
+    "file": "FRONTEND.md"
+  },
+  {
+    "id": "infra",
+    "name": "Infrastructure",
+    "task": "Prepare any required repository configuration and document rollout and rollback. Keep deployment manual.",
+    "needs": ["architect"],
+    "file": "INFRA.md"
+  },
+  {
+    "id": "qa",
+    "name": "QA",
+    "task": "Check the implementation against acceptance criteria and record commands, results and gaps.",
+    "needs": ["backend", "frontend", "infra"],
+    "file": "QA.md"
+  },
+  {
+    "id": "reviewer",
+    "name": "Reviewer",
+    "task": "Review the feature changes and QA evidence for correctness and regressions.",
+    "needs": ["qa"],
+    "file": "REVIEW.md"
+  },
+  {
+    "id": "security",
+    "name": "Security",
+    "task": "Review changed code statically for access control, tenant isolation and sensitive data handling. Document defensive remediation.",
+    "needs": ["backend", "frontend", "infra"],
+    "file": "SECURITY.md"
+  }
+]

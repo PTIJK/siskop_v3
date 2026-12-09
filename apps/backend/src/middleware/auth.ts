@@ -1,3 +1,5 @@
+import { assertStaffMfa } from "../modules/auth/staff-mfa.js";
+import { assertTrialWorkspaceAccess, liveBooksRequirement } from "../modules/onboarding/trial-access.js";
 import { selectionEnabled } from "../modules/tenant-access/config.js";
 import { forbidden } from "../lib/errors.js";
 import jwt from "jsonwebtoken";
@@ -53,6 +55,7 @@ const claimsSchema = z.object({
   role: z.enum(["super_admin", "tenant_admin", "accountant", "member"]),
   unitIds: z.array(z.string().min(1)).min(1, "unitIds must not be empty"),
   roleId: z.string().min(1),
+  firebaseMfa: z.boolean().optional(),
   permissions: permissionsSchema
 });
 
@@ -119,9 +122,16 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   let auth: AuthClaims;
   try {
     auth = verifyAccessToken(token, process.env.JWT_SECRET ?? "");
-    req.auth = auth;
   } catch {
     unauthorized(res, "Invalid or expired token");
+    return;
+  }
+
+  try {
+    assertStaffMfa(auth.role, auth.permissions, auth.firebaseMfa);
+    req.auth = auth;
+  } catch (error) {
+    next(error);
     return;
   }
 
@@ -144,7 +154,12 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       try {
         if (selectionEnabled() && !req.workspace && auth.role !== "super_admin") throw forbidden("Buka dashboard melalui alamat koperasi Anda.");
         assertWorkspaceTenant(req, auth.tenantId, auth.role === "super_admin");
-        next();
+        if (auth.role === "super_admin" || req.originalUrl.split("?")[0] === "/api/config/trial") {
+          next();
+          return;
+        }
+        const books = liveBooksRequirement(req.method, req.originalUrl, auth.permissions.config.update === true && req.body?.entryType === "PENYESUAIAN");
+        void assertTrialWorkspaceAccess(auth.tenantId, books).then(() => next()).catch(next);
       } catch (error) {
         next(error);
       }

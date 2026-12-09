@@ -157,6 +157,8 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
   const today = dateKey(businessDate());
 
   if (group === "anggota") {
+    // Preserve legacy report migrations outside the onboarding guide.
+    const strictIdentity = (await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { setupStep: true } })).setupStep !== null;
     const memberDrafts = [...records.anggota, ...[...records.simpanan, ...records.pinjaman].filter(
       (record) => correction(record)?.member?.mode === "identity" && !relatedMember(record)
     )];
@@ -173,7 +175,7 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
       const raw = draftMemberFields(record);
       const filled = edited?.mode === "identity"
         ? edited.identity
-        : {
+        : strictIdentity ? raw : {
             ...raw,
             nik: /^\d{16}$/.test(raw.nik) ? raw.nik : generatedNik(`${tenantId}:${draftId}:${ref.basis}`, usedNiks),
             address: raw.address.trim() || "Alamat belum dilengkapi",
@@ -352,7 +354,7 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
         combined.has(candidate.memberId) && separate.has(candidate.memberId)) {
       items[i] = pending(item.name, "Sumber memuat simpanan pokok dan wajib terpisah serta gabungan. Cocokkan dengan produk dan saldo yang benar.", item.fix);
     } else if (item.keys.some((key) => counts.get(key)! > 1)) items[i] = pending(item.name, "Ada lebih dari satu data sumber untuk anggota, rekening, atau kontrak ini.", item.fix);
-    else if (ready >= MAX_BATCH) items[i] = pending(item.name, "Siap untuk batch berikutnya.");
+    else if (ready >= MAX_BATCH) items[i] = pending(item.name, "Batas impor 500 baris. Bagi file menjadi beberapa file sebelum melanjutkan.");
     else ready++;
   }
   const total = items.reduce((sum, item) => item.candidate && item.amount ? sum.plus(item.amount) : sum, new Prisma.Decimal(0)).toFixed(2);
@@ -366,7 +368,10 @@ export async function planExcelApply(tx: TxClient, tenantId: string, draftId: st
     productTotals.set(id, sum);
   }
   const products = [...productTotals.values()].map((product) => ({ ...product, amount: product.amount.toFixed(2) }));
-  return { unit, offset, postingIssue, items, ready, total, products };
+  const validationIssue = items.some((item) => item.status === "review")
+    ? "Perbaiki seluruh baris bermasalah sebelum mengonfirmasi impor."
+    : undefined;
+  return { unit, offset, postingIssue: postingIssue ?? validationIssue, items, ready, total, products };
 }
 
 export function loanImportNote(contract: string) {

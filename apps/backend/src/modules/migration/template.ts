@@ -454,3 +454,29 @@ export async function buildTemplate(mode: Mode): Promise<Buffer> {
   const wb = await buildWorkbook(mode);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
+
+/** Tenant imports use existing units/products configured in the workspace. */
+export async function buildTenantTemplate(): Promise<Buffer> {
+  const wb = await buildWorkbook("SISTEM");
+  const keep = new Set(["Referensi_Pilihan", "3_Anggota", "5_Saldo_Simpanan", "7_Pinjaman", "8_Jadwal_Angsuran"]);
+  for (const sheet of [...wb.worksheets]) {
+    if (!keep.has(sheet.name)) wb.removeWorksheet(sheet.id);
+  }
+  const guide = wb.addWorksheet("PETUNJUK");
+  guide.getColumn(1).width = 100;
+  guide.addRows([
+    ["Template impor mandiri NexCoop"],
+    ["Isi data mulai baris 4. Baris 3 adalah contoh dan tidak diimpor."],
+    ["Buat jenis simpanan dan produk pinjaman di Pengaturan sebelum mengimpor saldo."],
+    ["Pilih unit dan tanggal saldo di halaman verifikasi impor."],
+    ["Terapkan Anggota terlebih dahulu, lalu Simpanan dan Pinjaman."],
+    ["Perbaiki seluruh baris bermasalah sebelum mengonfirmasi setiap kelompok data."]
+  ]);
+  for (const name of ["5_Saldo_Simpanan", "7_Pinjaman"]) {
+    const sheet = wb.getWorksheet(name)!;
+    sheet.getRow(1).eachCell((cell, column) => {
+      if (cell.value === "productCode") sheet.getCell(2, column).value = "# WAJIB - Kode atau nama produk yang sudah dibuat di Pengaturan";
+    });
+  }
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}

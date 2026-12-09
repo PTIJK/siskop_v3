@@ -1,0 +1,10 @@
+stage,complete,stage_passed,profile,category,count,failed,p95_ms,p99_ms,max_ms,passed
+ramp-login-10,True,True,member,login,24,0,376,725,725,True
+login-10,True,True,member,login,600,0,247,432,614,True
+ramp-login-20,True,True,member,login,75,0,315,343,343,True
+login-20,True,True,member,login,1200,0,229,437,737,True
+ramp-login-30,True,True,member,login,125,0,185,258,298,True
+login-30,True,True,member,login,1800,0,1076,1415,2118,True
+ramp-login-40,True,True,member,login,175,0,371,405,437,True
+login-40,True,False,member,login,2241,0,5061,5190,5286,False
+recovery-login-5,True,False,member,login,669,0,5372,5432,5906,False

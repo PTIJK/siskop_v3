@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { apiPost } from "@/api/client";
 import { FormError } from "@/components/shared/FormError";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function ActivateTmpMembers({ count }: { count: number }) {
       setResult(receipt);
       setOpen(false);
       await Promise.all([
+        client.invalidateQueries({ queryKey: SUBSCRIPTION_KEY }),
         client.invalidateQueries({ queryKey: ["members"] }),
         client.invalidateQueries({ queryKey: ["/reports/arsip-rat/publish"] })
       ]);

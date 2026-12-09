@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import type { SavingConfig } from "@siskop/types";
 import { apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { calculateSavingInterest, SAVING_PERIOD_LABELS } from "@/lib/saving-calc";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useEntitlements } from "@/hooks/useEntitlements";
+import { SUBSCRIPTION_KEY, useEntitlements } from "@/hooks/useEntitlements";
 import { QuotaBadge } from "@/components/shared/QuotaBadge";
 import { useToast } from "@/hooks/use-toast";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
@@ -38,6 +38,7 @@ const PERIOD_TEXT = { DAILY: "hari", MONTHLY: "bulan", YEARLY: "tahun" } as cons
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function SavingConfigsTab({ actionsTarget, onSetupSaved }: { actionsTarget: HTMLDivElement | null; onSetupSaved?: () => Promise<void> }) {
+  const queryClient = useQueryClient();
   const { can } = usePermissions();
   const { quota } = useEntitlements();
   const { toast } = useToast();
@@ -96,6 +97,7 @@ export function SavingConfigsTab({ actionsTarget, onSetupSaved }: { actionsTarge
       }
       setDialogOpen(false);
       void refetch();
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
       if (onSetupSaved) await onSetupSaved();
     } catch (err) {
       setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");

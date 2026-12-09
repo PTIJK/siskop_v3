@@ -83,6 +83,16 @@ timestamp and history. Firebase network calls happen outside these transactions.
 
 ## Staff and administrator identities
 
+A staff email belongs to one koperasi. PostgreSQL enforces this across
+cooperative staff accounts regardless of email case and also limits each
+Firebase identity to one staff record. Central sign-in opens the assigned
+koperasi directly. Legacy staff can still open their koperasi's `/login/legacy`
+route, and members use `/anggota/login`.
+
+Before rollout, resolve any existing duplicate staff emails or shared
+identities with the affected koperasi. The migration stops on conflicts and
+preserves existing account records.
+
 With `FIREBASE_ACCOUNT_PROVISIONING_ENABLED=true`, staff creation and platform
 creation of admins/koperasi owners first record a generated Firebase UID in
 `IdentityProvisioning`, then create that identity through Firebase Admin. The
@@ -109,6 +119,51 @@ Linked application users are retained; only abandoned UIDs owned by this ledger
 are removed. A late creator cannot commit after recovery claims its operation.
 Provider cleanup failures stay retryable. No password is needed for recovery.
 The runtime's custom IAM role grants Firebase user create/get/delete only.
+
+### Privileged staff MFA
+
+NexCoop uses Firebase Authentication with Identity Platform for authenticator
+app codes (TOTP). NexCoop enforces the verified second factor when
+`STAFF_MFA_REQUIRED=true`. This applies to platform and koperasi administrators
+and to staff who can change users, roles, or configuration. The API rejects
+privileged sessions without TOTP, including existing sessions and legacy
+password-only logins. Member sign-in is separate.
+
+Enable TOTP in the Identity Platform project first. Confirm privileged staff
+can verify their email, set up an authenticator and sign back in on a staging
+workspace. Confirm the operator can recover an account after verifying the
+user's identity and that any legacy privileged accounts have a Firebase sign-in
+path before setting `STAFF_MFA_REQUIRED=true` on the API. Verify a platform
+administrator and a koperasi administrator can sign in and refresh after
+activation. The policy reads only Firebase-verified TOTP claims.
+
+### Financial approvals
+
+Set `FINANCIAL_APPROVAL_REQUIRED=true` after staging verifies MFA enrollment and fresh TOTP for
+at least two eligible staff accounts per koperasi and two platform admins.
+A new member loan disbursement stays pending until a second staff member
+with loan create and update permissions approves it for the same unit.
+Referral partner payout-account changes require a second platform admin.
+Both people verify their identity with a new TOTP sign-in. Verification is
+valid for two minutes and is consumed once. Requests expire after 24 hours.
+Historical migration opening balances remain in the migration workflow.
+
+### Open books
+
+The first-login guide reviews the registered cooperative profile, account
+mappings, and SHU rules where the subscription includes them. Excel imports
+can be applied in multiple groups without opening the books. A setup
+administrator compares the imported member count, savings balance, and
+remaining loan principal against the old books, reviews the trial balance,
+and confirms **Buka buku**. A workspace with no opening data can open directly.
+The API blocks live financial posting until opening is recorded in the audit log.
+Opening adjustments and Excel import remain available during the final setup step.
+When financial approval is enabled and loan products are configured, the API
+also checks for two eligible TOTP-enrolled staff sharing an active unit.
+One-seat trials can open their books. Loan disbursement stays blocked on the
+one-seat trial even if financial approval is disabled globally. For paid
+workspaces with financial approval enabled, NexCoop checks the selected loan
+unit before submission and checks it again before approval.
 
 ## Local verification
 
@@ -151,74 +206,28 @@ An emulator Google flow does not replace a real hosted Google sign-in test.
 
 ## Deployment and activation
 
-The central Firebase Hosting site and the tenant Firebase App Hosting backend
-are distinct entry points. Backend `siskop-tenants` is in `asia-southeast1`;
-the existing API/Cloud SQL remain in `asia-southeast2`.
+The `main` trigger already uses `_TENANT_HOSTING=true` with `siskop-ci-smoke` as
+the smoke tenant. Cloud Build updates the Contabo API and PostgreSQL first,
+publishes Firebase App Hosting `siskop-tenants` in `asia-southeast1`, then
+publishes central Firebase Hosting. The release coordinator fills the API
+origin in `apphosting.yaml` and publishes the prebuilt browser assets. Use the
+[deployment runbook](../infra/firebase/CONTINUOUS-DEPLOYMENT.md) for the release
+sequence, smoke checks and recovery after a partial rollout.
 
-1. Use [the DNS record sheet](tenant-domain-dns.md) to configure the wildcard in
-   Vercel. Verify current Firebase domain state with
-   `node infra/tenant-web/domain-setup.mjs status`. All three states must be
-   HOST_ACTIVE, OWNERSHIP_ACTIVE and CERT_ACTIVE.
-2. `node infra/tenant-web/setup-access.mjs` configures the server-only gateway
-   secret, limited Firebase account permissions, Cloud Build deployment access
-   and the authorized Firebase Auth namespace. It also prepares a private source
-   bucket with 30-day object retention, gives CI upload access and the App Hosting
-   service agent read access on that bucket. CI can list buckets but does not
-   receive permission to create them. This was run on 14 September 2026.
-   It uses the explicitly selected project/account and never prints the key.
-3. Review and merge the feature through the normal PR process. The default
-   `_TENANT_HOSTING=false` and `_TENANT_RENAME_ENABLED=false` allow the additive
-   migration and code rollout without redirecting customers to unready hosts.
-4. After DNS/HTTPS are ready, run the coordinated main release with
-   `_TENANT_HOSTING=true`, `_TENANT_RENAME_ENABLED=false` and an existing active
-   `_TENANT_SMOKE_SLUG`. This first enablement changes new paid-registration
-   destinations to tenant login, so perform it during the validation window.
-5. Validate two existing active koperasi on HTTPS: both authentication providers,
-   independent cookies after reload, denied cross-tenant login/API/refresh,
-   member access, central platform access, and a sandbox payment-to-login flow.
-   Verify the wildcard release marker matches the central release. No real
-   hosted Google test has been completed by the local emulator tests.
-6. Grant the capability to the intended package in the platform UI. Enable
-   `_TENANT_RENAME_ENABLED=true` in a coordinated main release after the hosted
-   checks pass. Validate one authorized change, its alias and annual allowance.
-   Retain these substitutions on the main trigger for subsequent releases.
+For DNS changes, use the [DNS record sheet](tenant-domain-dns.md) and check
+`node infra/tenant-web/domain-setup.mjs status` for `HOST_ACTIVE`,
+`OWNERSHIP_ACTIVE` and `CERT_ACTIVE`. First-time setup uses
+`infra/tenant-web/setup-access.mjs` to configure the runtime binding, Firebase
+Auth namespace and source bucket access. Coordinate any `TENANT_GATEWAY_SECRET`
+rotation between App Hosting and Contabo. The secret belongs in runtime configuration.
 
-See [the verification record](tenant-domain-verification.md) for completed checks
-and the outstanding hosted checks.
+Validate tenant-domain changes with two active test tenants. Check both login
+providers, session isolation after reload, cross-tenant access denial, member
+login, platform login and sandbox payment when the change affects those flows.
+Compare release markers on the central and wildcard sites. See the original
+[verification record](tenant-domain-verification.md) for earlier hosted checks.
 
-The release lock serializes publishing. Cloud Build tests the source, builds an
-immutable API image, runs migrations, and deploys a candidate API. Tenant
-publishing uses the exact same workspace and pins its gateway to the candidate
-URL. After the App Hosting rollout succeeds and the tenant login HTML responds
-successfully, it publishes the central frontend
-so registration redirects have a ready destination. It then verifies both
-release markers and a real tenant lookup, then promotes the API default traffic.
-There is no independent App Hosting push-to-main trigger. Publication uploads an
-allowlisted archive containing the already-built frontend, Node gateway and
-dependency-free runtime manifest to the prepared bucket. It then creates and
-waits for the App Hosting build and rollout through its API. This reuses the
-exact frontend artifact from CI and avoids a second monorepo dependency install.
-Routine releases never create
-service accounts or change project IAM. Firebase CLI 15.12.0 performs that setup
-on every `firebase deploy --only apphosting` invocation, so it is not used by CI.
-
-Publishing across two hosting products is not atomic. If a tenant rollout fails,
-the build stops before central Hosting publishes and does not promote default
-API traffic or release its lock. If central publication or final verification
-then fails, tenant hosting may already serve the new candidate while the central
-site still serves its previous version.
-Inspect both release markers and retry from current main. A later build can
-reclaim the lock only once Cloud Build reports the earlier build terminal and
-its tenant rollout has settled (or no tenant rollout was created).
-
-Do not deploy `apphosting.yaml` directly: its API placeholder is deliberately
-replaced only by the release coordinator. Keep generated release state out of
-Git. `TENANT_GATEWAY_SECRET` is a runtime Secret Manager binding, never a Vite
-variable. Its API binding is pinned to version 1; rotation must update both
-gateway and API in a coordinated rollout.
-
-For rollback, disable new renames first. Restore the known-compatible API and
-both frontend releases together; retain the additive tables and reservation
-trigger so old names remain protected. Once customers use tenant addresses,
-keep tenant routing available while diagnosing a failed deployment. Disabling
-all routing makes those addresses unavailable and is an emergency measure.
+The main trigger keeps `_TENANT_RENAME_ENABLED=false`. Before enabling renames,
+grant the capability to the intended package and verify a rename, its alias
+and the annual allowance. If reverting a rename rollout, disable new renames
+and retain the tables and reservation trigger that protect prior addresses.

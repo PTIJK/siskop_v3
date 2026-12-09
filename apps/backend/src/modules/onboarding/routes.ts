@@ -3,7 +3,7 @@ import { forbidden } from "../../lib/errors.js";
 import { handle, limiter, publicJsonGuard } from "../../lib/public-guards.js";
 import { clearRefreshCookie, setRefreshCookie } from "../auth/refresh-cookie.js";
 import { selectionEnabled } from "../tenant-access/config.js";
-import { clearRegistrationCookie, setRegistrationCookie, tenantFromRegistrationCookie } from "./cookie.js";
+import { clearRegistrationCookie, setRegistrationCookie, REGISTRATION_COOKIE, tenantFromRegistrationCookie, tenantFromRegistrationToken } from "./cookie.js";
 import { cooperativeNikSchema, lookupCooperative } from "./ods.js";
 import { checkReferralCode, firebaseSignIn, register, status } from "./service.js";
 
@@ -58,7 +58,9 @@ export function onboardingRoutes(): Router {
       limiter(10, 15 * 60_000),
       handle(async (req, res) => {
         if (selectionEnabled() && !req.workspace && path === "/login") throw forbidden("Gunakan halaman masuk terbaru untuk memilih koperasi.");
-        const result = await firebaseSignIn(req.body, path === "/firebase-resume", req.workspace?.tenantId);
+        const expectedTenantId = req.workspace?.tenantId ??
+          (path === "/firebase-resume" && req.cookies?.[REGISTRATION_COOKIE] ? tenantFromRegistrationCookie(req) : undefined);
+        const result = await firebaseSignIn(req.body, path === "/firebase-resume", expectedTenantId);
         if (result.next === "awaiting_payment") {
           clearRefreshCookie(res);
           setRegistrationCookie(res, result.tenantId);
@@ -73,10 +75,23 @@ export function onboardingRoutes(): Router {
     );
   }
 
+  router.post(
+    "/resume-link",
+    limiter(20),
+    handle(async (req, res) => {
+      const tenantId = tenantFromRegistrationToken(req.body?.token);
+      const data = await status(tenantId);
+      setRegistrationCookie(res, tenantId);
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data, meta: res.locals.meta });
+    })
+  );
+
   router.get(
     "/status",
     limiter(60),
     handle(async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
       res.json({ success: true, data: await status(tenantFromRegistrationCookie(req)), meta: res.locals.meta });
     })
   );

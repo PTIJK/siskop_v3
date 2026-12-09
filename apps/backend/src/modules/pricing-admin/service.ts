@@ -447,7 +447,11 @@ export async function setTenantSubscription(actorId: string, tenantId: string, i
       })
     );
     // Tenant.packageId and nextBillingDate stay as denormalized pointers for the existing billing code.
-    await tx.tenant.update({ where: { id: tenantId }, data: { packageId: pkg.id, nextBillingDate: next } });
+    const endsTrial = tenant.trialRequestedAt && selection.packageCode !== "free" && saved.status === "ACTIVE";
+    await tx.tenant.update({ where: { id: tenantId }, data: {
+      packageId: pkg.id, nextBillingDate: next,
+      ...(endsTrial ? { isActive: true, trialRequestedAt: null, trialApprovedAt: null, trialEndsAt: null } : {})
+    } });
 
     await writePricingAudit(tx, {
       actorId,

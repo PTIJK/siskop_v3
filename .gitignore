@@ -21,3 +21,4 @@ apps/backend/scripts/data/
 # never source. Both the internal upload-ktp route and the public
 # self-registration endpoint write here.
 apps/backend/uploads/
+/.local/mission-control/

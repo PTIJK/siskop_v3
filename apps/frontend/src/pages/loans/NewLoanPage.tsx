@@ -1,6 +1,12 @@
+import { useFinancialVerification } from "@/features/financial-approval/useFinancialVerification";
+import { AuthenticatorCancelled } from "@/features/onboarding/components/useAuthenticator";
+import { useQuery } from "@tanstack/react-query";
+import { useAccessibleUnits } from "@/hooks/useAccessibleUnits";
+import { currentUnitScope } from "@/stores/unit-scope";
+import { usePermissions } from "@/hooks/usePermissions";
 import { isPokokSavingType } from "@siskop/types";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -53,6 +59,8 @@ type Step2Form = z.infer<typeof step2Schema>;
 
 export function NewLoanPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
 
@@ -99,11 +107,24 @@ export function NewLoanPage() {
   const rateOverride = watch("rate");
   const disbursedAt = watch("disbursedAt");
   const isMonthly = !selectedConfig || selectedConfig.installmentFrequency === "MONTHLY";
-  const canContinue = selectedMember !== null && selectedMember.id === selectedMemberId && hasPokokSaving === true && !memberCheckError;
+  const { data: accessibleUnits, isPending: unitsPending, isError: unitsError, refetch: refetchUnits } = useAccessibleUnits();
+  const [selectedUnitId, setSelectedUnitId] = useState(currentUnitScope);
+  const unit = accessibleUnits?.find((item) => item.id === selectedUnitId) ??
+    (accessibleUnits?.length === 1 ? accessibleUnits[0] : undefined);
+  const unitId = unit?.id;
+  const readiness = useQuery({
+    queryKey: ["loans", "disbursement-readiness", unitId],
+    enabled: Boolean(unitId),
+    queryFn: () => apiFetch<{ ready: boolean; approvalRequired: boolean; reason?: string }>(
+      `/loans/disbursement-readiness?unitId=${encodeURIComponent(unitId!)}`
+    ),
+    retry: false
+  });
+  const canContinue = Boolean(unitId) && selectedMember !== null && selectedMember.id === selectedMemberId && hasPokokSaving === true && !memberCheckError;
 
   useEffect(() => {
     apiFetch<LoanConfig[]>("/loans/configs")
-      .then((data) => setConfigs(data.filter((c) => c.isActive)))
+      .then((data) => { setConfigs(data.filter((c) => c.isActive)); setConfigsLoaded(true); })
       .catch((err) => {
         const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
         toast({ title: "Gagal memuat jenis pembiayaan", description: message, variant: "destructive" });
@@ -128,7 +149,11 @@ export function NewLoanPage() {
         setHasPokokSaving(member.savings?.some((saving) => isPokokSavingType(saving.savingConfig.type) && saving.isActive) ?? false);
         // BMPP is advisory here; the server recalculates and enforces it on submission.
         try {
-          const headroom = await apiFetch<BmppHeadroom>(`/loans/bmpp-headroom?memberId=${encodeURIComponent(member.id)}`, { signal: controller.signal });
+          if (!unitId) return;
+          const headroom = await apiFetch<BmppHeadroom>(
+            `/loans/bmpp-headroom?memberId=${encodeURIComponent(member.id)}&unitId=${encodeURIComponent(unitId)}`,
+            { signal: controller.signal }
+          );
           if (isCurrent()) setBmpp(headroom);
         } catch {
           if (isCurrent()) setBmpp(null);
@@ -138,7 +163,7 @@ export function NewLoanPage() {
       }
     })();
     return () => { active = false; controller.abort(); };
-  }, [selectedMemberId, memberCheckAttempt]);
+  }, [selectedMemberId, memberCheckAttempt, unitId]);
 
   useEffect(() => {
     if (!selectedConfig || !principal || !termMonths) {
@@ -233,8 +258,10 @@ export function NewLoanPage() {
     setMemberSearch("");
   };
 
+  const verification = useFinancialVerification();
+
   const submitLoan = async (data: Step2Form, force = false, acknowledgeBmpp = false) => {
-    if (!canContinue) { setStep(1); return; }
+    if (!canContinue || !unitId) { setStep(1); return; }
     setApiError("");
     const configFrequency = configs.find((c) => c.id === data.loanConfigId)?.installmentFrequency ?? "MONTHLY";
     if (configFrequency === "MONTHLY" && !data.termMonths) {
@@ -246,7 +273,12 @@ export function NewLoanPage() {
       return;
     }
     try {
-      const result = await apiPost<CreateLoanResponse>("/loans", {
+      const policy = readiness.data;
+      if (!policy?.ready) return;
+      const idToken = policy.approvalRequired ? await verification.verify() : undefined;
+      const result = await apiPost<CreateLoanResponse | { approvalId: string }>("/loans", {
+        idToken,
+        unitId,
         memberId: selectedMember!.id,
         loanConfigId: data.loanConfigId,
         principalAmount: parseFloat(data.principalAmount),
@@ -258,6 +290,12 @@ export function NewLoanPage() {
         force,
         acknowledgeBmpp
       });
+
+      if ("approvalId" in result) {
+        toast({ title: "Permintaan pencairan dikirim", description: "Petugas lain perlu menyetujui permintaan ini." });
+        navigate("/loans");
+        return;
+      }
 
       // The member already has an active/pending loan — a 200 with this flag,
       // not an error, is how the API asks for confirmation before a second one.
@@ -283,7 +321,7 @@ export function NewLoanPage() {
       toast({ title: "Pinjaman berhasil diajukan" });
       navigate(`/loans/${result.id}`);
     } catch (err) {
-      setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");
+      if (!(err instanceof AuthenticatorCancelled)) setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");
     }
   };
 
@@ -312,12 +350,19 @@ export function NewLoanPage() {
 
   return (
     <div className="space-y-5">
+      {verification.dialog}
       <PageHeader
         title="Pinjaman baru"
         description="Empat langkah: pilih anggota, atur produk dan syarat, periksa jadwal, lalu tinjau dan ajukan."
         breadcrumb={[{ label: "Pinjaman", href: "/loans" }, { label: "Pinjaman baru" }]}
       />
 
+      {configsLoaded && configs.length === 0 && (
+        <div role="note" className="max-w-xl space-y-3 rounded-lg border p-4">
+          <p>Belum ada produk pinjaman. Admin koperasi perlu menyiapkannya sebelum pinjaman pertama dibuat.</p>
+          {can("config", "update") && <Button asChild variant="outline"><Link to="/config?tab=loans">Atur produk pinjaman</Link></Button>}
+        </div>
+      )}
       <Stepper steps={STEPS} current={step - 1} />
 
       {step === 1 && (
@@ -326,6 +371,17 @@ export function NewLoanPage() {
             <CardTitle>Pilih anggota</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="loan-unit">Unit pencairan</Label>
+              <Select value={unitId ?? ""} onValueChange={(value) => { setSelectedUnitId(value); setReviewed(false); }} disabled={!accessibleUnits?.length}>
+                <SelectTrigger id="loan-unit"><SelectValue placeholder="Pilih unit usaha" /></SelectTrigger>
+                <SelectContent>{accessibleUnits?.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+              </Select>
+              {unitsPending && <p role="status" className="text-sm">Memuat unit usaha…</p>}
+              {unitsError && <Button type="button" variant="outline" onClick={() => void refetchUnits()}>Muat ulang unit</Button>}
+              {accessibleUnits?.length === 0 && <p role="alert" className="text-sm">Akun ini belum memiliki unit aktif.</p>}
+              {readiness.data?.ready === false && <p role="status" className="text-sm text-muted-foreground">{readiness.data.reason}</p>}
+            </div>
             {selectedMember ? (
               <div className="rounded-[14px] border p-4">
                 <div className="flex items-start justify-between">
@@ -627,6 +683,10 @@ export function NewLoanPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">Unit pencairan</dt>
+                    <dd className="text-right font-bold">{unit?.name}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 py-2.5">
                     <dt className="text-muted-foreground">Produk</dt>
                     <dd className="text-right font-bold">{selectedConfig?.name}</dd>
                   </div>
@@ -654,6 +714,13 @@ export function NewLoanPage() {
                   </div>
                 </dl>
 
+                {readiness.isFetching && <p role="status" className="text-sm">Memeriksa kesiapan pencairan unit…</p>}
+                {(readiness.isError || readiness.data?.ready === false) && (
+                  <div className="space-y-2">
+                    <p role="alert" className="text-sm">{readiness.data?.reason ?? "Kesiapan pencairan unit belum dapat diperiksa."}</p>
+                    <Button type="button" variant="outline" onClick={() => void readiness.refetch()}>Periksa lagi</Button>
+                  </div>
+                )}
                 <div className="flex items-start gap-3 rounded-[12px] border p-3">
                   <Checkbox id="loan-reviewed" checked={reviewed} onCheckedChange={(v) => setReviewed(v === true)} className="mt-0.5" />
                   <Label htmlFor="loan-reviewed" className="cursor-pointer text-sm font-semibold leading-snug">
@@ -665,7 +732,7 @@ export function NewLoanPage() {
                   <Button type="button" variant="outline" onClick={() => setStep(3)} className="flex-1">
                     <ChevronLeft aria-hidden="true" /> Kembali
                   </Button>
-                  <Button type="submit" className="flex-1" disabled={!reviewed} loading={isSubmitting}>
+                  <Button type="submit" className="flex-1" disabled={!reviewed || !readiness.data?.ready || readiness.isFetching} loading={isSubmitting}>
                     {isSubmitting ? "Memproses…" : "Ajukan pinjaman"}
                   </Button>
                 </div>

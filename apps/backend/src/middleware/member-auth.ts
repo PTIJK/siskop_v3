@@ -1,3 +1,4 @@
+import { assertTrialWorkspaceAccess } from "../modules/onboarding/trial-access.js";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -63,5 +64,6 @@ export function requireMemberAuth(req: Request, res: Response, next: NextFunctio
     unauthorized(res, "Invalid or expired token");
     return;
   }
-  try { assertWorkspaceTenant(req, req.memberAuth.tenantId); next(); } catch (error) { next(error); }
+  try { assertWorkspaceTenant(req, req.memberAuth.tenantId);
+    void assertTrialWorkspaceAccess(req.memberAuth.tenantId).then(() => next()).catch(next); } catch (error) { next(error); }
 }

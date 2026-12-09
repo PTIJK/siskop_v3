@@ -1,12 +1,14 @@
 import request from "supertest";
+import ExcelJS from "exceljs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/db.js";
-import { clearEntitlementCache, getUsage } from "../src/lib/pricing/entitlements.js";
+import { assertQuota, clearEntitlementCache, getUsage, withQuota } from "../src/lib/pricing/entitlements.js";
 import { inviteMembership, acceptInvitation } from "../src/modules/tenant-access/invitations.js";
 import { app, createMemberAs, DEFAULT_MEMBER, setupTenant } from "./helpers.js";
 import { attachSubscription, resetCatalog, seedCatalog } from "./billing-fixture.js";
 
 vi.mock("../src/modules/onboarding/firebase.js", () => ({
+  firebaseAuth: () => ({ createUser: vi.fn(async () => ({})), deleteUser: vi.fn(async () => {}) }),
   verifyFirebaseIdentity: vi.fn(async (uid: string) => ({ uid, email: "invitee@quota.test", provider: "google.com", authTime: Math.floor(Date.now() / 1000), emailVerified: true })),
   assertFirebaseSession: vi.fn(async () => {})
 }));
@@ -44,6 +46,58 @@ const member = (n: number) => ({ ...DEFAULT_MEMBER, nik: `31712345678900${String
 const QUOTA = { code: "QUOTA_EXCEEDED", status: 403 };
 
 describe("members", () => {
+  it("lets an import holding the tenant lock finish alongside a staff quota check", async () => {
+    const t = await tenantWithLimits({ members: 1, users: 2 });
+    let tenantReady!: () => void;
+    let staffReady!: () => void;
+    const tenantLocked = new Promise<void>(resolve => { tenantReady = resolve; });
+    const staffStarted = new Promise<void>(resolve => { staffReady = resolve; });
+    const importer = db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${t.tenantId} FOR UPDATE`;
+      tenantReady();
+      await staffStarted;
+      await assertQuota(tx, t.tenantId, "MEMBERS");
+    }, { timeout: 10_000 });
+    await tenantLocked;
+    const staff = db.$transaction(async tx => {
+      let firstLock = true;
+      const observed = new Proxy(tx, { get(target, key) {
+        if (key !== "$queryRaw") return Reflect.get(target, key);
+        return async (strings: TemplateStringsArray, ...values: unknown[]) => {
+          const first = firstLock;
+          firstLock = false;
+          // Signal a blocked tenant lock before waiting, or a subscription lock after acquiring it.
+          if (first && strings.join("").includes('"Tenant"')) staffReady();
+          const result = await target.$queryRaw(strings, ...values);
+          if (first) staffReady();
+          return result;
+        };
+      } });
+      await assertQuota(observed, t.tenantId, "USERS");
+    }, { timeout: 10_000 });
+    const results = await Promise.allSettled([importer, staff]);
+    expect(results).toEqual([{ status: "fulfilled", value: undefined }, { status: "fulfilled", value: undefined }]);
+  });
+
+  it.each([["free", 50], ["small", 500], ["medium", 2000], ["enterprise", 3000], ["custom", 50]] as const)(
+    "%s enforces its real %i-member boundary without a rollout setting", async (packageCode, limit) => {
+      const session = await setupTenant();
+      const tenantId = session.user.tenantId;
+      await attachSubscription(tenantId, { packageCode });
+      vi.stubEnv("PRICING_V2_ENFORCEMENT", undefined);
+      await db.member.createMany({ data: Array.from({ length: limit - 1 }, (_, i) => ({
+        tenantId, memberId: `${tenantId}-${i}`, accountNumber: `${tenantId}-${i}`,
+        fullName: `Anggota ${i}`, nik: String(1000 + i).padStart(16, "0"),
+        address: "Jl. Uji anggota", birthPlace: "Jakarta", birthDate: new Date("1990-01-01"), occupation: "Guru"
+      })) });
+      const create = (n: number) => request(app()).post("/api/members").auth(session.accessToken, { type: "bearer" }).send(member(n));
+      expect((await create(98)).status).toBe(201);
+      const rejected = await create(99);
+      expect(rejected.status).toBe(403);
+      expect(rejected.body.error).toMatchObject({ code: QUOTA.code, details: { item: "MEMBERS", limit, used: limit } });
+      expect((await getUsage(tenantId)).members).toBe(limit);
+    }
+  );
   it("allows creating up to the limit and then answers QUOTA_EXCEEDED with the numbers", async () => {
     const t = await tenantWithLimits({ members: 2 });
     expect((await t.post("/api/members", member(1))).status).toBe(201);
@@ -70,6 +124,33 @@ describe("members", () => {
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
     expect(results.filter((r) => r.status === 403)).toHaveLength(3);
     expect((await getUsage(t.tenantId)).members).toBe(1);
+  });
+
+  it("rejects an Excel batch above quota without partially importing or completing setup", async () => {
+    const t = await tenantWithLimits({ members: 1 });
+    await db.tenant.update({ where: { id: t.tenantId }, data: { setupStep: "DATA" } });
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: t.tenantId } });
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Anggota").addRows([
+      ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+      ...[1, 2].map(n => {
+        const row = member(n);
+        return [row.fullName, row.nik, row.address, row.birthPlace, row.birthDate, row.occupation];
+      })
+    ]);
+    const uploaded = await request(app()).post("/api/excel-imports").auth(t.accessToken, { type: "bearer" })
+      .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "kuota.xlsx");
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(200);
+    const endpoint = `/api/excel-imports/${uploaded.body.data.id}/apply`;
+    const settings = { group: "anggota", unitId: unit.id };
+    const preview = await t.post(endpoint + "/preview", settings);
+    expect(preview.body.data.ready).toBe(2);
+    const result = await t.post(endpoint + "/commit", { settings, token: preview.body.data.token });
+    expect(result.status, JSON.stringify(result.body)).toBe(403);
+    expect(result.body.error.code).toBe("QUOTA_EXCEEDED");
+    expect(await db.member.count({ where: { tenantId: t.tenantId } })).toBe(0);
+    expect(await db.excelImportReceipt.count({ where: { tenantId: t.tenantId } })).toBe(0);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: t.tenantId } })).setupStep).toBe("DATA");
   });
 
   it("blocks approving a self-registration request that would exceed the limit", async () => {
@@ -115,6 +196,16 @@ describe("members", () => {
 });
 
 describe("users", () => {
+  it("withQuota keeps the one-staff trial cap even with package enforcement off", async () => {
+    const t = await tenantWithLimits({ users: null });
+    await db.tenant.update({ where: { id: t.tenantId }, data: { trialRequestedAt: new Date() } });
+    vi.stubEnv("PRICING_V2_ENFORCEMENT", "off");
+    const insert = vi.fn(async () => undefined);
+    await expect(withQuota(t.tenantId, "USERS", insert)).rejects.toMatchObject({
+      code: QUOTA.code, details: { item: "USERS", limit: 1, used: 1 }
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
   async function newUserBody(t: Awaited<ReturnType<typeof tenantWithLimits>>, email: string) {
     const role = await db.role.findFirstOrThrow({ where: { tenantId: t.tenantId, name: "Teller" } });
     const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: t.tenantId } });

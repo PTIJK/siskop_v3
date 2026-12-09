@@ -1,0 +1,54 @@
+NEXCOOP /LOGIN PROFILING AND ACCEPTANCE TEST — 7 DECEMBER 2026 (ASIA/JAKARTA)
+
+CONCLUSION: The bounded limiter prevents a long password-verification queue. It does not make every 40-per-second login succeed. No CPU upgrade was performed.
+
+LOCATION AND SCOPE
+Target: Hostinger staging srv2242978, nextcoop.tech synthetic workspace subdomains; API and PostgreSQL on the existing 2-vCPU host (about 8 GiB RAM). API limit stays 2 CPUs / 1 GiB RAM.
+Endpoint: POST /api/member-auth/login. Synthetic tenant-bound member accounts across 12 cooperatives / 6,000 registered synthetic members. This is member password-login testing, not staff login, central handoff or a browser/UI test.
+Source: Contabo vmi3303548, declared Singapore; k6 2.4.0, temporary cgroup-isolated generator capped at 2 CPUs / 4 GiB. Region was not independently measured. Production containers were observed only for safety/state; no production application/database calls were made.
+Base API release: 1b10613ac18364a5b3d1501df3bd41dfa582f935. Same immutable image/database/CPU allocation for every run. The bounded variant temporarily overlays the locally compiled password limiter and rate-limit response handler; exact hashes are recorded in each analysis manifest. The profiler and overlay are restored after each run.
+Email delivery is blocked by the staging HTTP guard and independent firewall backstop during load and native-maintenance verification.
+
+METHOD
+Sustained: constant-arrival-rate 40 login attempts per second for 60 seconds, nominal target 2,400. k6 observed 2,401 offered attempts at the timer boundary; that extra boundary attempt is retained in the counts. Baseline has 2,226 responses + 175 dropped; candidate has 2,401 responses.
+Burst: 40 VUs, exactly one login each, maxDuration 15 seconds. This means 40 simultaneous attempts, not 40/s for 15 seconds. No retries were performed.
+Acceptance: every offered login succeeds, zero dropped iterations, p95 <2 seconds. HTTP 429 counts as failure. Nearest-rank percentiles over individual full-response client-time samples. Success-only latency is shown below to avoid faster rejections making the system look faster.
+
+RESULTS
+Scenario | Successful | HTTP 429 | Other failures | Dropped | Success p95 | Success p99 | Pass
+baseline-40rps | 2226 | 0 | 0 | 175 | 5.779s | 5.867s | False (k6-d9a5dba00927)
+baseline-burst | 40 | 0 | 0 | 0 | 1.317s | 1.326s | True (k6-6c05187f3806)
+bounded-40rps | 2020 | 381 | 0 | 0 | 1.352s | 1.549s | False (k6-0df75afd8136)
+bounded-burst | 40 | 0 | 0 | 0 | 1.355s | 1.399s | True (k6-2076080868da)
+
+BOTTLENECK AND OPTIMIZATION
+The CPU-only probe measured about 49 ms CPU per cost-10 bcrypt verification. Two parallel native checks reached about 39.2/s without the HTTP pipeline; four reached about 36.5/s. This is a brief hashing calibration, not a standalone capacity promise. At 40/s, hashing alone consumes approximately 1.96 CPU cores before Node, database, gateway, or ordinary application traffic.
+HTTP phase profiling confirms one password verification per accepted attempt. Lookup/update phases take milliseconds; the baseline native verification promise waits seconds, including libuv queueing and execution. API-process event-loop delay remains tens of milliseconds, not seconds. The evidence points to CPU-heavy hashing and queueing, not a slow database query or a blocked JS event loop.
+The candidate keeps two active password verifications, admits at most 38 waiting requests, and expires waiting work after 1,250 ms. Expired/full work returns 429 RATE_LIMIT with Retry-After: 1 and no issued token/cookie. Tests verify FIFO, no hashing for rejected work, timeout, delayed timer handling, failure recovery, burst admission, and credential compatibility. Password cost/compatibility are unchanged; verification results are never cached.
+No speculative SQL cache, password-result cache, additional dependency, or extra worker/process was introduced. The existing native verifier was already in use. This is bounded-overload behavior, not a throughput increase.
+
+CAPACITY DECISION
+Current 2-vCPU hardware did not meet all-success 40 login/s for one minute. If that is a firm requirement, the next evidence-driven step is an identical test on a temporary 4-vCPU Hostinger staging allocation, including ordinary member/staff traffic. 4 vCPU is a candidate to validate, not a guarantee. No server size or billing was changed.
+
+LIMITS
+The full-minute target and burst are separate from mixed member/staff workload; no claim is made that both can run at the same time at these limits. The earlier mixed workload results remain separate.
+These runs are instrumented HTTP tests, not a multi-hour soak, provider peak-time survey, or uninstrumented control. They do not establish an exact registered-member ceiling.
+ORM phase elapsed time includes scheduling and transport; SQL execution/Prisma pool wait are not directly instrumented. Per-second profiler percentiles cannot be pooled into a global percentile. The main baseline was collected before adding cumulative cgroup throttle counters, so that field is absent there.
+The CPU-only probe used an incorrect synthetic password against a real synthetic hash; no actual password/hash is exported.
+
+REPRODUCTION
+Build backend: pnpm --filter @siskop/backend build
+One command: caffeinate -i npm run loadtest:staging -- --run --profile login40 --login-variant bounded
+Burst: caffeinate -i npm run loadtest:staging -- --run --profile burst --login-variant bounded
+Replace bounded with baseline for the deployed code. Omit --run for an offline plan. The operator must remain connected. Commands use the saved pinned SSH setup, temporary generator caps, mail guards, reconciliation and cleanup.
+
+ARTIFACTS
+login-latency-cpu.png: successful response p95/p99 in 5-second completion windows plus 1-second API process CPU.
+login-outcomes.png: successful, rejected, dropped attempts. summary.json/CSV: exact counters, phases and provenance.
+Each run directory contains analysis, raw measured request CSV, native k6 HTML charts, server metrics and aggregate login profiler samples. No fixtures, passwords, tokens or infra credentials are included.
+
+FINAL SAFETY AND VALIDATION
+All four executions are valid and every restoration flag is true. The baseline sustained test failed its delivered-request target; that is not a failed cleanup.
+Hostinger is back on base release 1b10613ac18364a5b3d1501df3bd41dfa582f935 with ordinary API command, no profiler files, 2-vCPU API limit, normal mail configuration, active backup/daily/health timers and health_ok=1.
+All nine observed production Contabo containers retain their original identity/start/restart/health state; no generator units remain and the private generator installation was removed.
+Local source commit 9541f9ed0db6bd00250d2cbf3b3750465d74b4da; 75 backend + 23 Python + 8 Node tests passed, backend typecheck passed. Compiled candidate file hashes match both candidate run manifests. No push or published release, no CPU upgrade.

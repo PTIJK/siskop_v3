@@ -44,7 +44,7 @@ export interface UpsertWhitelabelConfigRequest {
   emailSenderAddress?: string | null;
 }
 
-export type TenantSetupStep = "CAPITAL" | "SAVINGS" | "LOANS";
+export type TenantSetupStep = "UNIT" | "CAPITAL" | "SAVINGS" | "LOANS" | "BOOKKEEPING" | "CALENDAR" | "TEAM" | "DATA";
 
 export interface WorkspaceSetup {
   setupStep: TenantSetupStep | null;
@@ -54,7 +54,17 @@ export interface WorkspaceSetup {
 }
 
 export interface SkipWorkspaceSetupRequest {
-  step: Exclude<TenantSetupStep, "CAPITAL">;
+  step: Exclude<TenantSetupStep, "CAPITAL" | "DATA">;
+}
+
+export interface OpeningBooksReview {
+  mode: "fresh" | "reconcile";
+  members: number;
+  savings: string;
+  principal: string;
+  loansWithoutSchedule: number;
+  journalVersion: number;
+  approvers: "not_required" | "ready" | "missing" | "unavailable" | "trial_limited";
 }
 
 /** Permenkop UKM No. 2/2024 Pasal 12 mandatory-audit threshold (Rp5 miliar) compliance field. */

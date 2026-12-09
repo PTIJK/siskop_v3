@@ -1,5 +1,7 @@
 # Tenant selection and canonical dashboard login
 
+The staff selector and switcher below describe the original rollout. The current staff policy and preview setup are in [Tenant domains](tenant-domains.md#staff-and-administrator-identities).
+
 Status: implemented on `feature/member-login`; coordinated staging rollout and hosted staff E2E remain pending.
 Date: 2026-09-15.
 

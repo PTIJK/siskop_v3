@@ -1,0 +1,2 @@
+minute,stages,profile,category,count,failed,p95_ms,p99_ms,max_ms,p95_limit_ms,p95_breach,full_window
+1,burst-40,member,login,40,0,1355,1399,1399,2000,False,False

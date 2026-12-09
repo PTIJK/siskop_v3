@@ -1,3 +1,4 @@
+import { buildTenantTemplate } from "./template.js";
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import multer from "multer";
@@ -40,6 +41,12 @@ export function excelDraftRoutes() {
       })
       .catch(next);
   });
+
+  router.get("/template", handle(async (_req, res) => {
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="NexCoop-Template-Migrasi.xlsx"');
+    res.send(await buildTenantTemplate());
+  }));
 
   router.get("/", handle(async (req, res) => {
     const page = z.coerce.number().int().min(1).max(100_000).default(1).parse(req.query.page);

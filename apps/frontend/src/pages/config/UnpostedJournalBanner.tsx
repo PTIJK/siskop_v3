@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RepostUnpostedResult, UnpostedJournalSummary } from "@siskop/types";
 import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ const QUERY_KEY = ["config", "journal-unposted"];
 // themselves, and a missing banner must never block the tab underneath it.
 export function UnpostedJournalBanner() {
   const { can } = usePermissions();
+  const ent = useEntitlements();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -29,6 +31,7 @@ export function UnpostedJournalBanner() {
   const { data } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => apiFetch<UnpostedJournalSummary>("/config/journal/unposted"),
+    enabled: can("accounting", "read") && !ent.isLoading && !ent.isLocked("accounting_book"),
     retry: false
   });
 

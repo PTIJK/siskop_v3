@@ -95,7 +95,7 @@ const DIM: Record<VolumeItem, keyof PricingLimits> = { MEMBERS: "members", USERS
 /**
  * Checks (and in `on` mode enforces) the volume limit for `adding` more rows of
  * `item`, inside the caller's transaction. With `lock` (the default) the
- * subscription row is locked first, so two concurrent creates serialise and
+ * tenant then subscription rows are locked, matching imports, so creates serialise and
  * cannot both take the last slot; the lock lasts until the caller's
  * transaction ends, so the insert must happen in that same transaction.
  * Over-limit tenants are blocked from creating more, never trimmed.
@@ -107,8 +107,19 @@ export async function assertQuota(
   opts: { adding?: number; lock?: boolean } = {}
 ): Promise<void> {
   const mode = enforcementMode();
+  if (mode === "off" && item !== "USERS") return;
+  if (opts.lock ?? true) {
+    await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${tenantId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
+  }
+  if (item === "USERS") {
+    const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { trialRequestedAt: true } });
+    if (tenant?.trialRequestedAt) {
+      const used = await tx.user.count({ where: { tenantId, isActive: true } });
+      if (used + (opts.adding ?? 1) > 1) throw quotaExceeded("USERS", 1, used);
+    }
+  }
   if (mode === "off") return;
-  if (opts.lock ?? true) await tx.$queryRaw`SELECT "id" FROM "TenantSubscription" WHERE "tenantId" = ${tenantId} FOR UPDATE`;
   const ent = await loadEntitlements(tx, tenantId);
 
   if (!ent) {
@@ -135,7 +146,6 @@ export async function withQuota<T>(
   work: (tx: TxClient) => Promise<T>,
   opts: { adding?: number } = {}
 ): Promise<T> {
-  if (enforcementMode() === "off") return db.$transaction(work);
   return db.$transaction(async (tx) => {
     await assertQuota(tx, tenantId, item, opts);
     return work(tx);
@@ -148,6 +158,6 @@ export async function withQuota<T>(
  * instead of after. The locked assertQuota inside the insert stays the real guard.
  */
 export async function precheckQuota(tenantId: string, item: VolumeItem, opts: { adding?: number } = {}): Promise<void> {
-  if (enforcementMode() === "off") return;
+  if (enforcementMode() === "off" && item !== "USERS") return;
   await db.$transaction((tx) => assertQuota(tx, tenantId, item, { ...opts, lock: false }));
 }

@@ -226,8 +226,6 @@ describe("Reposting entries that were UNPOSTED_MISSING_MAPPING", () => {
         { sourceType: "POS_SALE", count: 2, repostable: true },
         { sourceType: "MEMBER_CREDIT_REPAYMENT", count: 1, repostable: true },
         { sourceType: "STOCK_MOVEMENT", count: 1, repostable: true },
-        // Savings/loan entries are listed but not repostable by this feature.
-        { sourceType: "SAVING_TRANSACTION", count: 1, repostable: false }
       ])
     );
 

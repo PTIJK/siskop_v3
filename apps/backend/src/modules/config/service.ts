@@ -6,7 +6,7 @@ import { isRepostableSourceType, repostUnpostedEntries } from "../../lib/journal
 import { recordAudit } from "../audit-log/service.js";
 import { isModalDisetorAuditRequired, MODAL_DISETOR_AUDIT_THRESHOLD_RP } from "../../lib/regulatory-config.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
-import { COA_TEMPLATE, PASAR_MAPPING_TEMPLATE, SYSTEM_MAPPING_TEMPLATE, type AccountSeed } from "../../lib/coaTemplate.js";
+import { COA_TEMPLATE, PASAR_MAPPING_TEMPLATE, SAVING_ACCOUNT_KEYS, SYSTEM_MAPPING_TEMPLATE, type AccountSeed } from "../../lib/coaTemplate.js";
 import type {
   CreateAccountInput,
   CreateRoleInput,
@@ -233,6 +233,7 @@ export interface GenerateStandardCoaResult {
  * Toko unit is added later picks these up the same way.
  */
 export async function generateStandardCoaInTx(tx: TxClient, tenantId: string): Promise<GenerateStandardCoaResult> {
+  await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${tenantId} FOR NO KEY UPDATE`;
   const existingAccounts = await tx.account.findMany({ where: { tenantId } });
   const idByCode = new Map(existingAccounts.map((a) => [a.code, a.id]));
 
@@ -298,12 +299,9 @@ export async function generateStandardCoaInTx(tx: TxClient, tenantId: string): P
   const piutang = accountIdFor("piutang_pinjaman");
   const pendapatanBunga = accountIdFor("pendapatan_bunga");
   const pendapatanLain = accountIdFor("pendapatan_lain");
-  const equityOrLiabilityBySavingType: Record<string, string> = {
-    POKOK: accountIdFor("simpanan_pokok"),
-    POKOK_WAJIB: accountIdFor("simpanan_pokok"),
-    WAJIB: accountIdFor("simpanan_wajib"),
-    SUKARELA: accountIdFor("simpanan_sukarela")
-  };
+  const equityOrLiabilityBySavingType = Object.fromEntries(
+    Object.entries(SAVING_ACCOUNT_KEYS).map(([type, key]) => [type, accountIdFor(key)])
+  );
 
   const [savingConfigs, loanConfigs] = await Promise.all([
     tx.savingConfig.findMany({ where: { tenantId }, select: { id: true, type: true } }),
@@ -511,43 +509,55 @@ export async function listAccountMappings(tenantId: string) {
  * mapping" edit — not a duplicate to reject.
  */
 export async function upsertAccountMapping(tenantId: string, data: UpsertAccountMappingInput) {
-  const [debitAccount, creditAccount] = await Promise.all([
-    db.account.findFirst({ where: { id: data.debitAccountId, tenantId } }),
-    db.account.findFirst({ where: { id: data.creditAccountId, tenantId } })
-  ]);
-  if (!debitAccount) throw notFound("Akun debit tidak ditemukan");
-  if (!creditAccount) throw notFound("Akun kredit tidak ditemukan");
-
-  const sourceId = data.sourceId ?? null;
-  const existing = await db.accountMapping.findFirst({
-    where: { tenantId, sourceType: data.sourceType, sourceId, transactionKind: data.transactionKind }
-  });
-
-  if (existing) {
-    const updated = await db.accountMapping.update({
-      where: { id: existing.id, tenantId },
-      data: { debitAccountId: data.debitAccountId, creditAccountId: data.creditAccountId }
-    });
-    return { mapping: updated, created: false };
-  }
-
-  const created = await db.accountMapping.create({
-    data: {
-      tenantId,
-      sourceType: data.sourceType,
-      sourceId,
-      transactionKind: data.transactionKind,
-      debitAccountId: data.debitAccountId,
-      creditAccountId: data.creditAccountId
+  return db.$transaction(async (tx) => {
+    const sourceId = data.sourceId ?? null;
+    // Share the product lock with type changes, including when no mapping exists yet.
+    if (data.sourceType === "SAVING_CONFIG" && sourceId) {
+      await tx.$queryRaw`SELECT id FROM "SavingConfig" WHERE id = ${sourceId} AND "tenantId" = ${tenantId} FOR UPDATE`;
     }
+    const [debitAccount, creditAccount] = await Promise.all([
+      tx.account.findFirst({ where: { id: data.debitAccountId, tenantId } }),
+      tx.account.findFirst({ where: { id: data.creditAccountId, tenantId } })
+    ]);
+    if (!debitAccount) throw notFound("Akun debit tidak ditemukan");
+    if (!creditAccount) throw notFound("Akun kredit tidak ditemukan");
+
+    const existing = await tx.accountMapping.findFirst({
+      where: { tenantId, sourceType: data.sourceType, sourceId, transactionKind: data.transactionKind }
+    });
+
+    if (existing) {
+      const updated = await tx.accountMapping.update({
+        where: { id: existing.id, tenantId },
+        data: { debitAccountId: data.debitAccountId, creditAccountId: data.creditAccountId }
+      });
+      return { mapping: updated, created: false };
+    }
+
+    const created = await tx.accountMapping.create({
+      data: {
+        tenantId,
+        sourceType: data.sourceType,
+        sourceId,
+        transactionKind: data.transactionKind,
+        debitAccountId: data.debitAccountId,
+        creditAccountId: data.creditAccountId
+      }
+    });
+    return { mapping: created, created: true };
   });
-  return { mapping: created, created: true };
 }
 
 export async function deleteAccountMapping(tenantId: string, id: string): Promise<void> {
-  const mapping = await db.accountMapping.findFirst({ where: { id, tenantId } });
-  if (!mapping) throw notFound("Pemetaan akun tidak ditemukan");
-  await db.accountMapping.delete({ where: { id, tenantId } });
+  await db.$transaction(async (tx) => {
+    const mapping = await tx.accountMapping.findFirst({ where: { id, tenantId } });
+    if (!mapping) throw notFound("Pemetaan akun tidak ditemukan");
+    if (mapping.sourceType === "SAVING_CONFIG" && mapping.sourceId) {
+      await tx.$queryRaw`SELECT id FROM "SavingConfig" WHERE id = ${mapping.sourceId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+    }
+    const deleted = await tx.accountMapping.deleteMany({ where: { id, tenantId } });
+    if (!deleted.count) throw notFound("Pemetaan akun tidak ditemukan");
+  });
 }
 
 // ── Unposted journal entries ─────────────────────────────────────────────────

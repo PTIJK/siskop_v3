@@ -1,0 +1,5 @@
+label,run_id,requests,successful,http_429,other_failures,dropped,successful_p95_ms,successful_p99_ms,passed,mean_api_cpu_cores_inner_windows
+baseline-40rps,k6-d9a5dba00927,2226,2226,0,0,175,5779.0,5867.0,False,1.8385250545769394
+baseline-burst,k6-6c05187f3806,40,40,0,0,0,1317.0,1326.0,True,0.061132213210391306
+bounded-40rps,k6-0df75afd8136,2401,2020,381,0,0,1352.0,1549.0,False,1.811865571711664
+bounded-burst,k6-2076080868da,40,40,0,0,0,1355.0,1399.0,True,0.1282207454383934

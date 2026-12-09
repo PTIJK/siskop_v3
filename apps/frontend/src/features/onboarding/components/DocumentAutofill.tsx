@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import type { CooperativeRegistryMatch } from "@siskop/types";
-import { onboardingApi } from "../api";
 import { FileImage, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,22 +6,19 @@ import { Progress } from "@/components/ui/progress";
 import { readRegistrationFields } from "../document-autofill";
 import type { RegistrationPhotoProgress } from "../registration-image-reader";
 
-type DocumentProgress = RegistrationPhotoProgress | { stage: "registry"; percent?: undefined };
-
-const stageLabels: Record<DocumentProgress["stage"], string> = {
+const stageLabels: Record<RegistrationPhotoProgress["stage"], string> = {
   preparing: "Menyiapkan pembaca foto…",
   reading: "Membaca teks pada foto…",
   checking_table: "Memeriksa data pada sertifikat…",
   retrying: "Memeriksa ulang teks yang belum terbaca…",
-  extracting: "Mencocokkan teks dengan kolom pendaftaran…",
-  registry: "Mencari NIK di ODS Koperasi…"
+  extracting: "Mencocokkan teks dengan kolom pendaftaran…"
 };
 
 export function DocumentAutofill({ kind, onRead }: {
   kind: Parameters<typeof readRegistrationFields>[0];
-  onRead: (fields: ReturnType<typeof readRegistrationFields>, match?: CooperativeRegistryMatch) => void;
+  onRead: (fields: ReturnType<typeof readRegistrationFields>) => void;
 }) {
-  const [progress, setProgress] = useState<DocumentProgress | null>(null);
+  const [progress, setProgress] = useState<RegistrationPhotoProgress | null>(null);
   const [status, setStatus] = useState("");
   const current = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -58,28 +53,10 @@ export function DocumentAutofill({ kind, onRead }: {
       });
       if (controller.signal.aborted || current.current !== controller) return;
       if (Object.values(fields).some(Boolean)) {
-        let match: CooperativeRegistryMatch | undefined;
-        let message = "Pembacaan selesai. Periksa hasil di kolom yang terisi dan lengkapi sisanya.";
-        if (kind === "cooperative") {
-          message = "NIK belum terbaca. Periksa isian dari foto atau lanjutkan secara manual.";
-          if (fields.cooperativeNik) {
-            setProgress({ stage: "registry" });
-            try {
-              const result = await onboardingApi<{ match: CooperativeRegistryMatch | null }>(
-                "/cooperative-registry", { nik: fields.cooperativeNik }, controller.signal
-              );
-              match = result.match ?? undefined;
-              message = match
-                ? "Nama dan nomor badan hukum diisi dari ODS. Periksa alamat dari foto."
-                : "Data koperasi belum ditemukan di ODS. Anda bisa melanjutkan dengan data dari foto.";
-            } catch {
-              message = "ODS Koperasi belum dapat dihubungi. Anda bisa melanjutkan dengan data dari foto.";
-            }
-          }
-        }
-        if (controller.signal.aborted || current.current !== controller) return;
-        onRead(fields, match);
-        setStatus(message);
+        onRead(fields);
+        setStatus(kind === "cooperative" && !fields.cooperativeNik
+          ? "NIK belum terbaca. Masukkan 13 digit NIK koperasi di bawah untuk memeriksa identitas koperasi."
+          : "Pembacaan selesai. Periksa isian dari foto dan lengkapi sisanya.");
       } else setStatus("Data belum ditemukan. Coba foto yang lebih jelas atau isi secara manual.");
     } catch {
       if (!controller.signal.aborted && current.current === controller) setStatus("Foto belum dapat dibaca. Anda tetap bisa mengisi kolom secara manual.");
@@ -93,11 +70,16 @@ export function DocumentAutofill({ kind, onRead }: {
 
   return (
     <div className="registration-callout field field-wide">
-      <p className="registration-callout-title">{kind === "ktp" ? "Isi dari foto KTP" : "Isi dari foto dokumen badan hukum"} (opsional)</p>
+      <div className="registration-callout-copy">
+        <FileImage aria-hidden="true" size={20} />
+        <div>
+          <p className="registration-callout-title">{kind === "ktp" ? "Isi dari foto KTP" : "Isi dari foto sertifikat NIK"}</p>
+          <p className="form-note">{kind === "ktp" ? "Opsional. Foto diproses di perangkat Anda." : "Opsional. Nama, nomor badan hukum, dan alamat diisi dari foto."}</p>
+        </div>
+      </div>
       <input ref={input} id={`document-${kind}`} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void read(event)} />
       <Button ref={trigger} type="button" variant="outline" className="self-start min-h-11"
         disabled={Boolean(progress)} onClick={() => input.current?.click()}>
-        <FileImage size={16} aria-hidden="true" />
         {kind === "ktp" ? "Pilih foto KTP" : "Pilih foto dokumen"}
       </Button>
       <Dialog open={Boolean(progress)} onOpenChange={(open) => { if (!open && progress) cancel(); }}>
@@ -122,8 +104,7 @@ export function DocumentAutofill({ kind, onRead }: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {kind === "cooperative" ? <p className="form-note">Gunakan foto sertifikat yang menampilkan NIK koperasi.</p> : null}
-      <p className="form-note" role="status">{status}</p>
+      <p className="form-note registration-callout-status" role="status">{status}</p>
     </div>
   );
 }

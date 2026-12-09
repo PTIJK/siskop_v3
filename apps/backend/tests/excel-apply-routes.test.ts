@@ -1,9 +1,71 @@
 import ExcelJS from "exceljs";
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import { expect, it } from "vitest";
 import { db } from "../src/lib/db.js";
 import { testDatabaseUrl } from "./database-isolation.js";
-import { app, setupTenant } from "./helpers.js";
+import { app, createMemberAs, DEFAULT_MEMBER, setupTenant } from "./helpers.js";
+
+it("blocks the entire onboarding member batch until invalid identity is corrected", async () => {
+  testDatabaseUrl(process.env.DATABASE_URL ?? "");
+  const admin = await setupTenant({ slug: "excel-onboarding-strict", registrationNo: "EXCEL-ONBOARDING-STRICT" });
+  const tenantId = admin.user.tenantId;
+  try {
+    await db.tenant.update({ where: { id: tenantId }, data: { setupStep: "DATA" } });
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const server = app();
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const settings = { group: "anggota", unitId: unit.id };
+    const review = async (secondNik: string) => {
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet("Anggota").addRows([
+        ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+        [DEFAULT_MEMBER.fullName, DEFAULT_MEMBER.nik, DEFAULT_MEMBER.address, DEFAULT_MEMBER.birthPlace, DEFAULT_MEMBER.birthDate, DEFAULT_MEMBER.occupation],
+        ["Anggota Kedua", secondNik, "Jalan Pengujian Nomor 2", "Jakarta", "1990-01-01", "Guru"]
+      ]);
+      const upload = await auth(request(server).post("/api/excel-imports"))
+        .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "onboarding.xlsx");
+      expect(upload.status, JSON.stringify(upload.body)).toBe(200);
+      const endpoint = `/api/excel-imports/${upload.body.data.id}/apply`;
+      const response = await auth(request(server).post(endpoint + "/preview")).send(settings);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      return { endpoint, plan: response.body.data };
+    };
+    const invalid = await review("123");
+    expect(invalid.plan.ready).toBe(1);
+    expect(invalid.plan.items.some((item: { status: string }) => item.status === "review")).toBe(true);
+    expect(invalid.plan.postingIssue).toContain("Perbaiki seluruh baris");
+    expect(invalid.plan.token).toBeUndefined();
+    expect((await auth(request(server).post(invalid.endpoint + "/commit")).send({ settings, token: "invalid" })).status).toBe(409);
+    expect(await db.member.count({ where: { tenantId } })).toBe(0);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBe("DATA");
+
+    const valid = await review("3171234567890099");
+    expect(valid.plan.ready).toBe(2);
+    expect(valid.plan.postingIssue).toBeUndefined();
+    expect(valid.plan.token).toEqual(expect.any(String));
+    const committed = await auth(request(server).post(valid.endpoint + "/commit")).send({ settings, token: valid.plan.token });
+    expect(committed.status, JSON.stringify(committed.body)).toBe(200);
+    expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBe("DATA");
+    const reviewPath = "/api/config/setup/open-books";
+    const opening = await auth(request(server).get(reviewPath));
+    expect(opening.body.data).toMatchObject({ mode: "reconcile", members: 2, savings: "0", principal: "0" });
+    expect((await auth(request(server).post("/api/config/setup/skip")).send({ step: "DATA" })).status).toBe(422);
+    expect((await auth(request(server).post(reviewPath)).send({ mode: "fresh" })).status).toBe(409);
+    expect((await auth(request(server).post("/api/loans")).send({})).status).toBe(403);
+    const source = { mode: "reconcile", members: 2, savings: "0", principal: "0", trialBalanceConfirmed: true, journalVersion: opening.body.data.journalVersion };
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, members: 1 })).status).toBe(409);
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, journalVersion: source.journalVersion + 1 })).status).toBe(409);
+    expect((await auth(request(server).post(reviewPath)).send({ ...source, trialBalanceConfirmed: false })).status).toBe(422);
+    expect((await auth(request(server).post(reviewPath)).send(source)).status).toBe(200);
+    expect((await db.tenant.findUniqueOrThrow({ where: { id: tenantId } })).setupStep).toBeNull();
+    expect(await db.auditLog.count({ where: { tenantId, action: "workspace.open_books", actorUserId: admin.user.id } })).toBe(1);
+    expect(await db.journalEntry.count({ where: { tenantId } })).toBe(0);
+  } finally {
+    await db.tenant.delete({ where: { id: tenantId } });
+  }
+});
 
 it("reviews and applies verified members, savings and loan openings once, with balanced journals", async () => {
   testDatabaseUrl(process.env.DATABASE_URL ?? "");
@@ -108,8 +170,9 @@ it("reviews and applies verified members, savings and loan openings once, with b
     const loanReview = await preview(finance);
     expect(loanReview).toMatchObject({ ready: 1, total: "100000.00" });
     expect(loanReview.items.some((item: { status: string }) => item.status === "review")).toBe(true);
-    const opened = await apply(finance, loanReview.token);
-    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    expect(loanReview.token).toBeUndefined();
+    expect(loanReview.postingIssue).toContain("seluruh baris");
+    expect(await db.loan.count({ where: { tenantId } })).toBe(0);
     const loanFix = (await preview(finance)).items.find((item: { status: string }) => item.status === "review").fix;
     const loanPath = endpoint + "/corrections/" + loanFix.group + "/" + loanFix.index;
     const loanKeys = { unitId: unit.id, basis: loanFix.basis, slot: loanFix.slot };
@@ -120,11 +183,14 @@ it("reviews and applies verified members, savings and loan openings once, with b
         schedule: [{ dueDate: "2025-03-01", principal: "100000", margin: "10000" }] } }
     });
     expect(loanCorrection.status, JSON.stringify(loanCorrection.body)).toBe(200);
-    expect((await preview(finance)).ready).toBe(1);
-    expect(await db.loan.count({ where: { tenantId } })).toBe(1);
-    expect(await db.loanInstallment.count({ where: { tenantId } })).toBe(1);
+    const correctedLoans = await preview(finance);
+    expect(correctedLoans.ready).toBe(2);
+    const opened = await apply(finance, correctedLoans.token);
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    expect(await db.loan.count({ where: { tenantId } })).toBe(2);
+    expect(await db.loanInstallment.count({ where: { tenantId } })).toBe(2);
     const journals = await db.journalEntry.findMany({ where: { tenantId, description: "Saldo awal impor Excel" }, include: { lines: true } });
-    expect(journals).toHaveLength(2);
+    expect(journals).toHaveLength(3);
     const opening = await db.account.findFirstOrThrow({ where: { tenantId, name: "Saldo Awal Impor Excel" } });
     expect(opening.category).toBe("EKUITAS");
     for (const journal of journals) {
@@ -133,8 +199,63 @@ it("reviews and applies verified members, savings and loan openings once, with b
       expect(journal.lines.reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0)).toBe(0);
     }
     expect((await auth(request(server).get(endpoint))).body.data.receipts).toHaveLength(3);
+    await db.tenant.update({ where: { id: tenantId }, data: { setupStep: "DATA" } });
+    const openingReview = await auth(request(server).get("/api/config/setup/open-books"));
+    expect(openingReview.body.data).toMatchObject({ mode: "reconcile", savings: "5920000", principal: "200000", loansWithoutSchedule: 0 });
   } finally {
     await db.tenant.delete({ where: { id: tenantId } });
+  }
+});
+
+it("rejects expired, stale and cross-tenant confirmations, then handles simultaneous commits without duplicate members", async () => {
+  testDatabaseUrl(process.env.DATABASE_URL ?? "");
+  const admin = await setupTenant({ slug: "excel-confirm-edge", registrationNo: "EXCEL-CONFIRM-EDGE" });
+  const other = await setupTenant({ slug: "excel-confirm-other", registrationNo: "EXCEL-CONFIRM-OTHER", adminEmail: "other-confirm@example.test" });
+  const tenantId = admin.user.tenantId;
+  try {
+    const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Anggota").addRows([
+      ["Nama", "NIK", "Alamat", "Tempat Lahir", "Tanggal Lahir", "Pekerjaan"],
+      [DEFAULT_MEMBER.fullName, DEFAULT_MEMBER.nik, DEFAULT_MEMBER.address, DEFAULT_MEMBER.birthPlace, DEFAULT_MEMBER.birthDate, DEFAULT_MEMBER.occupation],
+      ["Anggota Kedua", "3171234567890099", "Jalan Pengujian Nomor 2", "Jakarta", "1990-01-01", "Guru"]
+    ]);
+    const server = app();
+    const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+    const uploaded = await auth(request(server).post("/api/excel-imports"))
+      .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "konfirmasi.xlsx");
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(200);
+    const endpoint = `/api/excel-imports/${uploaded.body.data.id}/apply`;
+    const settings = { group: "anggota", unitId: unit.id };
+    const preview = async () => {
+      const result = await auth(request(server).post(endpoint + "/preview")).send(settings);
+      expect(result.status, JSON.stringify(result.body)).toBe(200);
+      return result.body.data;
+    };
+    const commit = (token: string) => auth(request(server).post(endpoint + "/commit")).send({ settings, token });
+    const review = await preview();
+    expect(review.ready, JSON.stringify(review)).toBe(2);
+    const proof = jwt.decode(review.token) as jwt.JwtPayload;
+    const expired = jwt.sign({ tenantId, draftId: proof.draftId, settings: proof.settings, plan: proof.plan }, process.env.JWT_SECRET!,
+      { audience: "tenant-excel-apply", subject: admin.user.id, expiresIn: -1 });
+    expect((await commit(expired)).status).toBe(409);
+    expect((await request(server).post(endpoint + "/commit").auth(other.accessToken, { type: "bearer" })
+      .send({ settings, token: review.token })).status).toBe(409);
+    expect(await db.member.count({ where: { tenantId } })).toBe(0);
+    expect(await db.member.count({ where: { tenantId: other.user.tenantId } })).toBe(0);
+
+    await createMemberAs(admin.accessToken);
+    expect((await commit(review.token)).status).toBe(409);
+    expect(await db.member.count({ where: { tenantId } })).toBe(1);
+    const refreshed = await preview();
+    expect(refreshed.ready).toBe(1);
+    const results = await Promise.all([commit(refreshed.token), commit(refreshed.token)]);
+    for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(200);
+    expect(results[0]!.body.data.id).toBe(results[1]!.body.data.id);
+    expect(await db.member.count({ where: { tenantId } })).toBe(2);
+    expect(await db.excelImportReceipt.count({ where: { tenantId, draftId: uploaded.body.data.id } })).toBe(1);
+  } finally {
+    await db.tenant.deleteMany({ where: { id: { in: [tenantId, other.user.tenantId] } } });
   }
 });
 

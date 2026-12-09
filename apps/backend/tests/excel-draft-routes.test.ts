@@ -42,3 +42,26 @@ it("persists Excel drafts for authorized tenant admins and keeps other tenants a
     await db.tenant.deleteMany({ where: { id: { in: [tenantId, other.user.tenantId] } } });
   }
 });
+
+it("rejects missing, corrupt, wrongly named and oversized workbooks without storing drafts or live data", async () => {
+  const admin = await setupTenant({ slug: "excel-upload-validation", registrationNo: "EXCEL-UPLOAD-VALIDATION" });
+  const tenantId = admin.user.tenantId;
+  try {
+    const server = app();
+    const upload = () => request(server).post("/api/excel-imports").auth(admin.accessToken, { type: "bearer" });
+    const results = [
+      await upload(),
+      await upload().attach("file", Buffer.from("not a workbook"), "rusak.xlsx"),
+      await upload().attach("file", Buffer.from("Nama,NIK\nAnggota,123"), "anggota.csv"),
+      await upload().attach("file", Buffer.alloc(10 * 1024 * 1024 + 1), "besar.xlsx")
+    ];
+    for (const result of results) {
+      expect(result.status, JSON.stringify(result.body)).toBe(422);
+      expect(result.body.error.code).toBe("MIGRATION_FILE_INVALID");
+    }
+    expect(await db.excelImportDraft.count({ where: { tenantId } })).toBe(0);
+    expect(await db.member.count({ where: { tenantId } })).toBe(0);
+  } finally {
+    await db.tenant.delete({ where: { id: tenantId } });
+  }
+});

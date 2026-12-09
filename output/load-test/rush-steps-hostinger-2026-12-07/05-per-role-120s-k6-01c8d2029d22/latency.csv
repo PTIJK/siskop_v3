@@ -1,0 +1,10 @@
+flow,attempts,completed,p95_ms,p99_ms
+Teller,600,600,367,474
+Kolektor,600,600,266,439
+Teller deposit,200,200,444,490
+Teller withdraw,200,200,236,404
+Teller repayment,200,200,365,442
+dashboard,25,25,901,902
+closed,5,5,35,35
+submitted,5,5,79,79
+verified,5,5,87,87

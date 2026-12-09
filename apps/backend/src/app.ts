@@ -9,6 +9,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { ErrorCode } from "@siskop/types";
 import { AppError } from "./lib/errors.js";
@@ -39,6 +40,8 @@ import { collectionsRoutes } from "./modules/collections/routes.js";
 import { journalRoutes } from "./modules/journal/routes.js";
 import { workspaceRequest } from "./modules/tenant-domains/middleware.js";
 import { tenantDomainRoutes } from "./modules/tenant-domains/routes.js";
+import { requireAuth } from "./middleware/auth.js";
+import { authorizeKtpUpload } from "./hosting/protected-uploads.js";
 import { gcsUploads } from "./hosting/gcs-uploads.js";
 
 function meta() {
@@ -55,20 +58,19 @@ export function createApp(): Express {
       credentials: true
     })
   );
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
   app.use(express.json({ limit: "1mb" }));
   // Authentication refresh and onboarding recovery use httpOnly cookies.
   app.use(cookieParser());
   app.use(workspaceRequest);
 
-  // Serves KTP uploads (members/routes.ts) at the same URL path they're stored
-  // under (/uploads/ktp/{tenantId}/{file}). Helmet's default CORP header would
-  // otherwise block cross-origin <img> loads from the Vite dev server.
-  app.use(
-    "/uploads",
-    process.env.STORAGE_DRIVER === "gcs" ? gcsUploads() : express.static(path.resolve(process.env.STORAGE_PATH ?? "./uploads"), {
-      setHeaders: (res) => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
-    })
+  const uploads = process.env.STORAGE_DRIVER === "gcs" ? gcsUploads() : express.static(
+    path.resolve(process.env.STORAGE_PATH ?? "./uploads"), { cacheControl: false, redirect: false }
   );
+  app.use(/^\/(?:api\/)?uploads(?=\/ktp\/)/, requireAuth, authorizeKtpUpload, uploads);
 
   // One requestId per request, shared by the success and error paths so a
   // client-reported id matches exactly one line in the logs.
@@ -99,7 +101,7 @@ export function createApp(): Express {
     res.set("Cache-Control", "private, no-store");
     res.json({ success: true, data: req.workspace ?? null, meta: res.locals.meta });
   });
-  // Pricing V2: payment standing and package features for every tenant route below (off by default).
+  // Payment standing and package features apply to every tenant route below.
   app.use("/api", tenantEnforcement());
   app.use("/api/tenant-domain", tenantDomainRoutes());
   app.use("/api/tenant-access", tenantAccessRoutes());
@@ -139,6 +141,17 @@ export function createApp(): Express {
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     const envelopeMeta = res.locals.meta ?? meta();
 
+    const bodyError = err as Error & { type?: string };
+    if (bodyError.type === "entity.parse.failed" || bodyError.type === "entity.too.large") {
+      const tooLarge = bodyError.type === "entity.too.large";
+      res.status(tooLarge ? 413 : 400).json({
+        success: false,
+        error: { code: ErrorCode.VALIDATION_ERROR, message: tooLarge ? "Ukuran permintaan terlalu besar" : "Format JSON tidak valid" },
+        meta: envelopeMeta
+      });
+      return;
+    }
+
     // A Zod failure is the caller's malformed input, not a server fault; the
     // field paths are safe to return because the caller supplied them.
     if (err instanceof ZodError) {
@@ -160,6 +173,16 @@ export function createApp(): Express {
       res.status(err.status).json({
         success: false,
         error: { code: err.code, message: err.clientMessage, details: err.details },
+        meta: envelopeMeta
+      });
+      return;
+    }
+
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002" &&
+        ["lower(btrim(email))", "User_cooperative_staff_email_key"].includes(String(err.meta?.target))) {
+      res.status(409).json({
+        success: false,
+        error: { code: ErrorCode.CONFLICT, message: "Email sudah digunakan untuk akun staf koperasi." },
         meta: envelopeMeta
       });
       return;

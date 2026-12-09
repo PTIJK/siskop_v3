@@ -1,3 +1,6 @@
+import { openBooks, openBooksSchema, reviewOpeningBooks } from "./open-books.js";
+import { db } from "../../lib/db.js";
+import { trialAccess } from "../onboarding/trial.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
@@ -72,10 +75,26 @@ export function configRoutes(): Router {
   router.use(requireAuth);
 
   router.get(
-    "/setup",
-    requirePermission("config", "update"),
+    "/trial",
     handle(async (req, res) => {
-      const setup = await getWorkspaceSetup(authClaims(req).tenantId);
+      const tenant = await db.tenant.findUniqueOrThrow({
+        where: { id: authClaims(req).tenantId },
+        select: { trialRequestedAt: true, trialApprovedAt: true, trialEndsAt: true }
+      });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ success: true, data: {
+        state: trialAccess(tenant), endsAt: tenant.trialEndsAt?.toISOString() ?? null
+      }, meta: res.locals.meta });
+    })
+  );
+
+  router.get(
+    "/setup",
+    handle(async (req, res) => {
+      const { tenantId, permissions } = authClaims(req);
+      const setup = permissions.config.update
+        ? await getWorkspaceSetup(tenantId)
+        : await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { setupStep: true } });
       res.set("Cache-Control", "private, no-store");
       res.json({ success: true, data: setup, meta: res.locals.meta });
     })
@@ -91,6 +110,23 @@ export function configRoutes(): Router {
       res.json({ success: true, data: setup, meta: res.locals.meta });
     })
   );
+
+  router.get("/setup/profile", requirePermission("config", "update"), handle(async (req, res) => {
+    const data = await db.tenant.findUniqueOrThrow({
+      where: { id: authClaims(req).tenantId },
+      select: { name: true, cooperativeType: true, address: true, logoUrl: true }
+    });
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
+
+  router.get("/setup/open-books", requirePermission("config", "update"), handle(async (req, res) => {
+    res.json({ success: true, data: await reviewOpeningBooks(authClaims(req).tenantId), meta: res.locals.meta });
+  }));
+
+  router.post("/setup/open-books", requirePermission("config", "update"), handle(async (req, res) => {
+    const data = await openBooks(authClaims(req).tenantId, openBooksSchema.parse(req.body));
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
 
   // ── Subscription (Pricing V2) ──────────────────────────────────────────────
   // Every signed-in user needs this for nav locks and usage meters, so there is

@@ -3,6 +3,7 @@ import request from "supertest";
 import { createApp } from "../src/app.js";
 import { db } from "../src/lib/db.js";
 import { unauthorized } from "../src/lib/errors.js";
+import { confirmPayment } from "../src/lib/payments/confirm.js";
 import { clearCatalogCache } from "../src/lib/pricing/catalog.js";
 import { getTenantEntitlements, clearEntitlementCache } from "../src/lib/pricing/entitlements.js";
 import { loadPricingSeed, parsePricingSeed } from "../src/lib/pricing/seed.js";
@@ -54,6 +55,7 @@ async function publishV2(mutate: (s: CatalogSnapshot) => void) {
   clearCatalogCache();
 }
 async function clean() {
+  await withoutTenantScope(async () => db.payment.deleteMany({ where: { tenant: { registrationNo: { startsWith: PREFIX } } } }));
   await withoutTenantScope(async () => db.invoice.deleteMany({ where: { tenant: { registrationNo: { startsWith: PREFIX } } } }));
   await db.tenant.deleteMany({ where: { registrationNo: { startsWith: PREFIX } } });
 }
@@ -70,6 +72,7 @@ beforeAll(async () => {
   process.env.JWT_SECRET ??= "test-secret";
 });
 beforeEach(async () => {
+  vi.stubEnv("TENANT_LOGIN_SELECTION_ENABLED", "false");
   await clean();
   await seed();
   clearEntitlementCache();
@@ -90,18 +93,53 @@ afterAll(async () => {
 });
 
 describe("free registration", () => {
-  it("activates the koperasi at once with an ACTIVE subscription and no invoice", async () => {
+  it("keeps a new Free registration inactive until trial approval, without issuing an invoice", async () => {
     const res = await register();
 
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ tenantName: "Koperasi Uji", status: "ACTIVE", packageName: "Free", invoice: null });
     const tenant = await tenantBySlug(res);
-    expect(tenant.isActive).toBe(true);
+    expect(tenant.isActive).toBe(false);
+    expect(res.body.data.trial.state).toBe("PENDING_APPROVAL");
     expect(tenant.nextBillingDate).toBeNull();
     const s = await subscriptionOf({ tenantId: tenant.id });
     expect(s).toMatchObject({ status: "ACTIVE", createdVia: "REGISTRATION", billingCycle: "MONTHLY", pricingVersion: 1 });
     expect(s.amountPerCycle.toString()).toBe("0");
     expect(await invoicesOf(tenant.id)).toHaveLength(0);
+  });
+
+  it.each([true, false])("registers with a local Jatim match and records only matching identities (%s)", async (matching) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("blocked", { status: 403 })));
+    try {
+      const res = await register({
+        cooperativeNik: "3573050110003",
+        tenantName: matching ? "KOPERASI JASA GADAI RAP MAJU" : "Koperasi lain",
+        registrationNo: "518/II/35.73.112/2015"
+      });
+      expect(res.status).toBe(201);
+      const tenant = await tenantBySlug(res);
+      expect(tenant.odsVerifiedAt).toBeNull();
+      expect(tenant.odsCooperativeNik).toBeNull();
+      expect(Boolean(tenant.jatimVerifiedAt)).toBe(matching);
+      expect(tenant.jatimCooperativeNik).toBe(matching ? "3573050110003" : null);
+      expect(Boolean(res.body.data.jatimVerifiedAt)).toBe(matching);
+      expect(res.body.data.odsVerifiedAt).toBeNull();
+    } finally {
+      await db.tenant.deleteMany({ where: { registrationNo: "518/II/35.73.112/2015" } });
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("allows registration when neither ODS nor Jatim provides an identity", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("blocked", { status: 503 })));
+    try {
+      const res = await register({ cooperativeNik: "0000000000000" });
+      expect(res.status).toBe(201);
+      expect(res.body.data.odsVerifiedAt).toBeNull();
+      expect(res.body.data.jatimVerifiedAt).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("binds the verified Firebase identity to the admin user and sets no password", async () => {
@@ -132,6 +170,11 @@ describe("free registration", () => {
     const app = createApp();
     const created = await register({}, app);
     expect(created.status).toBe(201);
+    const tenant = await tenantBySlug(created);
+    const approvedAt = new Date();
+    await db.tenant.update({ where: { id: tenant.id }, data: {
+      isActive: true, trialApprovedAt: approvedAt, trialEndsAt: new Date(approvedAt.getTime() + 72 * 3600000)
+    } });
     const login = await request(app).post("/api/onboarding/login").send({ idToken: "verified-test-token" });
     expect(login.status).toBe(200);
     const authorization = `Bearer ${login.body.data.session.accessToken}`;
@@ -164,21 +207,73 @@ describe("free registration", () => {
       expect(await getStep()).toBe("LOANS");
       await createLoan("Pinjaman Anggota");
     }
+    expect(await getStep()).toBe("BOOKKEEPING");
+    for (const step of ["BOOKKEEPING", "CALENDAR", "TEAM"]) {
+      await request(app).post("/api/config/setup/skip").set("Authorization", authorization).send({ step }).expect(200);
+    }
+    expect(await getStep()).toBe("DATA");
+    await request(app).post("/api/config/setup/skip").set("Authorization", authorization).send({ step: "DATA" }).expect(422);
+    await request(app).post("/api/config/setup/open-books").set("Authorization", authorization).send({ mode: "fresh" }).expect(200);
     expect(await getStep()).toBeNull();
   });
 
-  it("lets the new admin sign in straight away", async () => {
+  it("sends an unapproved trial administrator to the registration status", async () => {
     await register();
 
     const login = await request(createApp()).post("/api/onboarding/login").send({ idToken: "verified-test-token" });
 
     expect(login.status).toBe(200);
-    expect(login.body.data.next).toBe("dashboard");
-    expect(login.body.data.session.accessToken).toBeTruthy();
+    expect(login.body.data.next).toBe("awaiting_payment");
+    expect(login.body.data.status.trial.state).toBe("PENDING_APPROVAL");
+    expect(login.body.data.session).toBeUndefined();
   });
 });
 
 describe("paid registration", () => {
+  it.each(["MONTHLY", "YEARLY"])("keeps the same workspace through registration, payment and login (%s)", async (billingCycle) => {
+    const server = createApp();
+    const agent = request.agent(server);
+    const created = await agent.post("/api/onboarding/register").send(body(sub("small", { billingCycle })));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const { tenantId, invoice } = created.body.data;
+    const storedInvoice = (await invoicesOf(tenantId))[0]!;
+    expect(created.body.data).toMatchObject({ status: "PENDING_PAYMENT", billingCycle, paymentInstructions: null });
+    expect(invoice.status).toBe("OPEN");
+    const signIn = () => agent.post("/api/onboarding/login").send({ idToken: "verified-test-token" });
+    const pending = await signIn();
+    expect(pending.body.data).toMatchObject({ next: "awaiting_payment", status: { tenantId } });
+    expect(pending.body.data.session).toBeUndefined();
+    await confirmPayment(storedInvoice.id, { method: "BANK_TRANSFER" });
+    const paid = await agent.get("/api/onboarding/status");
+    expect(paid.body.data).toMatchObject({ tenantId, status: "ACTIVE", invoice: { number: invoice.number, status: "PAID" } });
+    const signedIn = await signIn();
+    expect(signedIn.status, JSON.stringify(signedIn.body)).toBe(200);
+    expect(signedIn.body.data).toMatchObject({ next: "dashboard", session: { user: { tenantId, email: "admin@reg-test.example" } } });
+    const setup = await request(server).get("/api/config/setup")
+      .auth(signedIn.body.data.session.accessToken, { type: "bearer" });
+    expect(setup.status, JSON.stringify(setup.body)).toBe(200);
+    expect(setup.body.data.setupStep).toBe("CAPITAL");
+    expect(await invoicesOf(tenantId)).toHaveLength(1);
+  });
+
+  it.each(["MONTHLY", "YEARLY"])("activates a zero-priced Small registration billed %s without an invoice or trial approval", async (billingCycle) => {
+    await publishV2(snapshot => {
+      const pkg = snapshot.packages.find(pkg => pkg.code === "small")!;
+      pkg.priceMonthly = "0.00";
+      pkg.priceYearly = "0.00";
+    });
+    const server = createApp();
+    const res = await register(sub("small", { billingCycle }), server);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.data).toMatchObject({ status: "ACTIVE", invoice: null, trial: { state: "LEGACY", endsAt: null } });
+    expect((await tenantBySlug(res)).isActive).toBe(true);
+    expect(await invoicesOf(res.body.data.tenantId)).toHaveLength(0);
+    const login = await request(server).post("/api/onboarding/login").send({ idToken: "verified-test-token" });
+    expect(login.status, JSON.stringify(login.body)).toBe(200);
+    expect(login.body.data.next).toBe("dashboard");
+    expect(login.body.data.session.user.tenantId).toBe(res.body.data.tenantId);
+  });
+
   it("creates an inactive koperasi, a PENDING_PAYMENT subscription and one OPEN invoice", async () => {
     const res = await register(sub("small"));
 

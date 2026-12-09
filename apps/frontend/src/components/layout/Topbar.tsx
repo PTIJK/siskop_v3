@@ -1,6 +1,3 @@
-import { TenantPickerDialog } from "@/features/tenant-access/TenantPickerDialog";
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/api/client";
 import { useTenantAccessConfig, centralLocation } from "@/features/tenant-access/api";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -9,6 +6,7 @@ import { apiPost } from "@/api/client";
 import { formatTanggalIndonesia } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useAccessibleUnits } from "@/hooks/useAccessibleUnits";
 import { useUnitScope } from "@/stores/unit-scope";
 import { ALL_UNITS } from "@/lib/unit";
@@ -61,8 +59,9 @@ function UnitSelector() {
 
 function QuickActions() {
   const { can } = usePermissions();
+  const { quota, isLocked } = useEntitlements();
   const isPlatformAdmin = useAuth((s) => s.user?.role === "super_admin");
-  const actions = buildQuickActions({ can, isPlatformAdmin });
+  const actions = buildQuickActions({ can, isPlatformAdmin, isLocked, membersFull: quota("members")?.blocked });
   const [primary, ...rest] = actions;
   if (!primary) return null;
   const PrimaryIcon = primary.icon;
@@ -108,10 +107,8 @@ interface TopbarProps {
 }
 
 export function Topbar({ rail, onToggleRail, onOpenMenu, onOpenPalette }: TopbarProps) {
-  const [switchOpen, setSwitchOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const config = useTenantAccessConfig();
-  const options = useQuery({ queryKey: ["switch-options", window.location.hostname], queryFn: () => apiFetch<{ total: number; currentTenantName?: string; switchUrl?: string }>("/tenant-access/switch-options"), enabled: config.data?.switching === true, staleTime: 60_000, retry: false });
   const user = useAuth((s) => s.user);
   const clear = useAuth((s) => s.clear);
   const navigate = useNavigate();
@@ -169,8 +166,6 @@ export function Topbar({ rail, onToggleRail, onOpenMenu, onOpenPalette }: Topbar
 
       {logoutError ? <p role="alert" className="text-sm text-destructive">{logoutError}</p> : null}
       <UnitSelector />
-      {(options.data?.total ?? 0) > 1 ? <Button variant="outline" size="sm" className="hidden rounded-full lg:inline-flex" onClick={() => setSwitchOpen(true)}>{options.data?.currentTenantName} · Ganti Koperasi</Button> : null}
-      {switchOpen && user ? <TenantPickerDialog currentTenantId={user.tenantId} onCancel={() => setSwitchOpen(false)} beforeSwitch={() => window.location.pathname === "/dashboard" || window.confirm("Pindah koperasi? Perubahan yang belum disimpan akan ditinggalkan.")} /> : null}
       <QuickActions />
       <NotificationBell />
       <Button

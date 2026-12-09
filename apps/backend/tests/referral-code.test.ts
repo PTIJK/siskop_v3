@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { displayReferralCode, referralSharePath } from "@siskop/types";
 import {
   REFERRAL_CODE_ALPHABET,
   createUniqueReferralCode,
@@ -7,11 +8,26 @@ import {
   normalizeReferralCode
 } from "../src/lib/referrals/code.js";
 
+describe("partner code presentation", () => {
+  it.each([
+    ["NEX-7K2Q", "7K2Q"], ["NEX-BUDI", "BUDI"], ["NEX-7K2QPM", "7K2QPM"],
+    ["nex-budi", "budi"], ["BUDI2026", "BUDI2026"], [null, ""]
+  ])("displays %s as %s without truncating existing or custom codes", (code, expected) => {
+    expect(displayReferralCode(code)).toBe(expected);
+  });
+
+  it("shares package selection with a short code while preserving old code identities", () => {
+    expect(referralSharePath("NEX-7K2Q")).toBe("/?ref=7K2Q#paket");
+    expect(referralSharePath("NEX-7K2QPM")).toBe("/?ref=7K2QPM#paket");
+    expect(normalizeReferralCode(displayReferralCode("NEX-7K2QPM"))).toBe("NEX-7K2QPM");
+  });
+});
+
 describe("generateReferralCode", () => {
-  it("is NEX- plus 6 characters from the unambiguous alphabet", () => {
+  it("is NEX- plus 4 characters from the unambiguous alphabet", () => {
     for (let i = 0; i < 200; i++) {
       const code = generateReferralCode();
-      expect(code).toMatch(/^NEX-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/);
+      expect(code).toMatch(/^NEX-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{4}$/);
     }
   });
 
@@ -20,7 +36,7 @@ describe("generateReferralCode", () => {
   });
 
   it("draws characters from the injected random source", () => {
-    expect(generateReferralCode(() => 0)).toBe("NEX-222222");
+    expect(generateReferralCode(() => 0)).toBe("NEX-2222");
   });
 });
 

@@ -14,7 +14,15 @@ export function MemberAppLayout() {
   const accessToken = useMemberAuth((s) => s.accessToken);
   const member = useMemberAuth((s) => s.member);
   const location = useLocation();
+  const [offline, setOffline] = useState(!navigator.onLine);
   const [bootstrapping, setBootstrapping] = useState(true);
+
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -40,8 +48,9 @@ export function MemberAppLayout() {
   if (member?.mustChangePassword) return <Navigate to="/anggota/ganti-password" replace />;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="member-mobile mx-auto flex h-[100dvh] max-w-[480px] flex-col overflow-hidden border-x bg-background">
       <MemberTopbar />
+      {offline && <p role="status" className="bg-accent px-4 py-2 text-sm">Anda sedang offline. Hubungkan internet untuk memperbarui saldo.</p>}
       <main className="flex-1 overflow-y-auto p-4 pb-24">
         <Outlet />
       </main>

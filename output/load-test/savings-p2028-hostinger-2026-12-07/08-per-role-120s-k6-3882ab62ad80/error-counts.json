@@ -1,0 +1,13 @@
+{
+  "P2028": 0,
+  "P2024": 0,
+  "P2034": 0,
+  "P2002": 0,
+  "deadlock detected": 0,
+  "transaction already closed": 0,
+  "unable to start a transaction": 0,
+  "timed out fetching a new connection": 0,
+  "unique constraint failed": 0,
+  "lock timeout": 0,
+  "write conflict": 0
+}

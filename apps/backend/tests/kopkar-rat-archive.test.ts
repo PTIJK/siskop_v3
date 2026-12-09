@@ -28,7 +28,10 @@ async function removeArchiveFixture() {
 }
 
 beforeEach(removeArchiveFixture);
-afterAll(removeArchiveFixture);
+afterAll(async () => {
+  await removeArchiveFixture();
+  await db.tenant.deleteMany({});
+});
 
 it("requires platform admin and handles a database without the archive", async () => {
   expect((await request(app()).get(path)).status).toBe(401);
@@ -88,27 +91,34 @@ it("shows archived XLSX rows and flags without accepting another tenant or posti
 it("shows only provisional identity rows to Kopkar staff with members.read", async () => {
   await installArchiveFixture();
   const provisional = "/api/members/provisional-rat";
-  const claims = verifyAccessToken(staff, "test-secret");
-  const kopkar = { ...claims, tenantId: KOPKAR_RAT_TENANT_ID };
-  const token = signAccessToken(kopkar, "test-secret", "15m");
-  const denied = signAccessToken({ ...kopkar, permissions: { ...kopkar.permissions, members: {} } }, "test-secret", "15m");
-  const read = (accessToken: string) => request(app()).get(provisional).set("Authorization", `Bearer ${accessToken}`);
-  expect((await request(app()).get(provisional)).status).toBe(401);
-  expect((await read(staff)).status).toBe(403);
-  expect((await read(denied)).status).toBe(403);
-  expect((await read(token).query({ sheet: "5_Saldo_Simpanan" })).status).toBe(422);
-  const response = await read(token);
-  expect(response.status).toBe(200);
-  expect(response.headers["cache-control"]).toContain("no-store");
-  expect(response.body.data).toEqual([
-    { temporaryId: "TMP-0001", fullName: "Sumber Uji", legacyNo: null, sourceRow: 4, revision: 0,
-      nik: null, address: null, birthPlace: null, birthDate: null, occupation: null },
-    { temporaryId: "TMP-SRC-0001", fullName: "Sumber Kedua", legacyNo: "17", sourceRow: 5, revision: 0,
-      nik: null, address: null, birthPlace: null, birthDate: null, occupation: null }
-  ]);
-  const live = await request(app()).get("/api/members").set("Authorization", `Bearer ${token}`);
-  expect(live.status).toBe(200);
-  expect(live.body.data).toEqual([]);
+  const slug = "kopkar-provisional-test";
+  const email = "kopkar-provisional@test.example";
+  const tenant = await setupTenant({ slug, registrationNo: slug, adminEmail: email });
+  await db.tenant.update({ where: { id: tenant.user.tenantId }, data: { id: KOPKAR_RAT_TENANT_ID } });
+  try {
+    const { accessToken: token } = await login(slug, email, "rahasia123");
+    const claims = verifyAccessToken(token, "test-secret");
+    const denied = signAccessToken({ ...claims, permissions: { ...claims.permissions, members: {} } }, "test-secret", "15m");
+    const read = (accessToken: string) => request(app()).get(provisional).set("Authorization", `Bearer ${accessToken}`);
+    expect((await request(app()).get(provisional)).status).toBe(401);
+    expect((await read(staff)).status).toBe(403);
+    expect((await read(denied)).status).toBe(403);
+    expect((await read(token).query({ sheet: "5_Saldo_Simpanan" })).status).toBe(422);
+    const response = await read(token);
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body.data).toEqual([
+      { temporaryId: "TMP-0001", fullName: "Sumber Uji", legacyNo: null, sourceRow: 4, revision: 0,
+        nik: null, address: null, birthPlace: null, birthDate: null, occupation: null },
+      { temporaryId: "TMP-SRC-0001", fullName: "Sumber Kedua", legacyNo: "17", sourceRow: 5, revision: 0,
+        nik: null, address: null, birthPlace: null, birthDate: null, occupation: null }
+    ]);
+    const live = await request(app()).get("/api/members").set("Authorization", `Bearer ${token}`);
+    expect(live.status).toBe(200);
+    expect(live.body.data).toEqual([]);
+  } finally {
+    await db.tenant.deleteMany({ where: { id: KOPKAR_RAT_TENANT_ID } });
+  }
 });
 
 it("lets only the active Kopkar Super Admin review and download the source archive", async () => {

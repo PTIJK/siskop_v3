@@ -74,6 +74,28 @@ describe("member portal", () => {
     expect((await login()).status).toBe(200);
   });
 
+  it("blocks an existing member session after its package loses portal access", async () => {
+    const admin = await portalMember(["member_portal"]);
+    const session = await login();
+    const token = session.body.data.accessToken;
+    expect((await request(app()).get("/api/member/dashboard").auth(token, { type: "bearer" })).status).toBe(200);
+    await db.tenantSubscription.deleteMany({ where: { tenantId: admin.user.tenantId } });
+    await attachSubscription(admin.user.tenantId, custom([]));
+    const blocked = await request(app()).get("/api/member/dashboard").auth(token, { type: "bearer" });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.details.feature).toBe("member_portal");
+  });
+
+  it("applies cancelled payment standing to existing member sessions", async () => {
+    const admin = await portalMember(["member_portal"]);
+    const session = await login();
+    await db.tenantSubscription.updateMany({ where: { tenantId: admin.user.tenantId }, data: { status: "CANCELLED" } });
+    clearEntitlementCache(admin.user.tenantId);
+    const blocked = await request(app()).get("/api/member/dashboard").auth(session.body.data.accessToken, { type: "bearer" });
+    expect(blocked.status).toBe(402);
+    expect(blocked.body.error.details.reason).toBe("CANCELLED");
+  });
+
   it("a wrong password still looks like any other failed login, not a package error", async () => {
     await portalMember([]);
     const res = await request(app()).post("/api/member-auth/login").set("Host", "demo.localhost").send({ nik: DEFAULT_MEMBER.nik, password: "salah" });
@@ -82,6 +104,16 @@ describe("member portal", () => {
 });
 
 describe("collector login", () => {
+  it("blocks an existing collector session after collector access is removed", async () => {
+    const admin = await setupTenant();
+    await attachSubscription(admin.user.tenantId, custom(["collector_access"]));
+    const collector = await createStaffSession(admin.user.tenantId, "demo", "Kolektor", "existing@demo.test");
+    await db.tenantSubscription.deleteMany({ where: { tenantId: admin.user.tenantId } });
+    await attachSubscription(admin.user.tenantId, custom([]));
+    const blocked = await request(app()).get("/api/members").auth(collector.accessToken, { type: "bearer" });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.details.feature).toBe("collector_access");
+  });
   it("refuses a Kolektor when the package lacks collector_access, but not other staff", async () => {
     const admin = await setupTenant();
     await attachSubscription(admin.user.tenantId, custom([]));

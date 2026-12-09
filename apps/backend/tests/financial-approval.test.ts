@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import request from "supertest";
+import { db } from "../src/lib/db.js";
+import { login } from "../src/modules/auth/service.js";
+import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
+import { cleanReferrals, makePartner } from "./referral-fixture.js";
+
+const { proofClock, getUser } = vi.hoisted(() => ({ proofClock: Math.floor(Date.now() / 1000), getUser: vi.fn() }));
+vi.mock("../src/modules/onboarding/firebase.js", () => ({
+  firebaseAuth: () => ({ getUser }),
+  verifyFirebaseIdentity: vi.fn(async (proof: string) => {
+    const [uid, factor, age] = proof.split(":");
+    return { uid, firebaseMfa: factor === "totp", authTime: proofClock - Number(age ?? 0) };
+  }),
+  assertFirebaseSession: vi.fn(async () => {})
+}));
+
+type Session = Awaited<ReturnType<typeof setupTenant>>;
+const auth = (session: Session) => `Bearer ${session.accessToken}`;
+const call = () => request(app());
+const loanPath = "/api/loans";
+
+beforeEach(async () => {
+  vi.stubEnv("JWT_SECRET", "test-secret");
+  vi.stubEnv("JWT_REFRESH_SECRET", "test-refresh-secret");
+  vi.stubEnv("FINANCIAL_APPROVAL_REQUIRED", "true");
+  vi.stubEnv("STAFF_MFA_REQUIRED", "false");
+  getUser.mockReset().mockResolvedValue({ disabled: false, multiFactor: { enrolledFactors: [{ factorId: "totp" }] } });
+  await db.financialVerification.deleteMany({});
+  await db.financialApproval.deleteMany({});
+  await cleanReferrals();
+  await db.tenant.deleteMany({});
+  await db.accountIdentity.deleteMany({});
+});
+afterEach(() => vi.unstubAllEnvs());
+
+async function attach(session: Session, uid: string, platform = false) {
+  await db.user.update({
+    where: { id: session.user.id, tenantId: session.user.tenantId },
+    data: { firebaseUid: uid, ...(platform ? { isPlatformAdmin: true } : {}) }
+  });
+}
+
+it("requires fresh verification from two staff, blocks cross-koperasi approval and posts a loan only once", async () => {
+  const maker = await setupTenant();
+  const checker = await createStaffSession(maker.user.tenantId, "demo", "Manager", "checker@test.example");
+  const outsider = await setupTenant({ slug: "outside", registrationNo: "KOP-OUTSIDE" });
+  await attach(maker, "maker");
+  await attach(checker, "checker");
+  await attach(outsider, "outside");
+  const tenantId = maker.user.tenantId;
+  const defaultUnit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+  const branch = await db.cooperativeUnit.create({ data: { tenantId, name: "Cabang utara", type: defaultUnit.type } });
+  await db.userUnit.create({ data: { userId: checker.user.id, unitId: branch.id } });
+  const member = await createMemberWithPokokSaving(maker.accessToken);
+  const config = await call().post(`${loanPath}/configs`).set("Authorization", auth(maker))
+    .send({ name: "Test loan", type: "KONVENSIONAL", rateType: "BUNGA", rate: 12, maxTermMonths: 12 });
+  expect(config.status).toBe(201);
+  const loan = { memberId: member.id, loanConfigId: config.body.data.id, unitId: branch.id, principalAmount: 500000, termMonths: 3, acknowledgeBmpp: true, disbursedAt: "2026-12-04" };
+  const submit = (idToken?: string) => call().post(loanPath).set("Authorization", auth(maker)).send({ ...loan, idToken });
+  const readiness = (unitId: string) => call().get(`${loanPath}/disbursement-readiness`).set("Authorization", auth(maker)).query({ unitId });
+  expect((await readiness(defaultUnit.id)).body.data.ready).toBe(false);
+  expect((await readiness(branch.id)).body.data.ready).toBe(true);
+  expect((await call().post(loanPath).set("Authorization", auth(maker))
+    .send({ ...loan, unitId: defaultUnit.id, idToken: "maker:totp" })).status).toBe(403);
+  for (const proof of [undefined, "maker:totp:180", "maker:password", "checker:totp"]) {
+    expect((await submit(proof)).body.error.code).toBe("MFA_REQUIRED");
+  }
+
+  const submitted = await submit("maker:totp");
+  expect(submitted.status).toBe(202);
+  const id = submitted.body.data.approvalId;
+  expect((await submit("maker:totp")).status).toBe(409);
+  const approve = (session: Session, idToken: string) => call().post(`${loanPath}/approvals/${id}/approve`)
+    .set("Authorization", auth(session)).send({ idToken });
+  expect(await db.loan.count({ where: { tenantId: maker.user.tenantId } })).toBe(0);
+  expect((await approve(maker, "maker:totp")).status).toBe(403);
+  expect((await approve(outsider, "outside:totp")).status).toBe(404);
+  expect((await approve(checker, "checker:password")).body.error.code).toBe("MFA_REQUIRED");
+  const queue = await call().get(`${loanPath}/approvals`).set("Authorization", auth(checker));
+  expect(queue.body.data.items).toMatchObject([{ id, canApprove: true, summary: { principal: "500000" } }]);
+
+  getUser.mockResolvedValueOnce({ disabled: false }).mockResolvedValueOnce({ disabled: false });
+  expect((await approve(checker, "checker:totp")).status).toBe(403);
+  const results = await Promise.all([approve(checker, "checker:totp"), approve(checker, "checker:totp")]);
+  expect(results.filter((response) => response.status === 201)).toHaveLength(1);
+  expect(await db.loan.count({ where: { tenantId: maker.user.tenantId, unitId: branch.id, status: "ACTIVE" } })).toBe(1);
+  const approval = await db.financialApproval.findUniqueOrThrow({ where: { id } });
+  expect(approval).toMatchObject({ requestedBy: maker.user.id, approvedBy: checker.user.id });
+  expect(await db.auditLog.count({ where: { entityId: id, tenantId: maker.user.tenantId } })).toBe(2);
+});
+
+it("keeps a partner's payout account unchanged until another platform admin approves the exact request", async () => {
+  const makerStaff = await setupTenant();
+  const checkerStaff = await createStaffSession(makerStaff.user.tenantId, "demo", "Super Admin", "platform-checker@test.example");
+  await attach(makerStaff, "platform-maker", true);
+  await attach(checkerStaff, "platform-checker", true);
+  const maker = await login("demo", makerStaff.user.email, "rahasia123");
+  const checker = await login("demo", checkerStaff.user.email, "rahasia123");
+  const partner = await makePartner();
+  const path = `/api/platform/partners/${partner.id}`;
+  const account = { bankName: "Mandiri", bankAccountNo: "9876543210", bankAccountName: "Rekening Baru" };
+  const direct = await call().patch(path).set("Authorization", auth(maker)).send(account);
+  expect(direct.status).toBe(409);
+
+  const pending = await call().post(`${path}/payout-account-approvals`).set("Authorization", auth(maker))
+    .send({ account, idToken: "platform-maker:totp" });
+  expect(pending.status).toBe(202);
+  const id = pending.body.data.approvalId;
+  const competing = await call().post(`${path}/payout-account-approvals`).set("Authorization", auth(maker))
+    .send({ account: { ...account, bankAccountNo: "7777777777" }, idToken: "platform-maker:totp:1" });
+  expect(competing.status).toBe(202);
+  const current = () => db.referralPartner.findUniqueOrThrow({ where: { id: partner.id } });
+  expect((await current()).bankAccountNo).toBe(partner.bankAccountNo);
+  const approve = (session: Session, idToken: string) => call().post(`${path}/payout-account-approvals/${id}/approve`)
+    .set("Authorization", auth(session)).send({ idToken, account: { ...account, bankAccountNo: "111110000" } });
+  expect((await approve(maker, "platform-maker:totp")).status).toBe(403);
+  expect((await approve(checker, "platform-checker:totp")).status).toBe(200);
+  expect(await current()).toMatchObject(account);
+  expect((await approve(checker, "platform-checker:totp")).status).toBe(404);
+  const stale = await call().post(`${path}/payout-account-approvals/${competing.body.data.approvalId}/approve`)
+    .set("Authorization", auth(checker)).send({ idToken: "platform-checker:totp:1" });
+  expect(stale.status).toBe(409);
+  expect(await current()).toMatchObject(account);
+  const audit = await db.pricingAuditLog.findFirstOrThrow({ where: { entityId: partner.id, action: "UPDATED" } });
+  expect(JSON.stringify(audit.after)).not.toContain(account.bankAccountNo);
+
+  const expiredId = competing.body.data.approvalId;
+  const expired = await db.financialApproval.update({ where: { id: expiredId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  const requestAudit = await db.auditLog.findFirstOrThrow({
+    where: { tenantId: maker.user.tenantId, entityId: expiredId, action: "financial_approval.requested" }
+  });
+  const pendingAgain = await call().post(`${path}/payout-account-approvals`).set("Authorization", auth(maker))
+    .send({ account: { ...account, bankAccountNo: "8888888888" }, idToken: "platform-maker:totp:2" });
+  expect(pendingAgain.status).toBe(202);
+  const pendingId = pendingAgain.body.data.approvalId;
+  const readApproval = (id: string) => db.financialApproval.findUniqueOrThrow({ where: { id } });
+  const unexpired = await readApproval(pendingId);
+  const approved = await readApproval(id);
+  expect(approved).toMatchObject({ payload: {}, summary: {} });
+  const loan = await db.financialApproval.create({ data: {
+    scope: `tenant:${maker.user.tenantId}`, kind: "LOAN_DISBURSEMENT", targetId: "test-loan",
+    requestedBy: maker.user.id, requesterName: expired.requesterName, expiresAt: expired.expiresAt,
+    payload: { principal: "500000" }, summary: { principal: "500000" }
+  } });
+
+  vi.stubEnv("SCHEDULER_SECRET", "test-scheduler-secret");
+  const runDaily = () => call().post("/api/scheduler/run-daily").set("x-scheduler-token", "test-scheduler-secret").expect(200);
+  expect((await runDaily()).body.data.payoutApprovalRedaction).toEqual({ redacted: 1, failed: 0 });
+  expect(await readApproval(expiredId)).toEqual({ ...expired, payload: {}, summary: {} });
+  expect(await readApproval(pendingId)).toEqual(unexpired);
+  expect(await readApproval(id)).toEqual(approved);
+  expect(await readApproval(loan.id)).toEqual(loan);
+  expect(await db.auditLog.findUnique({ where: { id: requestAudit.id } })).toEqual(requestAudit);
+  expect(await current()).toMatchObject(account);
+  expect((await runDaily()).body.data.payoutApprovalRedaction).toEqual({ redacted: 0, failed: 0 });
+});

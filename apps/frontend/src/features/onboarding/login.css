@@ -1,38 +1,69 @@
-/* Sign-in: one centred card on a white page. Same light tokens as the landing page. */
 .marketing.login-page {
-  --forest: #f6f7fb;
+  --destructive: 4 66% 42%;
   display: grid;
   place-items: center;
-  padding: 24px 16px;
-  background: radial-gradient(60% 50% at 50% 0%, #4f5fd91a, transparent 70%), var(--forest);
+  padding: 32px 20px;
 }
-.marketing.login-page .login-card {
-  width: 100%;
-  max-width: 460px;
-  padding: 40px;
+.login-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 460px);
+  overflow-wrap: anywhere;
   border: 1px solid var(--rule);
-  border-radius: 24px;
-  background: #ffffff;
-  box-shadow: 0 24px 80px -24px #4f5fd933;
-  outline: none;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 16px 44px -34px var(--mint);
 }
-@media (max-width: 520px) {
-  .marketing.login-page .login-card {
-    padding: 28px 20px;
-    border-radius: 18px;
-  }
+.login-context {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(24px, 4vw, 44px);
+  border-radius: 19px 19px 0 0;
+  color: white;
+  background: var(--mint);
 }
-.marketing.login-page .login-back {
+.login-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-weight: 800;
+  font-size: 21px;
+}
+.login-identity img { filter: brightness(0) invert(1); }
+.login-context h1 {
+  font-size: clamp(28px, 3.5vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+.login-guidance {
+  margin-top: 12px;
+  color: #d5dfec;
+  font-size: 15px;
+}
+.login-back {
+  order: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  margin: -8px 0 12px;
+  margin-top: auto;
+  padding-top: 12px;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--muted-mint);
-  text-decoration: none;
 }
-.marketing.login-page .login-back:hover {
-  color: var(--lime);
+.login-context .login-back:focus-visible { outline-color: white; }
+.login-controls { min-width: 0; padding: clamp(24px, 4vw, 42px); }
+@media (min-width: 701px) {
+  .login-card { width: min(100%, 880px); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .login-context { border-radius: 19px 0 0 19px; }
+}
+@media (max-width: 700px) {
+  .marketing.login-page { padding: 16px 12px; }
+  .login-context { position: relative; padding: 20px; border-radius: 19px 19px 0 0; }
+  .login-identity { margin-bottom: 20px; font-size: 17px; }
+  .login-identity img { width: 30px; }
+  .login-back { position: absolute; top: 12px; right: 20px; padding: 0; font-size: 12px; }
+  .login-controls { padding: 24px 20px; }
 }

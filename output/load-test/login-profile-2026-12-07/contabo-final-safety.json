@@ -1,0 +1,9 @@
+{
+  "production_container_state_unchanged": true,
+  "observed_container_count": 9,
+  "generator_units_active": false,
+  "generator_removal": {
+    "removed": true,
+    "production_configuration_changed": false
+  }
+}

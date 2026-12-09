@@ -1,4 +1,4 @@
-import { PackageFeatures } from "../components/PackageFeatures";
+import { LandingPackageCard } from "../components/LandingPackageCard";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -15,15 +15,13 @@ import {
   Store,
   Users
 } from "lucide-react";
-import type { BillingCycle } from "@siskop/types";
 import { track } from "@/lib/analytics";
 import { MarketingShell } from "../components/MarketingShell";
 import { Definition, Faq, LastUpdated } from "../components/LandingSeo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CycleToggle } from "../components/PackagePicker";
-import { errorMessage, rupiah, unitNames, usePublicPricing } from "../api";
-import { formatTaxRate, priceOf, recalledReferral, referralLink, rememberReferral, yearlySaving } from "../registration";
+import { errorMessage, unitNames, usePublicPricing } from "../api";
+import { formatTaxRate, recalledReferral, rememberReferral } from "../registration";
 import "../landing.css";
 
 const featureChips = ["Anggota", "Simpanan", "Pinjaman", "Akuntansi", "Laporan", "Unit usaha", "Whitelabel"];
@@ -155,7 +153,7 @@ function ProductPreview() {
 export default function LandingPage() {
   const container = useRef<HTMLElement>(null);
   const catalog = usePublicPricing();
-  const [cycle, setCycle] = useState<BillingCycle>("MONTHLY");
+  const packages = catalog.data?.packages.filter((pkg) => !pkg.isCustom) ?? [];
   const [search] = useSearchParams();
   const linkedRef = search.get("ref")?.trim() || null;
   // Read in an effect, not during render: the prerendered HTML has no URL or localStorage to read from.
@@ -261,72 +259,41 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id='paket' className='catalog-section content-width'>
-          <div className='section-heading reveal'>
-            <h2>Pilih paket untuk koperasi Anda</h2>
-            <p>
-              Pilih periode tagihan, lalu lanjutkan dengan paket yang sesuai.
-              <br />
-              {catalog.data ? (formatTaxRate(catalog.data.settings.taxRate) ? `Harga belum termasuk PPN ${formatTaxRate(catalog.data.settings.taxRate)}.` : "Harga belum termasuk PPN.") : null}
-            </p>
-          </div>
-          {catalog.isPending ? (
-            <div className='catalog-loading' role='status' aria-label='Memuat paket'>
-              <Skeleton className='h-56 w-full' />
+        <section id='paket' className='catalog-section pricing-catalog' aria-labelledby='pricing-title'>
+          <div className='pricing-content'>
+            <div className='pricing-heading'>
+              <h2 id='pricing-title'>Paket yang pas untuk koperasi Anda.</h2>
+              <p>Bandingkan biaya bulanan dan tahunan langsung di setiap paket.</p>
             </div>
-          ) : catalog.isError ? (
-            <div className='catalog-empty' role='alert'>
-              <h3>Paket belum dapat dimuat.</h3>
-              <p>{errorMessage(catalog.error)}</p>
-              <Button variant='outline' onClick={() => void catalog.refetch()}>
-                <RefreshCw /> Coba lagi
-              </Button>
-            </div>
-          ) : catalog.data.packages.length === 0 ? (
-            <div className='catalog-empty'>
-              <h3>Paket sedang disiapkan.</h3>
-              <p>Silakan kunjungi kembali untuk melihat paket yang tersedia.</p>
-            </div>
-          ) : (
-            <>
-              <CycleToggle
-                cycles={catalog.data.settings.enabledCycles}
-                value={catalog.data.settings.enabledCycles.includes(cycle) ? cycle : (catalog.data.settings.enabledCycles[0] ?? "MONTHLY")}
-                onChange={setCycle}
-                saving={Math.max(0, ...catalog.data.packages.map((p) => yearlySaving(p) ?? 0))}
-              />
-              <div className='package-list'>
-                {catalog.data.packages.filter((pkg) => !pkg.isCustom || catalog.data.settings.customEnabled).map((pkg) => {
-                  const shown = catalog.data.settings.enabledCycles.includes(cycle) ? cycle : (catalog.data.settings.enabledCycles[0] ?? "MONTHLY");
-                  const price = priceOf(pkg, shown);
-                  return (
-                    <article className='package-band' key={pkg.code}>
-                      <div className='package-name'>
-                        <h3>{pkg.name}</h3>
-                        <p>{pkg.isCustom ? "Susun sendiri fitur yang Anda butuhkan." : "Ruang untuk operasional koperasi Anda."}</p>
-                        <div className='package-price'>
-                          {pkg.isCustom ? "Sesuai pilihan" : price === null ? "Gratis" : rupiah(price)}
-                          {!pkg.isCustom && price !== null ? <span> / {shown === "MONTHLY" ? "bulan" : "tahun"}</span> : null}
-                        </div>
-                      </div>
-                      <PackageFeatures pkg={pkg} catalog={catalog.data} />
-                      <div className='package-action'>
-                        <Button asChild size='lg'>
-                          <Link
-                            to={referralLink(`/register?package=${encodeURIComponent(pkg.code)}&cycle=${shown.toLowerCase()}`, referralCode)}
-                            onClick={() => track("cta_signup_click", { location: "pricing", label: "pilih_paket", package: pkg.code, cycle: shown })}
-                          >
-                            Daftar dengan paket ini <ArrowUpRight />
-                          </Link>
-                        </Button>
-                        <span>{price === null && !pkg.isCustom ? "Aktif segera setelah mendaftar." : "Aktif setelah pembayaran dikonfirmasi."}</span>
-                      </div>
-                    </article>
-                  );
-                })}
+            {catalog.isPending ? (
+              <div className='catalog-loading' role='status' aria-label='Memuat paket'>
+                <Skeleton className='h-56 w-full' />
               </div>
-            </>
-          )}
+            ) : catalog.isError ? (
+              <div className='catalog-empty' role='alert'>
+                <h3>Paket belum dapat dimuat.</h3>
+                <p>{errorMessage(catalog.error)}</p>
+                <Button variant='outline' onClick={() => void catalog.refetch()}>
+                  <RefreshCw /> Coba lagi
+                </Button>
+              </div>
+            ) : packages.length === 0 ? (
+              <div className='catalog-empty'>
+                <h3>Paket sedang disiapkan.</h3>
+                <p>Silakan kunjungi kembali untuk melihat paket yang tersedia.</p>
+              </div>
+            ) : (
+              <>
+                <div className='pricing-grid'>
+                  {packages.map((pkg) => <LandingPackageCard key={pkg.code} pkg={pkg} catalog={catalog.data} referralCode={referralCode} />)}
+                </div>
+                <p className='pricing-tax-note'>
+                  {formatTaxRate(catalog.data.settings.taxRate) ? `Harga belum termasuk PPN ${formatTaxRate(catalog.data.settings.taxRate)}.` : "Harga belum termasuk PPN."}
+                  {catalog.data.settings.enabledCycles.includes("YEARLY") ? " Paket tahunan dibayar sekaligus untuk 12 bulan." : null}
+                </p>
+              </>
+            )}
+          </div>
         </section>
 
         <section id='cara-bergabung' className='how-section content-width reveal'>
@@ -337,7 +304,7 @@ export default function LandingPage() {
               ["Isi data koperasi", "Lengkapi data badan hukum dan buat akun pengurus."],
               [
                 "Periksa dan kirim",
-                "Paket gratis langsung aktif. Untuk paket berbayar, ikuti petunjuk pada tagihan pertama."
+                "Trial gratis 3 hari dimulai setelah persetujuan admin platform. Paket berbayar aktif setelah pembayaran dikonfirmasi."
               ]
             ].map(([title, description], index) => (
               <li key={title}>
@@ -370,7 +337,7 @@ export default function LandingPage() {
         <section className='lp-cta content-width reveal' aria-labelledby='cta-title'>
           <ShieldCheck aria-hidden='true' />
           <h2 id='cta-title'>Siap membawa koperasi Anda naik kelas?</h2>
-          <p>Mulai dari paket gratis, tingkatkan kapan pun koperasi Anda siap.</p>
+          <p>Coba gratis selama 3 hari setelah persetujuan admin platform.</p>
           <Button asChild size='lg'>
             <a href='#paket' onClick={() => track("cta_pricing_click", { location: "cta", label: "temukan_paket" })}>
               Temukan paket Anda <ArrowUpRight />

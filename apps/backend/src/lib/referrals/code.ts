@@ -1,12 +1,12 @@
 import { randomInt } from "node:crypto";
 
 const PREFIX = "NEX-";
-const LENGTH = 6;
+const LENGTH = 4;
 
 /** Crockford base32 minus 0 and 1, so no code can be misread as O, I or L. */
 export const REFERRAL_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-// Generated codes are 6 characters; an admin's vanity suffix may be 3–12.
+// Keep existing codes valid; newly generated suffixes use four characters.
 const CODE_PATTERN = /^NEX-[A-Z0-9]{3,12}$/;
 
 /** `random(n)` returns an integer in [0, n); defaults to a CSPRNG so codes can't be guessed. */

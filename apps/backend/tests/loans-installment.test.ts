@@ -64,7 +64,7 @@ describe("POST /api/loans/configs — frequency/method compatibility", () => {
 describe("POST /api/loans — DAILY installment schedule", () => {
   it("creates an installment for each operating day, none on Sunday/holiday", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -98,7 +98,7 @@ describe("POST /api/loans — DAILY installment schedule", () => {
 
   it("sums principalDue/interestDue across installments to the loan's principal/total interest", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -127,7 +127,7 @@ describe("POST /api/loans — DAILY installment schedule", () => {
 describe("POST /api/loans — rate override (D3)", () => {
   it("rejects a rate override with no rateNote", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -147,7 +147,7 @@ describe("POST /api/loans — rate override (D3)", () => {
 
   it("rejects a rate override above the 24%/year regulatory cap even with a note", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -168,7 +168,7 @@ describe("POST /api/loans — rate override (D3)", () => {
 
   it("saves an overridden rate with its note and audits the change", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -197,7 +197,7 @@ describe("POST /api/loans — rate override (D3)", () => {
 describe("POST /api/loans — free-text notes", () => {
   it("stores notes separately from rateNote, without needing a rate override", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
 
     const res = await request(app())
@@ -234,7 +234,7 @@ describe("POST /api/loans/:id/pay — installment allocation", () => {
 
   it("allocates a payment across installments oldest-first, closing full ones and leaving a partial", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const loan = await createDailyLoan(admin.accessToken, member.id, config.id);
 
@@ -265,7 +265,7 @@ describe("POST /api/loans/:id/pay — installment allocation", () => {
 
   it("rejects a payment larger than the loan's remaining amount", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const loan = await createDailyLoan(admin.accessToken, member.id, config.id);
     const created = await db.loan.findFirstOrThrow({ where: { id: loan.id, tenantId: admin.user.tenantId } });
@@ -281,7 +281,7 @@ describe("POST /api/loans/:id/pay — installment allocation", () => {
 
   it("degrades KOL from the oldest overdue unpaid installment once schedule-based", async () => {
     const admin = await setupTenant();
-    const member = await createMemberWithPokokSaving(admin.accessToken);
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
     const config = await createLoanConfigAs(admin.accessToken);
     const created = await request(app())
       .post("/api/loans")

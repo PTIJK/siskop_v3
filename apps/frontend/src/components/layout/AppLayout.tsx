@@ -1,4 +1,6 @@
+import { SetupFinishing, isFinishingStep } from "./SetupFinishing";
 import type { WorkspaceSetup } from "@siskop/types";
+import { nexcoopEmailLink } from "@siskop/types";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiRequestError } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -35,7 +37,16 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const checkingSetup = Boolean(user?.permissions?.config?.update) && !isPlatformAdmin;
+  const trial = useQuery({
+    queryKey: ["trial-access", user?.tenantId],
+    queryFn: () => apiFetch<{ state: string; endsAt: string | null }>("/config/trial"),
+    enabled: Boolean(user) && !isPlatformAdmin,
+    refetchInterval: 15000,
+    retry: false
+  });
+  const trialBlocked = trial.data?.state === "PENDING_APPROVAL" || trial.data?.state === "PAYMENT_ONLY";
+  const canConfigureSetup = Boolean(user?.permissions?.config?.update);
+  const checkingSetup = !trialBlocked && Boolean(user) && !isPlatformAdmin;
   const setup = useQuery({
     queryKey: ["workspace-setup", user?.tenantId],
     queryFn: async () => {
@@ -104,7 +115,7 @@ export function AppLayout() {
   if (tenantSlug() === null && !isPlatformAdmin) {
     if (accessConfig.isPending) return <p role="status" className="p-8">Memeriksa alamat koperasi…</p>;
     if (accessConfig.isError) return <p role="alert" className="p-8">Belum dapat memeriksa akses. <button onClick={() => void accessConfig.refetch()}>Coba lagi</button></p>;
-    if (accessConfig.data?.enabled) return <Navigate to="/login?select=1" replace />;
+    if (accessConfig.data?.enabled) return <Navigate to="/login" replace />;
   }
   if (!user) return <Navigate to="/login" replace />;
 
@@ -119,7 +130,23 @@ export function AppLayout() {
 
   const setupStep = checkingSetup ? setup.data?.setupStep : null;
 
-  if (setupStep && location.pathname !== "/dashboard") {
+  if (trialBlocked) return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6" role="dialog" aria-modal="true" aria-labelledby="trial-heading">
+      <h1 id="trial-heading" className="text-2xl font-semibold">{trial.data?.state === "PENDING_APPROVAL" ? "Menunggu persetujuan trial" : "Masa trial berakhir"}</h1>
+      <p>{trial.data?.state === "PENDING_APPROVAL" ? "Admin platform sedang memverifikasi pendaftaran koperasi Anda." : "Lanjutkan berlangganan untuk membuka kembali workspace dan data koperasi Anda."}</p>
+      {trial.data?.state === "PAYMENT_ONLY" && <p>Data workspace dihapus 2 hari setelah trial berakhir jika pembayaran belum dikonfirmasi.</p>}
+      <p className="text-sm text-muted-foreground">{trial.data?.state === "PAYMENT_ONLY" ? "Pembayaran online sedang disiapkan. Hubungi tim NexCoop melalui email untuk informasi pembayaran." : "Hubungi tim NexCoop melalui email jika membutuhkan bantuan pendaftaran."}</p>
+      <Button asChild><a href={nexcoopEmailLink(trial.data?.state === "PAYMENT_ONLY" ? "Perpanjangan trial NexCoop" : "Bantuan pendaftaran NexCoop",
+        `Halo tim NexCoop,\n\nID koperasi: ${user?.tenantId}\nNama pengurus: ${user?.name}\n\nMohon bantuan untuk melanjutkan pendaftaran atau langganan.\n`)}>
+        {trial.data?.state === "PAYMENT_ONLY" ? "Hubungi tim untuk pembayaran" : "Hubungi tim untuk bantuan"}
+      </a></Button>
+      <Button variant="outline" onClick={() => void trial.refetch()}>Periksa status</Button>
+    </main>
+  );
+
+  const preparingOpeningData = canConfigureSetup && setupStep === "DATA" &&
+    (location.pathname.startsWith("/impor-excel") || location.pathname === "/config" || location.pathname === "/journal/new" || location.pathname === "/reports/accounting");
+  if (setupStep && !preparingOpeningData && location.pathname !== "/dashboard") {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -147,8 +174,14 @@ export function AppLayout() {
               <Button size="sm" variant="outline" onClick={() => void setup.refetch()}>Coba lagi</Button>
             </div>
           )}
-          {setupStep ? (
-            <SetupTimeline setupStep={setupStep} completedSteps={setup.data?.completedSteps}
+          {preparingOpeningData && <Button className="mb-4" variant="outline" onClick={() => navigate("/dashboard")}>Kembali ke Buka buku</Button>}
+          {setupStep && !preparingOpeningData ? (
+            !canConfigureSetup ? <section className="space-y-2">
+              <h1 className="text-2xl font-semibold">Buku koperasi belum dibuka</h1>
+              <p>Pengurus masih menyiapkan data awal. Coba lagi setelah pengurus membuka buku.</p>
+              <Button variant="outline" onClick={() => void setup.refetch()}>Periksa status</Button>
+            </section> :
+            isFinishingStep(setupStep) ? <SetupFinishing key={setupStep} step={setupStep} onRefresh={refreshSetup} /> : <SetupTimeline setupStep={setupStep} completedSteps={setup.data?.completedSteps}
               unavailableSteps={setup.data?.unavailableSteps} onRefresh={refreshSetup} />
           ) : (
             <Suspense fallback={<PageLoading />}>

@@ -167,7 +167,7 @@ describe("POST /api/platform/partners/:id/approve", () => {
     const res = await admin.post(`/${id}/approve`);
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe("ACTIVE");
-    expect(res.body.data.code).toMatch(/^NEX-[A-Z0-9]{6}$/);
+    expect(res.body.data.code).toMatch(/^NEX-[A-Z0-9]{4}$/);
     const [p] = await partners();
     expect(p).toMatchObject({ status: "ACTIVE", reviewedById: adminId });
     expect(p!.reviewedAt).toBeInstanceOf(Date);
@@ -246,11 +246,14 @@ describe("partner emails", () => {
     expect(mail.text).toContain("2×24 jam");
   });
 
-  it("sends the code and a share link on approval", () => {
+  it.each([["NEX-BUDI", "BUDI"], ["NEX-7K2QPM", "7K2QPM"]])("sends the display code and package-selection link on approval (%s)", (code, shown) => {
     vi.stubEnv("PUBLIC_APP_URL", "https://siskop.test/");
-    const mail = buildPartnerApprovedEmail({ to: "a@b.test", name: "Budi", code: "NEX-BUDI", rate: "0.2000", months: 12 }, from);
-    expect(mail.text).toContain("NEX-BUDI");
-    expect(mail.text).toContain("https://siskop.test/register?ref=NEX-BUDI");
+    const mail = buildPartnerApprovedEmail({ to: "a@b.test", name: "Budi", code, rate: "0.2000", months: 12 }, from);
+    expect(mail.text).toContain("Kode mitra");
+    expect(mail.text).toContain(shown);
+    expect(mail.text).not.toContain(code);
+    expect(mail.html).not.toContain(code);
+    expect(mail.text).toContain(`https://siskop.test/?ref=${shown}#paket`);
     expect(mail.text).toContain("20%");
   });
 

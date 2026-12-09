@@ -24,6 +24,7 @@ export function planChecks(files) {
     if (file.startsWith('scripts/') || file.startsWith('.githooks/') || file === 'package.json') {
       add('node', '--test', 'scripts/pre-push.test.mjs');
     }
+    if (file.startsWith('scripts/cloud-qa')) add('node', '--test', 'scripts/cloud-qa.test.mjs');
     if (file.startsWith('infra/firebase/') || file.startsWith('.github/workflows/')) {
       add('python3', '-m', 'unittest', 'discover', '-s', 'infra/firebase/tests', '-v');
       add('node', '--test', 'infra/firebase/ci-proof.test.mjs', 'infra/firebase/scheduler.test.mjs');

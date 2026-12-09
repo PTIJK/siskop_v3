@@ -1,0 +1,45 @@
+{
+  "run": "k6-00193bd5bdc3",
+  "revision": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+  "generator": "vmi3303548",
+  "target": "srv2242978",
+  "k6": {
+    "member": 0,
+    "staff": 0
+  },
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "synthetic_pdfs_removed": true
+  },
+  "stop": null,
+  "finance": {
+    "attempted": 2039,
+    "acknowledged": 2039,
+    "committed": 2039,
+    "duplicate_attempt_markers": 0,
+    "duplicate_result_markers": 0,
+    "acknowledged_missing_commit": 0,
+    "committed_without_successful_response": 0,
+    "attempts_without_result": 0,
+    "unattributed_commits": 0,
+    "journal_anomalies": 0,
+    "strict_acknowledged_equals_committed": true,
+    "passed": true,
+    "snapshot_count": 4,
+    "fixture_checks_passed": true
+  },
+  "pdf_acks": 183,
+  "pdf_files": 183,
+  "pdf_ack_missing": 0,
+  "pdf_extra": 0,
+  "pdf_duplicate_ack": 0,
+  "contabo_samples": 83,
+  "production_container_state_unchanged_at_every_sample": true,
+  "contabo_min_available_ram_gib": 7.46,
+  "generator_units_confirmed_stopped": true,
+  "hostinger_virtual_disk": "sda",
+  "pdf_fields_reset": 4
+}

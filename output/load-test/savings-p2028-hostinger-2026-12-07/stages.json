@@ -1,0 +1,20 @@
+[
+  {
+    "folder": "06-per-role-120s-k6-f38a8b3f96c7",
+    "per_role": 6,
+    "seconds": 120,
+    "passed": false
+  },
+  {
+    "folder": "06-per-role-300s-k6-fb2c0bce3428",
+    "per_role": 6,
+    "seconds": 300,
+    "passed": true
+  },
+  {
+    "folder": "08-per-role-120s-k6-3882ab62ad80",
+    "per_role": 8,
+    "seconds": 120,
+    "passed": true
+  }
+]

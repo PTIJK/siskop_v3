@@ -64,6 +64,7 @@ export const listLoansQuerySchema = z.object({
   search: z.string().optional(),
   status: z.enum(["PENDING", "ACTIVE", "COMPLETED", "DEFAULTED"]).optional(),
   kolCategory: z.enum(["LANCAR", "DALAM_PERHATIAN", "KURANG_LANCAR", "DIRAGUKAN", "MACET"]).optional(),
+  unitId: z.string().cuid().optional(),
   memberId: z.string().optional(),
   loanConfigId: z.string().optional()
 });

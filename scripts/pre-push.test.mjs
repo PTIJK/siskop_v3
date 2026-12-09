@@ -9,7 +9,7 @@ import { planChecks } from './pre-push.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('frontend changes select frontend lint, typechecks and tests only', () => {
+test('application changes select the affected workspace', () => {
   assert.deepEqual(planChecks(['apps/frontend/src/App.tsx']).workspaces, ['@siskop/frontend']);
   assert.deepEqual(planChecks(['apps/mobile/src/App.tsx']).workspaces, ['@siskop/mobile']);
   assert.deepEqual(planChecks(['apps/backend/prisma/schema.prisma']).workspaces, ['@siskop/backend']);
@@ -86,7 +86,7 @@ if(args[0]==='port') console.log('127.0.0.1:43219');
   return { repository, remote, env, git, install, change, push, log };
 }
 
-test('real git push runs lint/typechecks/tests before remote ref appears', t => {
+test('frontend push runs lint, typechecks and tests', t => {
   const f = fixture(t);
   assert.equal(f.install().status, 0);
   f.change('apps/frontend/src/example.ts');
@@ -102,7 +102,7 @@ test('real git push runs lint/typechecks/tests before remote ref appears', t => 
 test('failed local test blocks actual remote update', t => {
   const f = fixture(t);
   assert.equal(f.install().status, 0);
-  f.change('apps/frontend/src/example.ts');
+  f.change('apps/backend/src/example.ts');
   f.env.HOOK_FAIL_TEST = '1';
   const result = f.push();
   assert.notEqual(result.status, 0);

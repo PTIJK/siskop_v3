@@ -1,13 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
-import type { TenantMembershipPage } from '@siskop/types'
+import type { Permissions, TenantMembershipPage } from '@siskop/types'
 import { db } from '../../lib/db.js'
 import { withoutTenantScope } from '../../lib/tenant-scope.js'
 import { forbidden, unauthorized } from '../../lib/errors.js'
 import { getEffectiveUnitIds } from '../../lib/unit-access.js'
+import { assertStaffMfa } from '../auth/staff-mfa.js'
+import { deriveUserRole } from '../../lib/user-mapper.js'
 import { sessionFor } from '../auth/service.js'
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../onboarding/firebase.js'
 import { status as registrationStatus } from '../onboarding/service.js'
+import { trialAccess } from '../onboarding/trial.js'
 import { centralUrl, tenantOrigin } from './config.js'
 
 export const secretValue = () => randomBytes(32).toString('base64url')
@@ -130,10 +133,18 @@ export async function login(idToken: string) {
   const identity = await db.accountIdentity.findUnique({ where: { firebaseUid: proof.uid } })
   if (!identity) return { result: { next: 'no_access' as const } }
   if (!identity.isActive) throw unauthorized('Akun tidak aktif.')
-  const platform = await withoutTenantScope(() =>
-    db.user.findFirst({ where: { identityId: identity.id, isActive: true, isPlatformAdmin: true }, include })
+  const bindings = await withoutTenantScope(() =>
+    db.user.findMany({ where: { identityId: identity.id }, include, take: 2 })
   )
-  if (platform) return { result: { next: 'dashboard' as const, session: await sessionFor(platform, proof.authTime) } }
+  if (bindings.length > 1) throw forbidden('Akun terhubung ke beberapa koperasi. Hubungi pengelola koperasi.')
+  const user = bindings.find((binding) => binding.isActive)
+  if (user?.isPlatformAdmin)
+    return { result: { next: 'dashboard' as const, session: await sessionFor(user, proof.authTime, proof.firebaseMfa) } }
+  const trial = user && trialAccess(user.tenant)
+  if (user && (trial === 'PENDING_APPROVAL' || trial === 'PAYMENT_ONLY'))
+    return { result: { next: 'awaiting_payment' as const, tenantId: user.tenantId, status: await registrationStatus(user.tenantId) } }
+  if (user && user.tenant.isActive)
+    assertStaffMfa(deriveUserRole(user), user.role.permissions as unknown as Permissions, proof.firebaseMfa)
   await db.identitySession.deleteMany({
     where: { OR: [{ expiresAt: { lt: new Date() } }, { lastSeenAt: { lt: new Date(Date.now() - 30 * 60_000) } }] }
   })
@@ -144,14 +155,13 @@ export async function login(idToken: string) {
       tokenHash: digest(token),
       identityId: identity.id,
       authTime: Math.floor(proof.authTime),
+      firebaseMfa: proof.firebaseMfa === true,
       expiresAt: future(8 * 60 * 60_000)
     },
     include: { identity: true }
   })
   const available = await memberships(identity.id)
   if (available.total === 1) return { token, result: await selectTenant(session, available.items[0]!.tenantId) }
-  if (available.total > 1)
-    return { token, result: { next: 'tenant_selection' as const, eligibleCount: available.total } }
   const pending = await withoutTenantScope(() =>
     db.user.findFirst({
       where: { identityId: identity.id, isActive: true, tenant: { subscription: { status: 'PENDING_PAYMENT' } } }
@@ -263,7 +273,7 @@ export async function redeemAttempt(
 
 async function consumeAttempt(attempt: Awaited<ReturnType<typeof attemptFor>>) {
   // Derive permissions before consuming; the transactional conditional update allows one winner.
-  const session = await sessionFor(attempt.membership, attempt.identitySession.authTime)
+  const session = await sessionFor(attempt.membership, attempt.identitySession.authTime, attempt.identitySession.firebaseMfa)
   await db.$transaction(async (tx) => {
     const changed = await tx.tenantLoginAttempt.updateMany({
       where: {

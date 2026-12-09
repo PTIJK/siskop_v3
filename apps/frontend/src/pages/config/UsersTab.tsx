@@ -1,14 +1,14 @@
 import { useTenantAccessConfig } from "@/features/tenant-access/api";
 import type { MembershipInvitationResponse } from "@siskop/types";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { CooperativeUnit, Role, User } from "@siskop/types";
 import { apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useEntitlements } from "@/hooks/useEntitlements";
+import { SUBSCRIPTION_KEY, useEntitlements } from "@/hooks/useEntitlements";
 import { QuotaBadge } from "@/components/shared/QuotaBadge";
 import { useAuth } from "@/stores/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -42,6 +42,7 @@ type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
 
 export function UsersTab() {
+  const queryClient = useQueryClient();
   const accessConfig = useTenantAccessConfig();
   const [inviteMode, setInviteMode] = useState(false);
   const [invitation, setInvitation] = useState<MembershipInvitationResponse | null>(null);
@@ -116,6 +117,7 @@ export function UsersTab() {
       toast({ title: "Pengguna ditambahkan" });
       setDialogOpen(false);
       void refetch();
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
     } catch (err) {
       setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");
     }
@@ -129,6 +131,7 @@ export function UsersTab() {
       toast({ title: "Pengguna diperbarui" });
       setDialogOpen(false);
       void refetch();
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
     } catch (err) {
       setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");
     }
@@ -139,6 +142,7 @@ export function UsersTab() {
       await apiPut(`/users/${user.id}`, { isActive: !user.isActive });
       toast({ title: user.isActive ? "Pengguna dinonaktifkan" : "Pengguna diaktifkan kembali" });
       void refetch();
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
     } catch (err) {
       toast({
         title: "Gagal mengubah status pengguna",
@@ -269,10 +273,11 @@ export function UsersTab() {
                   {units?.map((unit) => (
                     <div key={unit.id} className="flex items-center gap-2">
                       <Checkbox
+                        id={`edit-user-unit-${unit.id}`}
                         checked={editForm.watch("unitIds")?.includes(unit.id) ?? false}
                         onCheckedChange={() => toggleEditUnit(unit.id)}
                       />
-                      <span className="text-sm">{unit.name}</span>
+                      <Label htmlFor={`edit-user-unit-${unit.id}`} className="text-sm">{unit.name}</Label>
                     </div>
                   ))}
                 </div>
@@ -347,10 +352,11 @@ export function UsersTab() {
                   {units?.map((unit) => (
                     <div key={unit.id} className="flex items-center gap-2">
                       <Checkbox
+                        id={`create-user-unit-${unit.id}`}
                         checked={createForm.watch("unitIds")?.includes(unit.id) ?? false}
                         onCheckedChange={() => toggleCreateUnit(unit.id)}
                       />
-                      <span className="text-sm">{unit.name}</span>
+                      <Label htmlFor={`create-user-unit-${unit.id}`} className="text-sm">{unit.name}</Label>
                     </div>
                   ))}
                 </div>

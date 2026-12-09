@@ -1,4 +1,8 @@
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { saveKtp } from "../src/lib/upload-storage.js";
 import request from "supertest";
 import { db } from "../src/lib/db.js";
 import { app, createStaffSession, setupTenant } from "./helpers.js";
@@ -20,6 +24,44 @@ const MEMBER = {
   birthDate: "1985-03-15",
   occupation: "Pedagang"
 };
+
+it("protects existing KTP URLs and preserves member and registration previews", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "siskop-ktp-access-"));
+  vi.stubEnv("STORAGE_DRIVER", "local");
+  vi.stubEnv("STORAGE_PATH", directory);
+  try {
+    const admin = await setupTenant();
+    const anotherAdmin = await setupTenant({ slug: "other", registrationNo: "KOP-OTHER" });
+    const tenantId = admin.user.tenantId;
+    const teller = await createStaffSession(tenantId, "demo", "Teller", "teller@demo.test");
+    const server = app();
+    const image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+    const authorization = `Bearer ${admin.accessToken}`;
+    const created = await request(server).post("/api/members").set("Authorization", authorization).send(MEMBER);
+    expect(created.status).toBe(201);
+    const uploaded = await request(server).post(`/api/members/${created.body.data.id}/upload-ktp`)
+      .set("Authorization", authorization).attach("ktp", image, { filename: "ktp.jpg", contentType: "image/jpeg" });
+    expect(uploaded.status).toBe(200);
+    const url = uploaded.body.data.ktpPhotoUrl;
+    expect((await request(server).get(url)).status).toBe(401);
+    expect((await request(server).get(`/api${url}`).set("Authorization", `Bearer ${anotherAdmin.accessToken}`)).status).toBe(404);
+    const allowed = await request(server).get(`/api${url}`).set("Authorization", authorization);
+    expect(allowed.body).toEqual(image);
+    expect(allowed.headers["cache-control"]).toBe("private, no-store");
+    expect((await request(server).head(url).set("Authorization", authorization)).status).toBe(200);
+
+    const unlinked = await saveKtp(tenantId, image);
+    expect((await request(server).get(`/api${unlinked}`).set("Authorization", authorization)).status).toBe(404);
+    await db.memberRegistrationRequest.create({
+      data: { ...MEMBER, birthDate: new Date(MEMBER.birthDate), tenantId, ktpPhotoUrl: unlinked }
+    });
+    expect((await request(server).get(`/api${unlinked}`).set("Authorization", `Bearer ${teller.accessToken}`)).status).toBe(404);
+    expect((await request(server).get(`/api${unlinked}`).set("Authorization", authorization)).body).toEqual(image);
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 describe("passwordHash never reaches the wire", () => {
   it("is absent from create/list/get responses, even after portal access is activated", async () => {

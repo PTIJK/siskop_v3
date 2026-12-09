@@ -173,7 +173,7 @@ export interface QuickAction {
  * A cashier (store only) leads with a new sale, a manager with a new member,
  * a teller with a deposit. Capped at five.
  */
-export function buildQuickActions(ctx: Pick<NavContext, "can" | "isPlatformAdmin">): QuickAction[] {
+export function buildQuickActions(ctx: Pick<NavContext, "can" | "isPlatformAdmin" | "isLocked"> & { membersFull?: boolean }): QuickAction[] {
   if (ctx.isPlatformAdmin) return [];
   const setor: QuickAction = { id: "qa-setor", label: "Setor simpanan", href: "/savings/new", icon: PiggyBank };
   const pinjaman: QuickAction = { id: "qa-pinjaman", label: "Pinjaman baru", href: "/loans/new", icon: CreditCard };
@@ -182,8 +182,8 @@ export function buildQuickActions(ctx: Pick<NavContext, "can" | "isPlatformAdmin
 
   const canSetor = ctx.can("savings", "create");
   const canPinjaman = ctx.can("loans", "create");
-  const canAnggota = ctx.can("members", "create");
-  const canKasir = ctx.can("konsumen", "create");
+  const canAnggota = ctx.can("members", "create") && !ctx.membersFull && !ctx.isLocked("members");
+  const canKasir = ctx.can("konsumen", "create") && !ctx.isLocked("unit_konsumen");
   const isManager = ctx.can("config", "read") && canAnggota;
 
   const ordered: QuickAction[] = [];

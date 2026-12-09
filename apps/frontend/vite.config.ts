@@ -55,8 +55,7 @@ export default defineConfig({
         // likewise pass the original Host through (proxy_set_header Host $host).
         changeOrigin: false
       },
-      // Serves member KTP uploads (apps/backend/src/app.ts) — no tenant
-      // resolution involved, so changeOrigin doesn't matter here.
+      // Legacy KTP URLs use the same tenant and session checks as /api/uploads.
       "/uploads": {
         target: "http://localhost:3001",
         changeOrigin: false

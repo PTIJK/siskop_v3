@@ -1,0 +1,49 @@
+{
+  "checked_utc": "2026-12-06T16:16:08.154682+00:00",
+  "contabo": {
+    "production_unchanged": true,
+    "running_production_containers": 9,
+    "active_generator_units": 0,
+    "private_installation_removed": true,
+    "cpu_pct": 6.756756756756757,
+    "available_ram_gib": 7.590923309326172,
+    "disk_free_gib": 48.3564453125,
+    "load1": 0.53857421875,
+    "memory_psi_avg10": 0.0,
+    "io_psi_avg10": 0.0
+  },
+  "hostinger": {
+    "verified": true,
+    "mail_normal": true,
+    "mail_backstop_absent": true,
+    "timers": {
+      "backup": "active",
+      "daily": "active",
+      "health": "active"
+    },
+    "native_jobs": {
+      "backup": "success",
+      "daily": "success",
+      "health": "success"
+    },
+    "health_ok": 1,
+    "container_caps": [
+      {
+        "container": "api",
+        "memory_max_bytes": 1073741824,
+        "nano_cpus": 2000000000
+      },
+      {
+        "container": "postgres",
+        "memory_max_bytes": 2147483648,
+        "nano_cpus": 2000000000
+      },
+      {
+        "container": "web",
+        "memory_max_bytes": 134217728,
+        "nano_cpus": 250000000
+      }
+    ],
+    "release": "1b10613ac18364a5b3d1501df3bd41dfa582f935"
+  }
+}

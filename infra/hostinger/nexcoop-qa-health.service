@@ -1,0 +1,17 @@
+[Unit]
+Description=NexCoop QA readiness, capacity, certificate and backup metrics
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/nexcoop/qa/jobs-venv/bin/python /srv/nexcoop/qa/ops.py health
+UMask=0077
+TimeoutStartSec=90
+MemoryMax=256M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/nexcoop/qa/backup-state

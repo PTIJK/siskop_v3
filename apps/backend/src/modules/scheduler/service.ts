@@ -12,6 +12,7 @@ import { purgeStaleAuditLogs } from "../audit-log/service.js";
 import { runDailySavingInterestAccrual } from "../savings/daily-interest.js";
 import { runDailyChargeGeneration } from "../market/charge-generator.js";
 import { runBillingJobs } from "../billing/jobs.js";
+import { redactExpiredPayoutApprovals } from "../financial-approval/service.js";
 
 /**
  * The one daily "system date tick" for every date-driven calculation that
@@ -26,7 +27,7 @@ import { runBillingJobs } from "../billing/jobs.js";
  * retry the unfinished work.
  */
 export async function runDailyScheduler(asOf: Date = new Date()): Promise<DailySchedulerResult> {
-  const [savingsInterest, loanKol, auditThreshold, auditLogPurge, chargeGeneration, billing] = await Promise.all([
+  const [savingsInterest, loanKol, auditThreshold, auditLogPurge, chargeGeneration, billing, payoutApprovalRedaction] = await Promise.all([
     runDailySavingInterestAccrual(asOf).catch((err: unknown) => {
       console.error("Daily savings interest accrual failed", err);
       return { checked: 0, posted: 0, skipped: 0, failed: 1 } satisfies SavingInterestAccrualResult;
@@ -56,8 +57,12 @@ export async function runDailyScheduler(asOf: Date = new Date()): Promise<DailyS
         pastDue: { ...failed, marked: 0 },
         purge: { ...failed, deleted: 0 }
       } satisfies BillingJobsResult;
+    }),
+    redactExpiredPayoutApprovals(asOf).catch(() => {
+      console.error("Daily payout approval redaction failed");
+      return { redacted: 0, failed: 1 };
     })
   ]);
 
-  return { date: asOf.toISOString(), savingsInterest, loanKol, auditThreshold, auditLogPurge, chargeGeneration, billing };
+  return { date: asOf.toISOString(), savingsInterest, loanKol, auditThreshold, auditLogPurge, chargeGeneration, billing, payoutApprovalRedaction };
 }

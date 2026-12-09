@@ -56,7 +56,7 @@ Vite's dev server binds `host: "0.0.0.0"` (`apps/frontend/vite.config.ts`), not
 
 Package features, volume limits, invoices and payment standing live in a published
 catalog and per-tenant `TenantSubscription`; read `docs/package-modules/PRICING-V2-ROLLOUT.md`
-before touching them. `PRICING_V2_ENFORCEMENT` (`off` default | `shadow` | `on`) switches
+before touching them. `PRICING_V2_ENFORCEMENT` (`off` | `shadow` | `on` default) switches
 enforcement. Anything that changes a subscription must call `clearEntitlementCache(tenantId)`.
 Gate a route by adding it to the table in `middleware/enforcement.ts`, not with a new ad-hoc
 check; guard a create with `withQuota`/`assertQuota`.

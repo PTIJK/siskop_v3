@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexCoop | Aplikasi Koperasi Modern untuk Pengurus dan Direksi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-soft: #f1f5f9;
+      --ink: #0b1b4f;
+      --ink-dark: #0f172a;
+      --ink-soft: #1e293b;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: #e2e8f0;
+      --border-soft: #dce5f0;
+      --blue: #0a6cff;
+      --blue-hover: #0057d9;
+      --blue-tint: #eef5ff;
+      --emerald: #047857;
+      --max-w: 1200px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(15, 23, 42, 0.028) 0 1px,
+        transparent 1px 160px
+      );
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; }
+    h1, h2, h3, h4, p { margin: 0; }
+    h1, h2, h3 { text-wrap: balance; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .container {
+      width: min(var(--max-w), calc(100% - 48px));
+      margin-inline: auto;
+    }
+
+    /* ── Scroll Progress Hairline (GSAP ScrollTrigger) ── */
+    .scroll-progress {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 2.5px;
+      background: var(--blue);
+      transform-origin: left center;
+      transform: scaleX(0);
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    /* ── Sticky Floating Navbar ── */
+    .nav-wrap {
+      position: sticky;
+      top: 14px;
+      z-index: 50;
+      padding-top: 14px;
+    }
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      height: 64px;
+      padding: 0 10px 0 22px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.14);
+      transition: box-shadow 220ms ease, background-color 220ms ease;
+    }
+    .navbar.is-scrolled {
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 16px 36px -18px rgba(15, 23, 42, 0.22);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+    .brand-symbol {
+      height: 24px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+      transition: transform 200ms ease;
+    }
+    .brand:hover .brand-symbol { transform: scale(1.06); }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .nav-links a {
+      position: relative;
+      padding: 4px 0;
+      transition: color 160ms ease;
+    }
+    .nav-links a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--blue);
+      transform: scaleX(0);
+      transform-origin: center;
+      transition: transform 200ms ease;
+    }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links a:hover::after { transform: scaleX(1); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .nav-login {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      padding: 8px 12px;
+      border-radius: 999px;
+      transition: color 160ms ease, background-color 160ms ease;
+    }
+    .nav-login:hover { color: var(--blue); background: #eff6ff; }
+
+    /* ── Interactive Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+    .btn .btn-arrow {
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn:hover .btn-arrow {
+      transform: translate(3px, -3px);
+    }
+    .btn-primary {
+      background: var(--blue);
+      color: #ffffff;
+      padding: 11px 20px;
+      box-shadow: 0 10px 24px -10px rgba(29, 78, 216, 0.55);
+    }
+    .btn-primary:hover {
+      background: var(--blue-hover);
+      box-shadow: 0 14px 28px -10px rgba(29, 78, 216, 0.65);
+    }
+    .btn-dark {
+      background: var(--ink);
+      color: #ffffff;
+      padding: 12px 22px;
+    }
+    .btn-dark:hover { background: var(--ink-soft); }
+    .btn-outline {
+      background: #ffffff;
+      color: var(--ink);
+      border-color: var(--border-soft);
+      padding: 12px 22px;
+    }
+    .btn-outline:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: #f8fbff;
+    }
+
+    /* ── Section Kicker ── */
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kicker i {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--blue);
+      display: inline-block;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      padding: 64px 0 44px;
+      text-align: center;
+    }
+    .hero h1 {
+      max-width: 760px;
+      margin: 16px auto 18px;
+      font-size: clamp(34px, 4.6vw, 56px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+    .hero h1 .accent { color: var(--blue); }
+    .hero-sub {
+      max-width: 580px;
+      margin: 0 auto;
+      font-size: 17px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .hero-cta .btn { padding: 13px 24px; font-size: 15px; }
+
+    .coop-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px 20px;
+      margin-top: 26px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--subtle);
+    }
+    .coop-strip span { display: inline-flex; align-items: center; gap: 8px; }
+    .coop-strip span::before {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+    .coop-strip span:first-child::before { display: none; }
+
+    /* ── Compact Animated Hero Showcase (Crisp Vector, Zero Blur) ── */
+    .showcase-stage {
+      margin: 40px auto 0;
+      max-width: 860px;
+      text-align: left;
+    }
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .showcase-main {
+      border-radius: 18px;
+      padding: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 22px 48px -22px rgba(15, 23, 42, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .showcase-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .showcase-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #34d399;
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+    }
+    .showcase-tabs {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .showcase-tab {
+      border: 0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      background: transparent;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+    .showcase-tab.is-active {
+      background: var(--blue);
+      color: #ffffff;
+    }
+    .showcase-metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .showcase-metric-row small {
+      display: block;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .showcase-metric-row strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+    }
+    .showcase-delta {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .showcase-chart-wrap {
+      position: relative;
+      padding: 10px 10px 6px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .showcase-chart-wrap svg {
+      display: block;
+      overflow: visible;
+      cursor: crosshair;
+    }
+    .chart-tooltip {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+    .chart-tooltip.visible { opacity: 1; }
+    @keyframes pulseHalo {
+      0% { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .pulse-halo {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseHalo 2.2s ease-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-halo { animation: none; opacity: 0; }
+    }
+    .showcase-chart-months {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: #64748b;
+    }
+    .showcase-side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .showcase-card {
+      flex: 1;
+      border-radius: 18px;
+      padding: 16px 18px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .showcase-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .showcase-card-head span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--blue);
+    }
+    .tx-feed {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tx-feed li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid #eef2f6;
+      font-size: 12px;
+      transition: border-color 160ms ease, transform 180ms ease;
+    }
+    .tx-feed li:hover {
+      border-color: #bfdbfe;
+      transform: translateX(3px);
+    }
+    .tx-feed strong { display: block; font-size: 12px; font-weight: 600; color: var(--ink-dark); }
+    .tx-feed small { display: block; font-size: 11px; color: var(--subtle); }
+    .tx-amt { font-weight: 700; color: var(--emerald); white-space: nowrap; }
+
+    .kol-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-soft);
+      gap: 2px;
+    }
+    .kol-seg {
+      height: 100%;
+      border-radius: 999px;
+      transform-origin: left center;
+    }
+    .kol-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .kol-legend b { color: var(--ink-dark); }
+
+    /* ── Value Strip ── */
+    .section { padding: 76px 0; }
+    .section-bordered {
+      border-top: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.72);
+    }
+    .value-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+    }
+    .value-item {
+      padding-top: 20px;
+      border-top: 2px solid var(--ink);
+    }
+    .value-num {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+    }
+    .value-item h3 {
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+    .value-item p {
+      margin-top: 8px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    /* ── Features Bento Grid ── */
+    .section-head {
+      max-width: 600px;
+      margin: 0 auto 44px;
+      text-align: center;
+    }
+    .section-head h2 {
+      margin-top: 10px;
+      font-size: clamp(28px, 3.2vw, 40px);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+    .section-head p {
+      margin-top: 10px;
+      font-size: 15.5px;
+      color: var(--muted);
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .bento-card {
+      padding: 24px 22px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #ffffff;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .bento-card:hover {
+      border-color: #bfdbfe;
+      box-shadow: 0 14px 30px -18px rgba(10, 108, 255, 0.22);
+    }
+    .icon-tile {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+    }
+    .bento-card:hover .icon-tile {
+      transform: scale(1.06);
+      border-color: #bfdbfe;
+      background: var(--blue-tint);
+      color: var(--blue);
+    }
+    .bento-card h3 {
+      margin-top: 16px;
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .bento-card p {
+      margin-top: 6px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    /* ── Pricing Section (NexCoop Architectural Cards) ── */
+    .pricing-section {
+      padding: 84px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface);
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .pricing-shell {
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+    }
+    .pricing-card {
+      flex: 1;
+      padding: 22px 18px 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.08);
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .pricing-shell:hover .pricing-card {
+      border-color: #cbd5e1;
+      box-shadow: 0 14px 32px -18px rgba(15, 23, 42, 0.14);
+    }
+    .pricing-shell.featured .pricing-card {
+      border: 1.5px solid var(--blue);
+      background: linear-gradient(180deg, #f8fbff 0%, #ffffff 34%);
+      box-shadow: 0 18px 40px -20px rgba(10, 108, 255, 0.28);
+    }
+    .card-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-kicker {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--subtle);
+    }
+    .featured-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--blue-tint);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pricing-card h3 {
+      margin-top: 6px;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .card-desc {
+      margin-top: 5px;
+      min-height: 38px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+
+    /* Per-card Bulanan / Tahunan toggle */
+    .card-cycle-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      padding: 3px;
+      margin-bottom: 10px;
+      border-radius: 9px;
+      background: #e2e8f0;
+    }
+    .card-cycle-btn {
+      border: 0;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    }
+    .card-cycle-btn.is-active {
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+    .card-cycle-spacer {
+      height: 34px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+    }
+    .trial-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: var(--blue-tint);
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .price-box {
+      padding: 12px 12px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid #eef2f6;
+    }
+    .pricing-shell.featured .price-box {
+      background: #f1f6ff;
+      border-color: #dbeafe;
+    }
+    .price-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--subtle);
+    }
+    .price-amount {
+      margin-top: 3px;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .price-amount strong {
+      font-size: clamp(20px, 1.7vw, 24px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink-dark);
+    }
+    .price-amount span {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .price-saving {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--emerald);
+      min-height: 17px;
+    }
+    .price-note {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--subtle);
+      min-height: 17px;
+    }
+
+    .feature-list {
+      flex: 1;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .feature-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-soft);
+    }
+    .feature-list svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--blue);
+    }
+
+    .more-features-btn {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 600;
+      transition: color 150ms ease, gap 180ms ease;
+    }
+    .more-features-btn:hover {
+      color: var(--blue-hover);
+      gap: 8px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .card-cta {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .card-cta:hover { background: var(--ink-soft); }
+    .pricing-shell.featured .card-cta { background: var(--blue); }
+    .pricing-shell.featured .card-cta:hover { background: var(--blue-hover); }
+
+    .pricing-footnote {
+      margin-top: 26px;
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .pricing-footnote a {
+      color: var(--blue);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ── Compact Feature Detail Modal (<dialog>) ── */
+    dialog.pkg-modal {
+      width: min(720px, calc(100vw - 28px));
+      max-height: min(84vh, 620px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #ffffff;
+      box-shadow: 0 28px 70px -20px rgba(15, 23, 42, 0.32);
+      overflow: hidden;
+    }
+    dialog.pkg-modal::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+    }
+    .modal-shell {
+      display: flex;
+      flex-direction: column;
+      max-height: min(84vh, 620px);
+    }
+    .modal-body {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      overflow-y: auto;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 5;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      transition: background-color 150ms ease, color 150ms ease, transform 180ms ease;
+    }
+    .modal-close:hover {
+      background: var(--surface-soft);
+      color: var(--ink);
+      transform: rotate(90deg);
+    }
+    .modal-aside {
+      padding: 22px 18px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-aside h3 {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .modal-aside .modal-count {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .modal-limits {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .modal-limit-pill {
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+    .modal-features {
+      padding: 20px 42px 18px 22px;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-group {
+      display: grid;
+      grid-template-columns: 108px minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-group:first-child { padding-top: 2px; }
+    .modal-group:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .modal-group-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .modal-group-items {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px 14px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .modal-group-items li {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .modal-group-items svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--blue);
+    }
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 20px;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .modal-price {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .modal-price strong {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink-dark);
+    }
+    .modal-price span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .modal-cta {
+      border-radius: 10px;
+      padding: 9px 18px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .modal-cta:hover { background: var(--ink-soft); }
+
+    /* ── How to Start ── */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .step-card {
+      padding: 24px 22px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #ffffff;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .step-card:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 12px 28px -16px rgba(29, 78, 216, 0.2);
+    }
+    .step-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--blue-tint);
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .step-card h3 { margin-top: 14px; font-size: 17px; font-weight: 700; }
+    .step-card p { margin-top: 7px; font-size: 14px; color: var(--muted); }
+
+    /* ── Partner + FAQ Split ── */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 28px;
+      align-items: start;
+    }
+    .partner-card {
+      padding: 28px 26px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .partner-card h3 {
+      margin-top: 12px;
+      font-size: 23px;
+      font-weight: 800;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+    }
+    .partner-card p {
+      margin-top: 10px;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+    .partner-card .btn { margin-top: 22px; }
+
+    .faq-list { display: flex; flex-direction: column; gap: 10px; }
+    .faq-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #ffffff;
+      padding: 16px 20px;
+      transition: border-color 160ms ease;
+    }
+    .faq-item:hover { border-color: #cbd5e1; }
+    .faq-item summary {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after {
+      content: "+";
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--blue);
+    }
+    .faq-item[open] summary::after { content: "−"; }
+    .faq-item p {
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    /* ── Final CTA Banner ── */
+    .cta-banner {
+      padding: 52px 36px;
+      border-radius: 26px;
+      background: var(--ink);
+      color: #ffffff;
+      text-align: center;
+    }
+    .cta-banner h2 {
+      max-width: 560px;
+      margin: 12px auto 12px;
+      font-size: clamp(28px, 3.2vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    .cta-banner p {
+      max-width: 480px;
+      margin: 0 auto 26px;
+      font-size: 15.5px;
+      color: #cbd5e1;
+    }
+    .cta-banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .btn-white-outline {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 12px 22px;
+    }
+    .btn-white-outline:hover { background: rgba(255, 255, 255, 0.08); }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 68px;
+      padding: 44px 0 32px;
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr repeat(3, 1fr);
+      gap: 32px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .footer-brand p {
+      margin-top: 10px;
+      max-width: 280px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .footer-col h4 {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .footer-col a {
+      display: block;
+      padding: 4px 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .footer-col a:hover { color: var(--blue); }
+    .footer-bottom {
+      padding-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--subtle);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1120px) {
+      .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pricing-shell { padding-top: 0; }
+      .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preview-app { grid-template-columns: 1fr; }
+      .preview-sidebar { display: none; }
+    }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .showcase-grid, .value-grid, .steps-grid, .split-grid, .footer-grid { grid-template-columns: 1fr; }
+      .modal-body { grid-template-columns: 1fr; }
+      .modal-aside { border-right: 0; border-bottom: 1px solid var(--border); }
+      .modal-features { padding: 20px 24px; }
+      .modal-group { grid-template-columns: 1fr; gap: 8px; }
+    }
+    @media (max-width: 600px) {
+      .container { width: calc(100% - 32px); }
+      .pricing-grid, .bento-grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 40px; }
+      .cta-banner { padding: 38px 22px; }
+      .modal-group-items { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Sticky Floating Navbar -->
+  <div class="nav-wrap">
+    <header class="container navbar">
+      <a href="#" class="brand" aria-label="NexCoop Beranda">
+        <img src="./nexcoop-mark.png" class="brand-symbol" width="34" height="24" alt="" />
+        <span>NexCoop</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#keunggulan">Keunggulan</a>
+        <a href="#fitur">Fitur</a>
+        <a href="#paket">Harga</a>
+        <a href="#cara-mulai">Cara Mulai</a>
+        <a href="#mitra">Mitra</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="#paket" class="nav-login">Masuk</a>
+        <a href="#paket" class="btn btn-primary">
+          Coba Gratis
+          <svg class="btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        </a>
+      </div>
+    </header>
+  </div>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero container">
+      <span class="kicker"><i aria-hidden="true"></i> Sistem Operasional Koperasi</span>
+      <h1>Satu Ruang Kerja untuk Seluruh <span class="accent">Operasional Koperasi</span> Anda.</h1>
+      <p class="hero-sub">
+        Kelola data anggota, simpanan, pinjaman, pembukuan otomatis, hingga laporan kepatuhan Kemenkop dalam satu tempat. Pengurus bekerja lebih rapi dan direksi mengambil keputusan lebih cepat.
+      </p>
+      <div class="hero-cta">
+        <a href="#paket" class="btn btn-primary">
+          Lihat Paket Harga
+          <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        </a>
+        <a href="#fitur" class="btn btn-outline">Pelajari Modul</a>
+      </div>
+
+      <div class="coop-strip" aria-label="Jenis koperasi yang didukung">
+        <span>Simpan Pinjam (KSP)</span>
+        <span>Koperasi Konsumen</span>
+        <span>Koperasi Produsen</span>
+        <span>Koperasi Jasa</span>
+        <span>Koperasi Pemasaran</span>
+      </div>
+
+      <!-- Compact Animated Vector Showcase -->
+      <div class="showcase-stage" aria-label="Simulasi ringkasan eksekutif NexCoop">
+        <div class="showcase-grid">
+          <div class="showcase-main">
+            <div class="showcase-top">
+              <div class="showcase-title">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>Ringkasan Koperasi</span>
+              </div>
+              <div class="showcase-tabs" role="tablist" aria-label="Pilih metrik">
+                <button type="button" class="showcase-tab is-active" data-metric="simpanan" role="tab" aria-selected="true">Simpanan</button>
+                <button type="button" class="showcase-tab" data-metric="pinjaman" role="tab" aria-selected="false">Pinjaman</button>
+                <button type="button" class="showcase-tab" data-metric="shu" role="tab" aria-selected="false">SHU</button>
+              </div>
+            </div>
+
+            <div class="showcase-metric-row tabular">
+              <div>
+                <small id="showcaseLabel">Total Simpanan Anggota</small>
+                <strong id="showcaseValue">Rp 1,42 M</strong>
+              </div>
+              <span class="showcase-delta" id="showcaseDelta">+6,4% bulan ini</span>
+            </div>
+
+            <div class="showcase-chart-wrap" id="chartWrap">
+              <div class="chart-tooltip tabular" id="chartTooltip"></div>
+              <svg id="pulseSvg" viewBox="0 0 360 108" width="100%" height="108" role="img" aria-label="Grafik pertumbuhan koperasi">
+                <defs>
+                  <linearGradient id="pulseFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0a6cff" stop-opacity="0.4" />
+                    <stop offset="100%" stop-color="#0a6cff" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <line id="hoverGuide" x1="0" y1="6" x2="0" y2="106" stroke="rgba(148,163,184,0.35)" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
+                <path id="pulseArea" d="" fill="url(#pulseFill)" />
+                <path id="pulseLine" d="" fill="none" stroke="#3b82f6" stroke-width="2.6" stroke-linecap="round" />
+                <circle id="pulseHalo" class="pulse-halo" cx="360" cy="14" r="5" fill="#60a5fa" />
+                <circle id="pulseDot" cx="360" cy="14" r="4" fill="#93c5fd" stroke="#0f172a" stroke-width="1.5" />
+                <circle id="hoverDot" cx="0" cy="0" r="4.5" fill="#ffffff" stroke="#0a6cff" stroke-width="2" opacity="0" />
+              </svg>
+              <div class="showcase-chart-months">
+                <span>Jul</span><span>Agu</span><span>Sep</span><span>Okt</span><span>Nov</span><span>Des</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-side">
+            <div class="showcase-card">
+              <div class="showcase-card-head">
+                Aliran Jurnal Otomatis
+                <span>Real-time</span>
+              </div>
+              <ul class="tx-feed tabular">
+                <li>
+                  <div><strong>Setoran Wajib</strong><small>Jurnal Kas &amp; Simpanan</small></div>
+                  <span class="tx-amt">+Rp 250.000</span>
+                </li>
+                <li>
+                  <div><strong>Angsuran Pinjaman</strong><small>Pokok + Jasa otomatis</small></div>
+                  <span class="tx-amt">+Rp 1.200.000</span>
+                </li>
+                <li>
+                  <div><strong>Kasir Unit Toko</strong><small>Masuk laporan konsolidasi</small></div>
+                  <span class="tx-amt">+Rp 85.000</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="showcase-card">
+              <div class="showcase-card-head">
+                Kesehatan Portofolio KOL
+                <span>NPL 4,2%</span>
+              </div>
+              <div class="kol-bar" aria-label="Distribusi kolektibilitas pinjaman">
+                <span class="kol-seg" style="width: 78%; background: #10b981;"></span>
+                <span class="kol-seg" style="width: 14%; background: #f59e0b;"></span>
+                <span class="kol-seg" style="width: 8%; background: #dc2626;"></span>
+              </div>
+              <div class="kol-legend tabular">
+                <span><b>78%</b> Lancar</span>
+                <span><b>14%</b> Perhatian</span>
+                <span><b>8%</b> Tindak lanjut</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Value Strip -->
+    <section id="keunggulan" class="section section-bordered">
+      <div class="container value-grid">
+        <article class="value-item">
+          <span class="value-num">01 · AKUNTANSI OTOMATIS</span>
+          <h3>Satu Data, Tanpa Input Ganda</h3>
+          <p>Setiap setor simpanan, pencairan pinjaman, dan transaksi kasir otomatis membentuk jurnal buku besar yang rapi dan seimbang.</p>
+        </article>
+        <article class="value-item">
+          <span class="value-num">02 · KENDALI RISIKO</span>
+          <h3>Pantau Kualitas KOL Lebih Cepat</h3>
+          <p>Pengurus langsung melihat pinjaman menunggak, rasio NPL, dan prioritas penagihan harian tanpa perlu menunggu rekap akhir bulan.</p>
+        </article>
+        <article class="value-item">
+          <span class="value-num">03 · KEPATUHAN REGULASI</span>
+          <h3>Laporan Siap RAT dan Audit Kemenkop</h3>
+          <p>Neraca, Laba Rugi, Arus Kas, pembagian SHU, hingga indikator kesehatan koperasi dan BMPP tersusun otomatis dari transaksi harian.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Core Modules Bento -->
+    <section id="fitur" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker"><i aria-hidden="true"></i> Modul Terintegrasi</span>
+          <h2>Semua Kebutuhan Koperasi dalam Satu Platform.</h2>
+          <p>Cocok untuk koperasi simpan pinjam maupun koperasi dengan beberapa unit usaha. Aktifkan modul sesuai kebutuhan Anda.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <h3>Anggota dan Verifikasi NIK</h3>
+            <p>Profil anggota, dokumen kependudukan, nomor anggota, dan riwayat transaksi tersimpan rapi di satu tempat.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+            </span>
+            <h3>Simpanan Tertata</h3>
+            <p>Kelola simpanan pokok, wajib, sukarela, dan berjangka lengkap dengan mutasi rekening koran otomatis.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+            </span>
+            <h3>Pinjaman dan Kolektibilitas</h3>
+            <p>Simulasi bunga flat atau efektif, jadwal angsuran otomatis, pantauan KOL, serta pencatatan kolektor lapangan.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+            </span>
+            <h3>Pembukuan dan Tutup Buku</h3>
+            <p>Chart of Account standar koperasi, jurnal otomatis, jurnal manual, hingga proses tutup buku bulanan dan tahunan.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+            </span>
+            <h3>Multi Unit Usaha dan Kasir</h3>
+            <p>Jalankan unit toko, pasar, atau jasa dalam satu sistem dengan laporan konsolidasi lintas unit secara otomatis.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="icon-tile" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+            </span>
+            <h3>Laporan Regulasi dan SHU</h3>
+            <p>Ekspor Neraca, Laba Rugi, Arus Kas, perhitungan SHU anggota, dan ringkasan audit Kemenkop dalam sekali klik.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section (Per-Card Bulanan/Tahunan + Modal Detail) -->
+    <section id="paket" class="pricing-section" aria-labelledby="pricing-title">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker"><i aria-hidden="true"></i> Harga</span>
+          <h2 id="pricing-title">Dapatkan Penawaran Terbaik untuk Koperasi Anda.</h2>
+          <p>Bandingkan biaya bulanan dan tahunan langsung di tiap kartu paket.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <!-- Trial -->
+          <article class="pricing-shell" data-pkg="free">
+            <div class="pricing-card">
+              <div>
+                <div class="card-head-row">
+                  <span class="card-kicker">Paket</span>
+                </div>
+                <h3>NexCoop Trial</h3>
+                <p class="card-desc">Coba langsung alur kerja koperasi Anda sebelum berlangganan.</p>
+              </div>
+              <div class="price-box">
+                <div class="card-cycle-spacer">
+                  <span class="trial-pill">Gratis 3 Hari</span>
+                </div>
+                <span class="price-label">Biaya Uji Coba</span>
+                <div class="price-amount tabular">
+                  <strong data-price>Gratis</strong><span data-unit>/ 3 hari</span>
+                </div>
+                <p class="price-note">Aktif setelah disetujui admin.</p>
+              </div>
+              <ul class="feature-list">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Hingga 50 anggota</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>1 pengguna pengurus</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Simpanan dan pinjaman</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Laporan keuangan dasar</span></li>
+              </ul>
+              <button type="button" class="more-features-btn" data-open-modal="free">
+                Lihat fitur lainnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <a href="#cara-mulai" class="btn card-cta">Mulai Trial Gratis</a>
+            </div>
+          </article>
+
+          <!-- Small -->
+          <article class="pricing-shell" data-pkg="small" data-cycle="YEARLY">
+            <div class="pricing-card">
+              <div>
+                <div class="card-head-row">
+                  <span class="card-kicker">Paket</span>
+                </div>
+                <h3>NexCoop Small</h3>
+                <p class="card-desc">Untuk operasional simpan pinjam yang tertata rapi.</p>
+              </div>
+              <div class="price-box">
+                <div class="card-cycle-toggle" role="radiogroup" aria-label="Periode tagihan NexCoop Small">
+                  <button type="button" class="card-cycle-btn" data-set-cycle="MONTHLY" role="radio" aria-checked="false">Bulanan</button>
+                  <button type="button" class="card-cycle-btn is-active" data-set-cycle="YEARLY" role="radio" aria-checked="true">Tahunan</button>
+                </div>
+                <span class="price-label" data-label>Harga Langganan (Tahunan)</span>
+                <div class="price-amount tabular">
+                  <strong data-price>Rp 5.000.000</strong>
+                  <span data-unit>/tahun</span>
+                </div>
+                <p class="price-saving" data-saving>Hemat Rp 1.000.000 per tahun</p>
+              </div>
+              <ul class="feature-list">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Hingga 500 anggota</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>10 pengguna pengurus</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Laporan regulasi Kemenkop</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Buku akuntansi dan tutup buku</span></li>
+              </ul>
+              <button type="button" class="more-features-btn" data-open-modal="small">
+                Lihat fitur lainnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <a href="#cara-mulai" class="btn card-cta">Pilih Paket</a>
+            </div>
+          </article>
+
+          <!-- Medium (Featured) -->
+          <article class="pricing-shell featured" data-pkg="medium" data-cycle="YEARLY">
+            <div class="pricing-card">
+              <div>
+                <div class="card-head-row">
+                  <span class="card-kicker">Paket</span>
+                  <span class="featured-badge">Paling diminati</span>
+                </div>
+                <h3>NexCoop Medium</h3>
+                <p class="card-desc">Untuk koperasi aktif dengan beberapa unit usaha dan kolektor.</p>
+              </div>
+              <div class="price-box">
+                <div class="card-cycle-toggle" role="radiogroup" aria-label="Periode tagihan NexCoop Medium">
+                  <button type="button" class="card-cycle-btn" data-set-cycle="MONTHLY" role="radio" aria-checked="false">Bulanan</button>
+                  <button type="button" class="card-cycle-btn is-active" data-set-cycle="YEARLY" role="radio" aria-checked="true">Tahunan</button>
+                </div>
+                <span class="price-label" data-label>Harga Langganan (Tahunan)</span>
+                <div class="price-amount tabular">
+                  <strong data-price>Rp 10.000.000</strong>
+                  <span data-unit>/tahun</span>
+                </div>
+                <p class="price-saving" data-saving>Hemat Rp 2.000.000 per tahun</p>
+              </div>
+              <ul class="feature-list">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Hingga 2.000 anggota</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>20 pengguna pengurus</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Laporan konsolidasi multi unit</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Akses portal anggota dan kolektor</span></li>
+              </ul>
+              <button type="button" class="more-features-btn" data-open-modal="medium">
+                Lihat fitur lainnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <a href="#cara-mulai" class="btn card-cta">Pilih Paket</a>
+            </div>
+          </article>
+
+          <!-- Enterprise -->
+          <article class="pricing-shell" data-pkg="enterprise" data-cycle="YEARLY">
+            <div class="pricing-card">
+              <div>
+                <div class="card-head-row">
+                  <span class="card-kicker">Paket</span>
+                </div>
+                <h3>NexCoop Enterprise</h3>
+                <p class="card-desc">Untuk koperasi skala besar dengan whitelabel dan audit penuh.</p>
+              </div>
+              <div class="price-box">
+                <div class="card-cycle-toggle" role="radiogroup" aria-label="Periode tagihan NexCoop Enterprise">
+                  <button type="button" class="card-cycle-btn" data-set-cycle="MONTHLY" role="radio" aria-checked="false">Bulanan</button>
+                  <button type="button" class="card-cycle-btn is-active" data-set-cycle="YEARLY" role="radio" aria-checked="true">Tahunan</button>
+                </div>
+                <span class="price-label" data-label>Harga Langganan (Tahunan)</span>
+                <div class="price-amount tabular">
+                  <strong data-price>Rp 23.500.000</strong>
+                  <span data-unit>/tahun</span>
+                </div>
+                <p class="price-saving" data-saving>Hemat Rp 4.700.000 per tahun</p>
+              </div>
+              <ul class="feature-list">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Hingga 3.000 anggota</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Pengguna tanpa batas</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Whitelabel dan domain sendiri</span></li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span>Jejak audit dan kualitas portofolio</span></li>
+              </ul>
+              <button type="button" class="more-features-btn" data-open-modal="enterprise">
+                Lihat fitur lainnya
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <a href="#cara-mulai" class="btn card-cta">Pilih Paket</a>
+            </div>
+          </article>
+        </div>
+
+        <p class="pricing-footnote">
+          Harga belum termasuk PPN 11%. Paket tahunan dibayar sekaligus untuk 12 bulan. Butuh paket kustom? <a href="#mitra">Hubungi tim kami</a>.
+        </p>
+      </div>
+    </section>
+
+    <!-- How to Start -->
+    <section id="cara-mulai" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker"><i aria-hidden="true"></i> Cara Memulai</span>
+          <h2>Aktif dalam Tiga Langkah Sederhana.</h2>
+          <p>Tanpa instalasi server yang rumit. Tim kami siap mendampingi migrasi data awal koperasi Anda.</p>
+        </div>
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-badge">01</span>
+            <h3>Pilih Paket dan Periode</h3>
+            <p>Tentukan paket sesuai jumlah anggota dan unit usaha koperasi Anda, atau mulai dari Trial 3 hari.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-badge">02</span>
+            <h3>Lengkapi Data Badan Hukum</h3>
+            <p>Masukkan profil koperasi, nomor badan hukum, dan buat akun pengurus utama secara daring.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-badge">03</span>
+            <h3>Ruang Kerja Siap Digunakan</h3>
+            <p>Setelah disetujui admin platform, ruang kerja koperasi langsung aktif beserta COA standar siap pakai.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partner + FAQ Split -->
+    <section id="mitra" class="section section-bordered">
+      <div class="container split-grid">
+        <aside class="partner-card">
+          <span class="kicker"><i aria-hidden="true"></i> Program Mitra</span>
+          <h3>Kenal koperasi yang butuh sistem lebih rapi?</h3>
+          <p>Bergabung sebagai mitra referral NexCoop. Bagikan kode mitra Anda dan dapatkan komisi berulang dari setiap koperasi yang berlangganan.</p>
+          <a href="#paket" class="btn btn-dark">
+            Daftar Jadi Mitra
+            <svg class="btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </a>
+        </aside>
+
+        <div class="faq-list" aria-label="Pertanyaan yang sering diajukan">
+          <details class="faq-item" open>
+            <summary>Apakah data koperasi sebelumnya bisa diimpor dari Excel?</summary>
+            <p>Ya. NexCoop menyediakan templat impor Excel untuk data anggota, saldo awal simpanan, dan pinjaman aktif agar migrasi berjalan cepat tanpa input manual satu per satu.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Apakah format laporan sesuai kebutuhan RAT dan Kemenkop?</summary>
+            <p>Seluruh laporan keuangan (Neraca, Laba Rugi, Arus Kas, SHU) dan indikator kepatuhan disusun mengikuti standar akuntansi koperasi Indonesia.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Bisakah berpindah paket jika jumlah anggota bertambah?</summary>
+            <p>Bisa kapan saja. Anda dapat meningkatkan paket atau menambah kapasitas anggota tanpa kehilangan data riwayat transaksi.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Bagaimana keamanan data keuangan koperasi kami?</summary>
+            <p>Setiap koperasi berjalan di ruang data terisolasi dengan pengaturan hak akses per peran, enkripsi koneksi, dan pencadangan harian.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section">
+      <div class="container">
+        <div class="cta-banner">
+          <span class="kicker" style="color: #93c5fd;"><i aria-hidden="true" style="background: #60a5fa;"></i> Mulai Sekarang</span>
+          <h2>Siap Membawa Koperasi Anda Naik Kelas?</h2>
+          <p>Coba seluruh alur kerja NexCoop gratis selama 3 hari atau jadwalkan sesi demo singkat bersama tim kami.</p>
+          <div class="cta-banner-actions">
+            <a href="#paket" class="btn btn-primary" style="padding: 13px 24px;">
+              Mulai Trial Gratis
+              <svg class="btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+            </a>
+            <a href="#mitra" class="btn btn-white-outline">Konsultasi via WhatsApp</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#" class="brand">
+            <img src="./nexcoop-mark.png" class="brand-symbol" width="34" height="24" alt="" />
+            <span>NexCoop</span>
+          </a>
+          <p>Platform operasional dan akuntansi koperasi Indonesia. Rapi untuk pengurus, jelas untuk direksi dan pengawas.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Produk</h4>
+          <a href="#fitur">Modul Utama</a>
+          <a href="#paket">Paket Harga</a>
+          <a href="#cara-mulai">Cara Memulai</a>
+        </div>
+        <div class="footer-col">
+          <h4>Kemitraan</h4>
+          <a href="#mitra">Program Referral</a>
+          <a href="#paket">Paket Enterprise</a>
+        </div>
+        <div class="footer-col">
+          <h4>Bantuan</h4>
+          <a href="#mitra">FAQ</a>
+          <a href="#mitra">Hubungi Sales</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 NexCoop / SISKOP. Seluruh hak cipta dilindungi.</span>
+        <span>Dirancang untuk Koperasi Indonesia</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Package Feature Details Modal -->
+  <dialog id="pkgModal" class="pkg-modal" aria-labelledby="modalPkgTitle">
+    <div class="modal-shell">
+      <div class="modal-body">
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="Tutup rincian paket">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+
+        <aside class="modal-aside">
+          <h3 id="modalPkgTitle">NexCoop Small</h3>
+          <p class="modal-count" id="modalPkgCount">19 fitur termasuk dalam paket ini.</p>
+          <div class="modal-limits" id="modalPkgLimits"></div>
+        </aside>
+
+        <div class="modal-features" id="modalPkgGroups"></div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-price tabular">
+          <strong id="modalPkgPrice">Rp 5.000.000</strong>
+          <span id="modalPkgUnit">/ tahun</span>
+        </div>
+        <a href="#cara-mulai" class="btn modal-cta" id="modalPkgCta">Pilih Paket</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- GSAP + ScrollTrigger -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+
+  <!-- Motion (Framer Motion vanilla spring engine) + GSAP ScrollTrigger -->
+  <script type="module">
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let motionAnimate = null;
+    try {
+      const mod = await import("https://cdn.jsdelivr.net/npm/motion@11.15.0/+esm");
+      motionAnimate = mod.animate;
+    } catch {
+      // Graceful fallback if offline
+    }
+
+    // Package catalog data (aligned with pricing.seed.json)
+    const PACKAGES = {
+      free: {
+        name: "NexCoop Trial",
+        cta: "Mulai Trial Gratis",
+        priceMonthly: "Gratis",
+        priceYearly: "Gratis",
+        unitMonthly: "/ 3 hari",
+        unitYearly: "/ 3 hari",
+        saving: "",
+        limits: ["50 anggota", "1 pengguna", "2 jenis simpanan", "2 jenis pinjaman"],
+        groups: [
+          { title: "Fitur utama", items: ["Dashboard", "Anggota"] },
+          { title: "Unit Usaha", items: ["KSP"] },
+          { title: "Laporan", items: ["Laporan keuangan"] },
+          { title: "Konfigurasi", items: ["Simpanan", "Pinjaman", "Role & izin", "Pengguna", "Chart of Account", "Pemetaan Akun", "Konfigurasi SHU"] }
+        ]
+      },
+      small: {
+        name: "NexCoop Small",
+        cta: "Pilih Paket",
+        priceMonthly: "Rp 500.000",
+        priceYearly: "Rp 5.000.000",
+        unitMonthly: "/ bulan",
+        unitYearly: "/ tahun",
+        saving: "Hemat Rp 1.000.000 per tahun",
+        limits: ["500 anggota", "10 pengguna", "10 jenis simpanan", "10 jenis pinjaman"],
+        groups: [
+          { title: "Fitur utama", items: ["Dashboard", "Anggota"] },
+          { title: "Unit Usaha", items: ["KSP"] },
+          { title: "Laporan", items: ["Laporan keuangan", "Laporan regulasi", "Buku Akuntansi", "Tutup buku"] },
+          { title: "Konfigurasi", items: ["Simpanan", "Pinjaman", "Unit koperasi", "Role & izin", "Pengguna", "Chart of Account", "Pemetaan Akun", "Konfigurasi SHU", "Modal Disetor"] }
+        ]
+      },
+      medium: {
+        name: "NexCoop Medium",
+        cta: "Pilih Paket",
+        priceMonthly: "Rp 1.000.000",
+        priceYearly: "Rp 10.000.000",
+        unitMonthly: "/ bulan",
+        unitYearly: "/ tahun",
+        saving: "Hemat Rp 2.000.000 per tahun",
+        limits: ["2.000 anggota", "20 pengguna", "Jenis simpanan tanpa batas", "Jenis pinjaman tanpa batas"],
+        groups: [
+          { title: "Fitur utama", items: ["Dashboard", "Anggota", "Piutang Anggota", "Akses anggota", "Akses kolektor"] },
+          { title: "Unit Usaha", items: ["KSP", "Konsumen", "Pasar"] },
+          { title: "Laporan", items: ["Laporan keuangan", "Laporan regulasi", "Buku Akuntansi", "Tutup buku", "Jurnal manual", "Laporan pasar", "Laporan konsolidasi"] },
+          { title: "Konfigurasi", items: ["Simpanan", "Pinjaman", "Unit koperasi", "Role & izin", "Pengguna", "Chart of Account", "Pemetaan Akun", "Konfigurasi SHU", "Modal Disetor", "Pendaftaran Mandiri"] }
+        ]
+      },
+      enterprise: {
+        name: "NexCoop Enterprise",
+        cta: "Pilih Paket",
+        priceMonthly: "Rp 2.350.000",
+        priceYearly: "Rp 23.500.000",
+        unitMonthly: "/ bulan",
+        unitYearly: "/ tahun",
+        saving: "Hemat Rp 4.700.000 per tahun",
+        limits: ["3.000 anggota", "Pengguna tanpa batas", "Jenis simpanan tanpa batas", "Jenis pinjaman tanpa batas"],
+        groups: [
+          { title: "Fitur utama", items: ["Dashboard", "Anggota", "Piutang Anggota", "Akses anggota", "Akses kolektor", "AI Chatbot", "OCR Dokumen"] },
+          { title: "Unit Usaha", items: ["KSP", "Konsumen", "Pasar"] },
+          { title: "Laporan", items: ["Laporan keuangan", "Laporan regulasi", "Buku Akuntansi", "Tutup buku", "Jurnal manual", "Laporan pasar", "Laporan konsolidasi", "Kualitas portofolio"] },
+          { title: "Konfigurasi", items: ["Simpanan", "Pinjaman", "Unit koperasi", "Hari libur", "Role & izin", "Pengguna", "Buat COA Standar", "Petakan otomatis", "Whitelabel", "Alamat Workspace", "Jejak Audit"] }
+        ]
+      }
+    };
+
+    // 1. Per-card Bulanan / Tahunan toggle
+    document.querySelectorAll(".pricing-shell[data-cycle]").forEach((card) => {
+      const code = card.dataset.pkg;
+      const pkg = PACKAGES[code];
+      const toggleBtns = card.querySelectorAll("[data-set-cycle]");
+      const priceEl = card.querySelector("[data-price]");
+      const unitEl = card.querySelector("[data-unit]");
+      const labelEl = card.querySelector("[data-label]");
+      const savingEl = card.querySelector("[data-saving]");
+
+      toggleBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cycle = btn.dataset.setCycle;
+          const isYearly = cycle === "YEARLY";
+          card.dataset.cycle = cycle;
+
+          toggleBtns.forEach((b) => {
+            const active = b.dataset.setCycle === cycle;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-checked", String(active));
+          });
+
+          priceEl.textContent = isYearly ? pkg.priceYearly : pkg.priceMonthly;
+          unitEl.textContent = isYearly ? "/tahun" : "/bulan";
+          labelEl.textContent = isYearly ? "Harga Langganan (Tahunan)" : "Harga Langganan (Bulanan)";
+          savingEl.textContent = isYearly ? pkg.saving : "Tagihan fleksibel setiap bulan.";
+          savingEl.className = isYearly ? "price-saving" : "price-note";
+
+          if (!reducedMotion && motionAnimate) {
+            motionAnimate(priceEl, { opacity: [0.35, 1], y: [6, 0] }, { type: "spring", stiffness: 440, damping: 28 });
+          }
+        });
+      });
+    });
+
+    // 2. "Lihat fitur lainnya" native <dialog> modal
+    const modal = document.getElementById("pkgModal");
+    const closeBtn = document.getElementById("closeModalBtn");
+    const checkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    function openPackageModal(code) {
+      const pkg = PACKAGES[code];
+      if (!pkg) return;
+      const card = document.querySelector(`.pricing-shell[data-pkg="${code}"]`);
+      const cycle = card?.dataset.cycle ?? "YEARLY";
+      const isYearly = cycle === "YEARLY";
+      const totalCount = pkg.groups.reduce((sum, g) => sum + g.items.length, 0);
+
+      document.getElementById("modalPkgTitle").textContent = pkg.name;
+      document.getElementById("modalPkgCount").textContent = `${totalCount} fitur termasuk dalam paket ini.`;
+      document.getElementById("modalPkgLimits").innerHTML = pkg.limits
+        .map((l) => `<div class="modal-limit-pill">${l}</div>`)
+        .join("");
+
+      document.getElementById("modalPkgGroups").innerHTML = pkg.groups
+        .map(
+          (g) => `
+          <div class="modal-group">
+            <div class="modal-group-title">${g.title}</div>
+            <ul class="modal-group-items">
+              ${g.items.map((item) => `<li>${checkSvg}<span>${item}</span></li>`).join("")}
+            </ul>
+          </div>`
+        )
+        .join("");
+
+      document.getElementById("modalPkgPrice").textContent = isYearly ? pkg.priceYearly : pkg.priceMonthly;
+      document.getElementById("modalPkgUnit").textContent = isYearly ? pkg.unitYearly : pkg.unitMonthly;
+      document.getElementById("modalPkgCta").textContent = pkg.cta;
+
+      modal.showModal();
+      if (!reducedMotion && motionAnimate) {
+        motionAnimate(modal, { opacity: [0, 1], scale: [0.96, 1], y: [10, 0] }, { type: "spring", stiffness: 420, damping: 30 });
+      }
+    }
+
+    document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => openPackageModal(btn.dataset.openModal));
+    });
+    closeBtn.addEventListener("click", () => modal.close());
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.close();
+    });
+    document.getElementById("modalPkgCta").addEventListener("click", () => modal.close());
+
+    // 3. Interactive Animated Hero Chart (smooth curve morphing, gentle living motion, auto-cycle & hover scrub)
+    const MONTHS = ["Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const XS = [0, 72, 144, 216, 288, 360];
+    const METRIC_KEYS = ["simpanan", "pinjaman", "shu"];
+    const METRICS = {
+      simpanan: {
+        label: "Total Simpanan Anggota",
+        value: "Rp 1,42 M",
+        delta: "+6,4% bulan ini",
+        ys: [84, 70, 62, 44, 34, 16],
+        labels: ["Rp 1,12 M", "Rp 1,18 M", "Rp 1,24 M", "Rp 1,31 M", "Rp 1,36 M", "Rp 1,42 M"]
+      },
+      pinjaman: {
+        label: "Pinjaman Aktif Berjalan",
+        value: "Rp 1,08 M",
+        delta: "LDR 76,1% sehat",
+        ys: [76, 66, 70, 48, 38, 24],
+        labels: ["Rp 860 jt", "Rp 910 jt", "Rp 895 jt", "Rp 975 jt", "Rp 1,03 M", "Rp 1,08 M"]
+      },
+      shu: {
+        label: "Proyeksi SHU Berjalan",
+        value: "Rp 184,5 jt",
+        delta: "+11,2% tahun ini",
+        ys: [92, 82, 70, 56, 36, 14],
+        labels: ["Rp 96 jt", "Rp 112 jt", "Rp 130 jt", "Rp 148 jt", "Rp 166 jt", "Rp 184,5 jt"]
+      }
+    };
+
+    const pulseLineEl = document.getElementById("pulseLine");
+    const pulseAreaEl = document.getElementById("pulseArea");
+    const pulseDotEl = document.getElementById("pulseDot");
+    const pulseHaloEl = document.getElementById("pulseHalo");
+    const hoverGuideEl = document.getElementById("hoverGuide");
+    const hoverDotEl = document.getElementById("hoverDot");
+    const chartTooltipEl = document.getElementById("chartTooltip");
+    const pulseSvgEl = document.getElementById("pulseSvg");
+
+    let activeKey = "simpanan";
+    let currentYs = [...METRICS.simpanan.ys];
+    let targetYs = [...METRICS.simpanan.ys];
+    let phase = 0;
+    let isHoveringShowcase = false;
+
+    function buildSmoothPath(ys) {
+      let d = `M${XS[0]},${ys[0].toFixed(1)}`;
+      for (let i = 0; i < XS.length - 1; i++) {
+        const x1 = XS[i], y1 = ys[i];
+        const x2 = XS[i + 1], y2 = ys[i + 1];
+        const cx = ((x1 + x2) / 2).toFixed(1);
+        d += ` C${cx},${y1.toFixed(1)} ${cx},${y2.toFixed(1)} ${x2},${y2.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function renderCurve(ys) {
+      const lineD = buildSmoothPath(ys);
+      pulseLineEl.setAttribute("d", lineD);
+      pulseAreaEl.setAttribute("d", `${lineD} L360,108 L0,108 Z`);
+      const lastY = ys[ys.length - 1].toFixed(1);
+      pulseDotEl.setAttribute("cy", lastY);
+      pulseHaloEl.setAttribute("cy", lastY);
+    }
+
+    function selectMetric(key, animateValue = true) {
+      const m = METRICS[key];
+      if (!m) return;
+      activeKey = key;
+      targetYs = [...m.ys];
+      document.querySelectorAll(".showcase-tab").forEach((t) => {
+        const active = t.dataset.metric === key;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", String(active));
+      });
+      const valEl = document.getElementById("showcaseValue");
+      document.getElementById("showcaseLabel").textContent = m.label;
+      valEl.textContent = m.value;
+      document.getElementById("showcaseDelta").textContent = m.delta;
+
+      if (animateValue && !reducedMotion && motionAnimate) {
+        motionAnimate(valEl, { opacity: [0.3, 1], y: [6, 0] }, { type: "spring", stiffness: 420, damping: 28 });
+      }
+      if (reducedMotion) {
+        currentYs = [...targetYs];
+        renderCurve(currentYs);
+      }
+    }
+
+    document.querySelectorAll(".showcase-tab").forEach((tab) => {
+      tab.addEventListener("click", () => selectMetric(tab.dataset.metric, true));
+    });
+
+    // Continuous smooth morph + subtle breathing wave
+    renderCurve(currentYs);
+    if (!reducedMotion) {
+      function tickChart() {
+        phase += 0.032;
+        const displayYs = currentYs.map((y, i) => {
+          currentYs[i] += (targetYs[i] - y) * 0.11;
+          const wave = Math.sin(phase + i * 0.85) * 2.2;
+          return Math.max(8, Math.min(98, currentYs[i] + wave));
+        });
+        renderCurve(displayYs);
+        requestAnimationFrame(tickChart);
+      }
+      requestAnimationFrame(tickChart);
+
+      // Gentle auto-cycle across Simpanan -> Pinjaman -> SHU (pauses on hover)
+      setInterval(() => {
+        if (isHoveringShowcase) return;
+        const nextIdx = (METRIC_KEYS.indexOf(activeKey) + 1) % METRIC_KEYS.length;
+        selectMetric(METRIC_KEYS[nextIdx], true);
+      }, 4500);
+    }
+
+    const showcaseMain = document.querySelector(".showcase-main");
+    showcaseMain?.addEventListener("mouseenter", () => { isHoveringShowcase = true; });
+    showcaseMain?.addEventListener("mouseleave", () => { isHoveringShowcase = false; });
+
+    // Interactive hover scrub across Jul - Des
+    pulseSvgEl?.addEventListener("mousemove", (e) => {
+      const rect = pulseSvgEl.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const idx = Math.round(relX * (XS.length - 1));
+      const x = XS[idx];
+      const y = currentYs[idx];
+      hoverGuideEl.setAttribute("x1", String(x));
+      hoverGuideEl.setAttribute("x2", String(x));
+      hoverGuideEl.setAttribute("opacity", "1");
+      hoverDotEl.setAttribute("cx", String(x));
+      hoverDotEl.setAttribute("cy", y.toFixed(1));
+      hoverDotEl.setAttribute("opacity", "1");
+      chartTooltipEl.textContent = `${MONTHS[idx]}: ${METRICS[activeKey].labels[idx]}`;
+      chartTooltipEl.classList.add("visible");
+    });
+    pulseSvgEl?.addEventListener("mouseleave", () => {
+      hoverGuideEl.setAttribute("opacity", "0");
+      hoverDotEl.setAttribute("opacity", "0");
+      chartTooltipEl.classList.remove("visible");
+    });
+
+    if (!reducedMotion && motionAnimate) {
+      // Spring hover lift on showcase, bento, pricing, and step cards
+      document.querySelectorAll(".showcase-main, .showcase-card, .pricing-shell, .bento-card, .step-card").forEach((card) => {
+        card.addEventListener("mouseenter", () => {
+          motionAnimate(card, { y: -4 }, { type: "spring", stiffness: 420, damping: 26 });
+        });
+        card.addEventListener("mouseleave", () => {
+          motionAnimate(card, { y: 0 }, { type: "spring", stiffness: 420, damping: 26 });
+        });
+      });
+
+      // Spring hover scale + tactile press on buttons
+      document.querySelectorAll(".btn").forEach((btn) => {
+        btn.addEventListener("mouseenter", () => {
+          motionAnimate(btn, { scale: 1.025, y: -1 }, { type: "spring", stiffness: 480, damping: 24 });
+        });
+        btn.addEventListener("mouseleave", () => {
+          motionAnimate(btn, { scale: 1, y: 0 }, { type: "spring", stiffness: 480, damping: 24 });
+        });
+        btn.addEventListener("pointerdown", () => {
+          motionAnimate(btn, { scale: 0.97, y: 0 }, { type: "spring", stiffness: 600, damping: 30 });
+        });
+        btn.addEventListener("pointerup", () => {
+          motionAnimate(btn, { scale: 1.02, y: -1 }, { type: "spring", stiffness: 500, damping: 24 });
+        });
+      });
+    }
+
+    // 4. GSAP + ScrollTrigger scroll choreography
+    if (!reducedMotion && window.gsap && window.ScrollTrigger) {
+      const { gsap, ScrollTrigger } = window;
+      gsap.registerPlugin(ScrollTrigger);
+
+      gsap.to(".scroll-progress", {
+        scaleX: 1,
+        ease: "none",
+        scrollTrigger: { trigger: document.body, start: "top top", end: "bottom bottom", scrub: 0.15 }
+      });
+
+      ScrollTrigger.create({
+        start: "top -24",
+        onEnter: () => document.querySelector(".navbar")?.classList.add("is-scrolled"),
+        onLeaveBack: () => document.querySelector(".navbar")?.classList.remove("is-scrolled")
+      });
+
+      gsap.from(".hero .kicker, .hero h1, .hero-sub, .hero-cta, .coop-strip", {
+        y: 20,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.08,
+        ease: "power3.out",
+        clearProps: "transform,opacity"
+      });
+
+      // Animate showcase entrance, chart line draw-in, tx feed, and KOL bar
+      gsap.from(".showcase-main, .showcase-card", {
+        y: 26,
+        opacity: 0,
+        duration: 0.7,
+        stagger: 0.1,
+        delay: 0.18,
+        ease: "power3.out",
+        clearProps: "transform,opacity"
+      });
+
+      gsap.from(".tx-feed li", {
+        x: 16,
+        opacity: 0,
+        duration: 0.5,
+        stagger: 0.12,
+        delay: 0.45,
+        ease: "power2.out",
+        clearProps: "transform,opacity"
+      });
+
+      gsap.from(".kol-seg", {
+        scaleX: 0,
+        duration: 0.85,
+        stagger: 0.1,
+        delay: 0.5,
+        ease: "power3.out",
+        clearProps: "transform"
+      });
+
+      gsap.from(".value-item", {
+        y: 22,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".value-grid", start: "top 82%", once: true }
+      });
+
+      gsap.from(".bento-card", {
+        y: 24,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.07,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".bento-grid", start: "top 82%", once: true }
+      });
+
+      gsap.from(".pricing-shell", {
+        y: 28,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.09,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".pricing-grid", start: "top 82%", once: true }
+      });
+
+      gsap.from(".step-card", {
+        y: 22,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.1,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".steps-grid", start: "top 84%", once: true }
+      });
+
+      gsap.from(".partner-card, .faq-item", {
+        y: 20,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.07,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".split-grid", start: "top 84%", once: true }
+      });
+
+      gsap.from(".cta-banner", {
+        y: 24,
+        opacity: 0,
+        scale: 0.98,
+        duration: 0.65,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+        scrollTrigger: { trigger: ".cta-banner", start: "top 86%", once: true }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -2,7 +2,9 @@ import type { NextFunction, Request, Response } from "express";
 import { featureNotEntitled, paymentRequired } from "../lib/errors.js";
 import { getTenantEntitlements } from "../lib/pricing/entitlements.js";
 import { enforcementMode } from "../lib/pricing/flags.js";
+import { db } from "../lib/db.js";
 import { verifyAccessToken } from "./auth.js";
+import { verifyMemberAccessToken } from "./member-auth.js";
 
 /**
  * The Pricing V2 enforcement map (spec section 9), kept in one place so a
@@ -23,6 +25,15 @@ interface Rule {
 const WRITES = ["POST", "PUT", "PATCH", "DELETE"] as const;
 
 const RULES: readonly Rule[] = [
+  { prefix: "/reports/export/neraca", features: ["reports_regulatory"] },
+  { prefix: "/reports/export/arus-kas", features: ["reports_regulatory"] },
+  { prefix: "/reports/export/laporan-hasil-usaha", features: ["reports_regulatory"] },
+  { prefix: "/reports/export/perubahan-ekuitas", features: ["reports_regulatory"] },
+  { prefix: "/reports/export/shu-distribution", features: ["reports_regulatory"] },
+  { prefix: "/reports/export/jurnal-umum", features: ["accounting_book"] },
+  { prefix: "/reports/export/jurnal-penyesuaian", features: ["accounting_book"] },
+  { prefix: "/reports/export/neraca-saldo", features: ["accounting_book"] },
+  { prefix: "/reports/export/buku-besar", features: ["accounting_book"] },
   { prefix: "/reports/financial", features: ["reports_financial"] },
   { prefix: "/reports/rat", features: ["reports_financial"] },
   { prefix: "/reports/regulatory", features: ["reports_regulatory"] },
@@ -56,6 +67,7 @@ const RULES: readonly Rule[] = [
   { prefix: "/members/registration-requests", features: ["self_registration"] },
   { prefix: "/members/self-registration-link", features: ["self_registration"] },
   { prefix: "/members", features: ["members"] },
+  { prefix: "/member", features: ["member_portal"] },
   { prefix: "/audit-log", features: ["audit_trail"] },
   { prefix: "/dashboard/pasar", features: ["unit_pasar"] },
   { prefix: "/dashboard", features: ["dashboard"] },
@@ -67,7 +79,9 @@ const RULES: readonly Rule[] = [
 ];
 
 function normalise(path: string): string {
-  const bare = (path.split("?")[0] ?? "").toLowerCase();
+  let bare = path.split("?")[0] ?? "";
+  try { bare = decodeURIComponent(bare); } catch { /* Express rejects malformed route parameters. */ }
+  bare = bare.toLowerCase();
   return bare.length > 1 ? bare.replace(/\/+$/, "") : bare;
 }
 
@@ -85,7 +99,7 @@ export function featuresForRequest(method: string, path: string): readonly strin
  * Routes a blocked tenant must still reach: signing in and out, the
  * subscription page that explains what to pay, and notifications.
  */
-const STATUS_EXEMPT = ["/auth", "/config/subscription", "/notifications"] as const;
+const STATUS_EXEMPT = ["/auth", "/member-auth", "/config/subscription", "/notifications"] as const;
 
 export function isStatusExempt(path: string): boolean {
   const p = normalise(path);
@@ -113,7 +127,7 @@ const REASON_MESSAGE: Record<string, string> = {
 
 /**
  * Mounted once, ahead of every /api router, so no route can forget its check.
- * Reads the staff access token itself (an absent or invalid one is left for
+ * Reads the staff or member access token (an absent or invalid one is left for
  * the router's own requireAuth to reject) and applies, in order: the
  * subscription's payment standing, then the features the route needs.
  * Platform admins are exempt. PRICING_V2_ENFORCEMENT picks the effect:
@@ -127,11 +141,16 @@ export function tenantEnforcement() {
 
       const header = req.headers.authorization ?? "";
       if (!header.startsWith("Bearer ")) return next();
-      let claims;
+      let claims: ReturnType<typeof verifyAccessToken> | ReturnType<typeof verifyMemberAccessToken>;
       try {
         claims = verifyAccessToken(header.slice(7), process.env.JWT_SECRET ?? "");
       } catch {
-        return next();
+        if (!under(normalise(req.path), "/member") && !under(normalise(req.path), "/member-auth")) return next();
+        try {
+          claims = verifyMemberAccessToken(header.slice(7), process.env.JWT_SECRET ?? "");
+        } catch {
+          return next();
+        }
       }
       if (claims.role === "super_admin") return next();
 
@@ -144,7 +163,12 @@ export function tenantEnforcement() {
         console.warn(`PRICING_SHADOW PAYMENT_REQUIRED tenant=${tenantId} reason=${state.reason} ${req.method} ${req.path}`);
       }
 
-      for (const key of featuresForRequest(req.method, req.path)) {
+      const features = [...featuresForRequest(req.method, req.path)];
+      if (claims.role === "accountant" && !isStatusExempt(req.path)) {
+        const collector = await db.role.findFirst({ where: { id: claims.roleId, tenantId, name: "Kolektor" }, select: { id: true } });
+        if (collector) features.push("collector_access");
+      }
+      for (const key of features) {
         if (ent?.hasFeature(key)) continue;
         if (mode === "on") throw featureNotEntitled("Paket langganan Anda tidak mencakup fitur ini", { feature: key });
         console.warn(`PRICING_SHADOW FEATURE_NOT_ENTITLED tenant=${tenantId} feature=${key} ${req.method} ${req.path}`);

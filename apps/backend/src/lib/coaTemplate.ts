@@ -1,4 +1,11 @@
-import type { AccountCategory, EquityClass, NormalBalance } from "@prisma/client";
+import type { AccountCategory, EquityClass, NormalBalance, SavingType } from "@prisma/client";
+
+export const SAVING_ACCOUNT_KEYS: Record<SavingType, string> = {
+  POKOK: "simpanan_pokok",
+  POKOK_WAJIB: "simpanan_pokok",
+  WAJIB: "simpanan_wajib",
+  SUKARELA: "simpanan_sukarela"
+};
 
 export interface AccountSeed {
   key: string;

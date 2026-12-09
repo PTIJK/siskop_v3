@@ -1,4 +1,5 @@
 import type { BillingJobsResult } from "@siskop/types";
+import type { Prisma } from "@prisma/client";
 import { db } from "../../lib/db.js";
 import { findBillingContact, sendRenewalEmail } from "../../lib/payments/emails.js";
 import { getPublishedCatalog } from "../../lib/pricing/catalog.js";
@@ -7,6 +8,8 @@ import { createInvoice } from "../../lib/pricing/invoice.js";
 import { renewalAmounts } from "../../lib/pricing/renewal.js";
 import type { CatalogSnapshot } from "../../lib/pricing/snapshot.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import { deleteTenantUploads } from "../../lib/upload-storage.js";
+import { TRIAL_PAYMENT_GRACE_MS } from "../onboarding/trial.js";
 
 const DAY = 86_400_000;
 /** The renewal invoice is issued this long before the billing date. */
@@ -165,22 +168,29 @@ async function markPastDue(asOf: Date, settings: Settings): Promise<BillingJobsR
   return result;
 }
 
-/**
- * Deletes a koperasi that registered, never paid, and let its registration
- * invoice pass the deadline. Narrow on purpose: only registrations still
- * waiting for their first payment, never an admin-created or migrated tenant,
- * and never one with a paid invoice. Its data is whatever registration
- * provisioned, since a tenant cannot log in before paying.
- */
+/** Deletes overdue registrations and unpaid trials after their 48-hour payment window. */
 async function purgeUnpaidRegistrations(asOf: Date): Promise<BillingJobsResult["purge"]> {
   const result = { checked: 0, deleted: 0, failed: 0 };
+  const eligible: Prisma.TenantSubscriptionWhereInput = {
+    createdVia: "REGISTRATION",
+    invoices: { none: { status: "PAID" } },
+    OR: [
+      {
+        status: "PENDING_PAYMENT",
+        tenant: { trialRequestedAt: null },
+        invoices: { some: { type: "REGISTRATION", status: "OPEN", dueDate: { lt: asOf } } }
+      },
+      {
+        tenant: {
+          trialRequestedAt: { not: null }, trialApprovedAt: { not: null },
+          trialEndsAt: { lte: new Date(asOf.getTime() - TRIAL_PAYMENT_GRACE_MS) }
+        }
+      }
+    ]
+  };
   const stale = await withoutTenantScope(async () =>
     db.tenantSubscription.findMany({
-      where: {
-        status: "PENDING_PAYMENT",
-        createdVia: "REGISTRATION",
-        invoices: { some: { type: "REGISTRATION", status: "OPEN", dueDate: { lt: asOf } }, none: { status: "PAID" } }
-      },
+      where: eligible,
       select: { id: true, tenantId: true }
     })
   );
@@ -191,11 +201,10 @@ async function purgeUnpaidRegistrations(asOf: Date): Promise<BillingJobsResult["
         db.$transaction(async (tx) => {
           // A payment being confirmed holds these rows; wait for it, then look again.
           await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "subscriptionId" = ${sub.id} FOR UPDATE`;
-          const fresh = await tx.tenantSubscription.findUnique({
-            where: { id: sub.id },
-            include: { invoices: { select: { status: true } } }
-          });
-          if (!fresh || fresh.status !== "PENDING_PAYMENT" || fresh.invoices.some((i) => i.status === "PAID")) return false;
+          await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${sub.tenantId} FOR UPDATE`;
+          const fresh = await tx.tenantSubscription.findFirst({ where: { ...eligible, id: sub.id }, select: { id: true } });
+          if (!fresh) return false;
+          await tx.trialUploadCleanup.create({ data: { tenantId: sub.tenantId } });
           await tx.tenant.delete({ where: { id: sub.tenantId } });
           return true;
         })
@@ -207,6 +216,16 @@ async function purgeUnpaidRegistrations(asOf: Date): Promise<BillingJobsResult["
     } catch (error) {
       result.failed += 1;
       console.error("Unpaid registration purge failed", { subscriptionId: sub.id, error });
+    }
+  }
+  const uploads = await db.trialUploadCleanup.findMany();
+  for (const upload of uploads) {
+    try {
+      await deleteTenantUploads(upload.tenantId);
+      await db.trialUploadCleanup.deleteMany({ where: { tenantId: upload.tenantId } });
+    } catch (error) {
+      result.failed += 1;
+      console.error("Trial upload cleanup failed", { tenantId: upload.tenantId, error });
     }
   }
   return result;

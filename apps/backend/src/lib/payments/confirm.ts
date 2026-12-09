@@ -69,6 +69,9 @@ export async function confirmPayment(invoiceId: string, options: ConfirmPaymentO
       let startsAt = sub.startsAt;
       let nextBillingDate = sub.nextBillingDate;
       if (invoice.type === "REGISTRATION") {
+        if ((sub.snapshot as { packageCode?: string }).packageCode !== "free") {
+          await tx.tenant.update({ where: { id: invoice.tenantId }, data: { trialRequestedAt: null, trialApprovedAt: null, trialEndsAt: null } });
+        }
         startsAt = now;
         nextBillingDate = period ? addCycle(now, period) : null;
       } else if (invoice.type === "RENEWAL") {
@@ -79,9 +82,11 @@ export async function confirmPayment(invoiceId: string, options: ConfirmPaymentO
         data: { startsAt, nextBillingDate, ...(revive ? { status: "ACTIVE" as const } : {}) }
       });
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: invoice.tenantId } });
-      if (revive && !tenant.isActive) await tx.tenant.update({ where: { id: tenant.id }, data: { isActive: true } });
+      if (revive && !tenant.isActive && (!tenant.trialRequestedAt || tenant.trialApprovedAt)) {
+        await tx.tenant.update({ where: { id: tenant.id }, data: { isActive: true } });
+      }
 
-      if (invoice.type === "REGISTRATION") {
+      if (invoice.type === "REGISTRATION" && (!tenant.trialRequestedAt || tenant.trialApprovedAt)) {
         await tx.notification.create({
           data: {
             type: "TENANT_REGISTERED",
@@ -99,7 +104,7 @@ export async function confirmPayment(invoiceId: string, options: ConfirmPaymentO
         before: { status: "OPEN" },
         after: { status: "PAID", paymentId: payment.id, method: payment.method, amount: payment.amount.toFixed(2) } satisfies Prisma.InputJsonObject
       });
-      return { invoice: paid, payment, alreadyPaid: false, nextBillingDate, registration: invoice.type === "REGISTRATION", tenantName: tenant.name };
+      return { invoice: paid, payment, alreadyPaid: false, nextBillingDate, registration: invoice.type === "REGISTRATION" && (!tenant.trialRequestedAt || tenant.trialApprovedAt !== null), tenantName: tenant.name };
     })
   );
 

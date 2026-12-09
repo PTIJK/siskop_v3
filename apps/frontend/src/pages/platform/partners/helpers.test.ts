@@ -40,9 +40,9 @@ describe("rejectProblem", () => {
 });
 
 describe("shareLink", () => {
-  it("builds the register link with the code, without doubled slashes", () => {
-    expect(shareLink("https://siskop.id/", "NEX-ABC123")).toBe("https://siskop.id/register?ref=NEX-ABC123");
-    expect(shareLink("https://siskop.id", "NEX-ABC123")).toBe("https://siskop.id/register?ref=NEX-ABC123");
+  it("opens package selection with the normalized referral code", () => {
+    expect(shareLink("https://siskop.id/", "NEX-ABC123")).toBe("https://siskop.id/?ref=ABC123#paket");
+    expect(shareLink("https://siskop.id", "NEX-ABC123")).toBe("https://siskop.id/?ref=ABC123#paket");
   });
 });
 

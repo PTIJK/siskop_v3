@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { db } from "../src/lib/db.js";
@@ -26,6 +26,21 @@ beforeEach(async () => {
   await db.tenant.deleteMany({});
 });
 
+it("rejects malformed credential JSON without logging or caching the input", async () => {
+  const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await request(app()).post("/api/auth/login")
+      .set("Content-Type", "application/json").send('{"password":"fixture-secret"');
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.text).not.toContain("fixture-secret");
+    expect(logger).not.toHaveBeenCalled();
+  } finally {
+    logger.mockRestore();
+  }
+});
+
 describe("POST /api/auth/register", () => {
   it("creates the cooperative and returns a session in the envelope", async () => {
     const res = await request(app()).post("/api/auth/register").send(REGISTRATION);
@@ -41,6 +56,7 @@ describe("POST /api/auth/register", () => {
     const res = await request(app()).post("/api/auth/register").send(REGISTRATION);
 
     expect(res.body.data.refreshToken).toBeUndefined();
+    expect(res.headers["cache-control"]).toBe("private, no-store");
 
     const cookie = res.headers["set-cookie"]?.[0] ?? "";
     expect(cookie).toMatch(/^siskop_refresh_token=/);

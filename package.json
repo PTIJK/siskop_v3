@@ -6,8 +6,12 @@
   "packageManager": "pnpm@11.19.0",
   "engines": { "node": ">=20.0.0", "pnpm": ">=9.0.0" },
   "scripts": {
+    "mission-control": "node tools/mission-control/server.mjs",
+    "harness": "node tools/mission-control/harness/cli.mjs",
     "dev": "turbo run dev --parallel",
     "dev:local": "bash infra/tenant-web/dev-local.sh",
+    "cloud:dev": "node scripts/cloud-qa.mjs dev",
+    "cloud:test": "node scripts/cloud-qa.mjs test",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint",

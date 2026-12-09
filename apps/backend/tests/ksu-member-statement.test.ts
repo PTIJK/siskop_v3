@@ -82,8 +82,8 @@ async function postIncome(tenantId: string, amount: number) {
  * to 20%/12bln (well under the regulatory cap) for callers that don't care
  * about the ratio; the SHU-statement test below overrides to 24%/50bln (the
  * highest rate*term==1200 pair that stays within the 24%/year loan cap, see
- * lib/regulatory-config.ts) to keep the ratio while staying compliant. No
- * AccountMapping is set up for this config: getShuDistribution's jasaPinjaman
+ * lib/regulatory-config.ts) to keep the ratio while staying compliant. Remove
+ * the default AccountMapping for this config: getShuDistribution's jasaPinjaman
  * re-derives interest straight from LoanPayment rows (see its own comment),
  * never from JournalLine, so an unmapped (UNPOSTED_MISSING_MAPPING) loan
  * still contributes correctly.
@@ -102,6 +102,7 @@ async function createFlatMarginLoanConfig(
       rate: overrides.rate ?? 20,
       maxTermMonths: overrides.maxTermMonths ?? 12
     });
+  await db.accountMapping.deleteMany({ where: { tenantId: res.body.data.tenantId, sourceType: "LOAN_CONFIG", sourceId: res.body.data.id } });
   return res.body.data as { id: string };
 }
 
@@ -119,7 +120,7 @@ async function disburseLoan(
   return request(app())
     .post("/api/loans")
     .set("Authorization", `Bearer ${accessToken}`)
-    .send({ termMonths: 12, ...data });
+    .send({ termMonths: 12, acknowledgeBmpp: true, ...data });
 }
 
 async function payLoan(accessToken: string, loanId: string, amount: number) {

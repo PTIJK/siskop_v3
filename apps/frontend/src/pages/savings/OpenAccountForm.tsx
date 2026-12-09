@@ -1,5 +1,6 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -30,6 +31,8 @@ function toPicker(m: Pick<Member, "id" | "memberId" | "fullName" | "accountNumbe
 /** Opens a savings account for a member (the original /savings/new form), restyled; behaviour unchanged. */
 export function OpenAccountForm() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const [configs, setConfigs] = useState<SavingConfig[]>([]);
@@ -46,7 +49,7 @@ export function OpenAccountForm() {
 
   useEffect(() => {
     apiFetch<SavingConfig[]>("/savings/configs")
-      .then((data) => setConfigs(data.filter((c) => c.isActive)))
+      .then((data) => { setConfigs(data.filter((c) => c.isActive)); setConfigsLoaded(true); })
       .catch((err) => {
         const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
         toast({ title: "Gagal memuat jenis simpanan", description: message, variant: "destructive" });
@@ -93,6 +96,12 @@ export function OpenAccountForm() {
         <CardTitle>Informasi rekening</CardTitle>
       </CardHeader>
       <CardContent>
+        {configsLoaded && configs.length === 0 && (
+          <div role="note" className="mb-5 space-y-3 rounded-lg border p-4">
+            <p>Belum ada jenis simpanan. Admin koperasi perlu menyiapkannya sebelum rekening pertama dibuka.</p>
+            {can("config", "update") && <Button asChild variant="outline"><Link to="/config?tab=savings">Atur jenis simpanan</Link></Button>}
+          </div>
+        )}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           {apiError && <FormError error={apiError} />}
 

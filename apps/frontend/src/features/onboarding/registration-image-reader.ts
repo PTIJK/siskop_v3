@@ -9,6 +9,31 @@ export type RegistrationPhotoProgress = {
   percent?: number;
 };
 
+function cropRectangle(canvas: HTMLCanvasElement, left: number, top: number, width: number, height: number) {
+  return {
+    left: Math.round(canvas.width * left),
+    top: Math.round(canvas.height * top),
+    width: Math.max(1, Math.round(canvas.width * width)),
+    height: Math.max(1, Math.round(canvas.height * height))
+  };
+}
+
+function magnifyTable(canvas: HTMLCanvasElement, rectangle: ReturnType<typeof cropRectangle>, filter = "none") {
+  const table = document.createElement("canvas");
+  const { left, top, width, height } = rectangle;
+  table.width = width * 2;
+  table.height = height * 2;
+  const context = table.getContext("2d");
+  if (!context) return null;
+  context.filter = filter;
+  context.drawImage(canvas, left, top, width, height, 0, 0, table.width, table.height);
+  return table;
+}
+
+function completeCertificate(fields: ReturnType<typeof readCooperativeCertificate>) {
+  return Boolean(fields.cooperativeNik && fields.tenantName && fields.registrationNo && fields.address);
+}
+
 export async function readRegistrationPhoto(file: File, kind: Parameters<typeof readRegistrationFields>[0], {
   signal, onProgress
 }: { signal: AbortSignal; onProgress: (progress: RegistrationPhotoProgress) => void }) {
@@ -43,45 +68,67 @@ export async function readRegistrationPhoto(file: File, kind: Parameters<typeof 
   let abort: () => void = () => {};
   const stopped = new Promise<never>((_, reject) => { abort = () => reject(signal.reason); });
   signal.addEventListener("abort", abort, { once: true });
-  const recognize = async (image: HTMLCanvasElement, next: RegistrationPhotoProgress["stage"]) => {
+  const recognize = async (image: HTMLCanvasElement, next: RegistrationPhotoProgress["stage"], options?: Parameters<Worker["recognize"]>[1]) => {
     signal.throwIfAborted();
     stage = next;
     onProgress({ stage, percent: 0 });
-    return (await Promise.race([worker.recognize(image), stopped])).data.text;
+    return (await Promise.race([worker.recognize(image, options), stopped])).data.text;
   };
+  const setMode = (mode: PSM) => Promise.race([worker.setParameters({ tessedit_pageseg_mode: mode }), stopped]);
+  const readHeader = () => recognize(canvas, "reading", { rectangle: cropRectangle(canvas, 0.25, 0.18, 0.55, 0.18) });
   try {
     signal.throwIfAborted();
-    await Promise.race([worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK }), stopped]);
-    const first = await recognize(canvas, "reading");
-    let certificateRows = "";
-    const isCertificate = kind === "cooperative" && /nomor\s+induk\s+koperasi/i.test(first);
-    if (isCertificate) {
-      // The certificate's center table excludes decorative borders, seals and the QR code.
-      const table = document.createElement("canvas");
-      const left = Math.round(canvas.width * 0.19);
-      const top = Math.round(canvas.height * 0.29);
-      const width = Math.round(canvas.width * 0.75);
-      const height = Math.round(canvas.height * 0.31);
-      table.width = width * 2;
-      table.height = height * 2;
-      const context = table.getContext("2d");
-      if (context) {
-        context.filter = "grayscale(1) contrast(1.5)";
-        context.drawImage(canvas, left, top, width, height, 0, 0, table.width, table.height);
-        certificateRows = await recognize(table, "checking_table");
-        onProgress({ stage: "extracting" });
-        const fields = readCooperativeCertificate(certificateRows, first);
-        if (fields.cooperativeNik && fields.tenantName && fields.registrationNo && fields.address) return fields;
+    const cooperative = kind === "cooperative";
+    const landscapeCooperative = cooperative && canvas.width > canvas.height;
+    await setMode(cooperative ? PSM.SPARSE_TEXT : PSM.SINGLE_BLOCK);
+    // A labeled 13-digit NIK lets us recognize this certificate layout before scanning the whole photo.
+    const header = landscapeCooperative ? await readHeader() : "";
+    let headerNik = readRegistrationFields("cooperative", header).cooperativeNik;
+    if (headerNik) {
+      const table = magnifyTable(canvas, cropRectangle(canvas, 0.1645, 0.344, 0.5633, 0.288));
+      if (table) {
+        await setMode(PSM.SINGLE_BLOCK);
+        const rows = await recognize(table, "checking_table");
+        const fields = readCooperativeCertificate(rows, header);
+        if (completeCertificate(fields)) return fields;
+        await setMode(PSM.SPARSE_TEXT);
       }
     }
-    onProgress({ stage: "extracting" });
-    const fields = readRegistrationFields(kind, first);
-    if (!certificateRows && Object.values(fields).every(Boolean) && (!isCertificate || fields.cooperativeNik)) return fields;
+    const first = await recognize(canvas, "reading");
+    const isCertificate = cooperative && (Boolean(headerNik) || /nomor\s+induk\s+koperasi/i.test(first));
+    const firstFields = readRegistrationFields(kind, first);
+    if (isCertificate && !landscapeCooperative && !firstFields.cooperativeNik) {
+      headerNik = readRegistrationFields(kind, await readHeader()).cooperativeNik;
+    }
+    let fields = isCertificate ? readCooperativeCertificate(first) : firstFields;
+    if (headerNik) fields.cooperativeNik = headerNik;
+    const complete = () => kind === "ktp" ? Boolean(fields.adminName && fields.nik)
+      : isCertificate ? completeCertificate(fields) : Boolean(fields.tenantName && fields.registrationNo && fields.address);
+    if (complete()) return fields;
+    if (isCertificate) {
+      // The certificate's center table excludes decorative borders, seals and the QR code.
+      const table = magnifyTable(canvas, cropRectangle(canvas, 0.19, 0.29, 0.75, 0.31), "grayscale(1) contrast(1.5)");
+      if (table) {
+        await setMode(PSM.SINGLE_BLOCK);
+        const certificateRows = await recognize(table, "checking_table");
+        onProgress({ stage: "extracting" });
+        fields = readCooperativeCertificate(certificateRows, first);
+        if (headerNik) fields.cooperativeNik = headerNik;
+        if (complete()) return fields;
+      }
+    }
 
-    await Promise.race([worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT }), stopped]);
+    await setMode(cooperative ? PSM.SINGLE_BLOCK : PSM.SPARSE_TEXT);
     const retry = await recognize(canvas, "retrying");
     onProgress({ stage: "extracting" });
-    return certificateRows ? readCooperativeCertificate(certificateRows, `${first}\n${retry}`) : readRegistrationFields(kind, first, retry);
+    if (!isCertificate) return readRegistrationFields(kind, first, retry);
+    const fallback = readCooperativeCertificate(retry);
+    return {
+      cooperativeNik: fields.cooperativeNik ?? fallback.cooperativeNik,
+      tenantName: fields.tenantName ?? fallback.tenantName,
+      registrationNo: fields.registrationNo ?? fallback.registrationNo,
+      address: fields.address ?? fallback.address
+    };
   } finally {
     signal.removeEventListener("abort", abort);
     await worker.terminate();

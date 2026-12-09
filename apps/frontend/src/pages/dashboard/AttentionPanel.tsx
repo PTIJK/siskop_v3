@@ -5,37 +5,42 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { AttentionItem, AttentionTone } from "./attention";
 
-const TONE_TILE: Record<AttentionTone, string> = {
-  bad: "bg-destructive/[0.13] text-destructive",
+const TONE_BADGE: Record<AttentionTone, string> = {
+  bad: "bg-destructive/15 text-destructive",
   warn: "bg-warning/15 text-warning",
-  info: "bg-info/[0.13] text-info"
+  info: "bg-info/15 text-info"
 };
 
-// Words next to the colour, so the level never depends on colour alone.
-const TONE_WORD: Record<AttentionTone, string> = { bad: "Mendesak", warn: "Perlu ditinjau", info: "Info" };
+const TONE_WORD: Record<AttentionTone, string> = {
+  bad: "Mendesak",
+  warn: "Tinjau",
+  info: "Info"
+};
 
-function Task({ item }: { item: AttentionItem }) {
+function TaskRow({ item }: { item: AttentionItem }) {
   return (
-    <li className="flex gap-3 rounded-[14px] border border-hero-line p-2.5">
+    <li className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/55 px-3 py-2.5 transition-colors hover:bg-background/80 dark:border-white/10 dark:bg-white/[0.03]">
       <div
         aria-hidden="true"
-        className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-lg font-extrabold tabular-nums", TONE_TILE[item.tone])}
+        className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums", TONE_BADGE[item.tone])}
       >
         {item.count}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <h3 className="text-[15.5px] font-extrabold leading-tight">{item.title}</h3>
-          <span className={cn("text-[13px] font-bold", TONE_TILE[item.tone].split(" ")[1])}>{TONE_WORD[item.tone]}</span>
+        <div className="flex items-center gap-2">
+          <h3 className="truncate text-sm font-semibold text-foreground">{item.title}</h3>
+          <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold", TONE_BADGE[item.tone])}>
+            {TONE_WORD[item.tone]}
+          </span>
         </div>
-        <p className="mt-0.5 text-[14px] leading-snug text-hero-muted">{item.detail}</p>
-        <Button asChild size="sm" variant="outline" className="mt-2">
-          <Link to={item.to}>
-            {item.actionLabel}
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
+        <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
       </div>
+      <Button asChild size="sm" variant="ghost" className="h-8 shrink-0 px-2.5 text-xs font-semibold">
+        <Link to={item.to}>
+          {item.actionLabel}
+          <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </Button>
     </li>
   );
 }
@@ -49,56 +54,65 @@ interface AttentionPanelProps {
 
 const VISIBLE = 4;
 
-/** "Perlu perhatian hari ini" (design.md §10): at most four tasks in view, ordered by risk. */
 export function AttentionPanel({ items, isLoading, isError, onRetry }: AttentionPanelProps) {
   const shown = items.slice(0, VISIBLE);
   const rest = items.slice(VISIBLE);
   return (
-    <section aria-labelledby="attention-heading" className="rounded-[20px] border border-hero-line bg-hero p-[18px] text-hero-foreground">
-      <h2 id="attention-heading" className="text-[17px] font-extrabold tracking-tight">
-        Perlu perhatian hari ini
-      </h2>
-      <p className="mb-3 mt-0.5 text-[12.5px] text-hero-muted">Diurutkan dari yang paling berisiko.</p>
+    <section
+      aria-labelledby="attention-heading"
+      className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/75 p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-card/60"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 id="attention-heading" className="text-sm font-bold tracking-tight text-foreground">
+          Perlu Keputusan
+        </h2>
+        {items.length > 0 && (
+          <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-destructive">
+            {items.length} prioritas
+          </span>
+        )}
+      </div>
 
       {isLoading ? (
-        <div className="space-y-3" aria-busy="true" role="status">
-          <span className="sr-only">Memuat tugas hari ini</span>
+        <div className="space-y-2" aria-busy="true" role="status">
+          <span className="sr-only">Memuat prioritas</span>
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-[104px] w-full rounded-[14px]" />
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
           ))}
         </div>
       ) : isError ? (
-        <div role="alert" className="flex flex-col items-start gap-2 rounded-[14px] border border-destructive/40 p-4 text-sm">
-          <p className="flex items-center gap-2 font-bold text-destructive">
-            <AlertTriangle className="h-[18px] w-[18px]" aria-hidden="true" />
-            Ringkasan belum bisa dimuat.
+        <div role="alert" className="flex flex-col items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3.5 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-destructive">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            Data belum bisa dimuat
           </p>
-          <p className="text-hero-muted">Periksa koneksi Anda, lalu coba lagi.</p>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Coba lagi
           </Button>
         </div>
       ) : items.length === 0 ? (
-        <div className="flex items-start gap-3 rounded-[14px] border border-hero-line p-4">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+        <div className="flex flex-1 items-center gap-3 rounded-xl border border-border/60 bg-background/40 p-4 dark:border-white/10">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
           <div>
-            <p className="text-sm font-extrabold">Tidak ada yang perlu ditindaklanjuti hari ini.</p>
-            <p className="mt-0.5 text-[12.5px] text-hero-muted">Pinjaman, pendaftaran, dan tagihan sedang dalam keadaan baik.</p>
+            <p className="text-sm font-semibold text-foreground">Semua terkendali</p>
+            <p className="text-xs text-muted-foreground">Tidak ada tunggakan mendesak atau persetujuan tertunda.</p>
           </div>
         </div>
       ) : (
         <>
-          <ul className="space-y-2.5">
+          <ul className="space-y-2">
             {shown.map((item) => (
-              <Task key={item.id} item={item} />
+              <TaskRow key={item.id} item={item} />
             ))}
           </ul>
           {rest.length > 0 && (
-            <details className="mt-2.5">
-              <summary className="cursor-pointer rounded-md py-1 text-[13px] font-bold">Lihat {rest.length} hal lainnya</summary>
-              <ul className="mt-2 space-y-2.5">
+            <details className="mt-2">
+              <summary className="cursor-pointer py-1 text-xs font-semibold text-muted-foreground hover:text-foreground">
+                +{rest.length} lainnya
+              </summary>
+              <ul className="mt-1.5 space-y-2">
                 {rest.map((item) => (
-                  <Task key={item.id} item={item} />
+                  <TaskRow key={item.id} item={item} />
                 ))}
               </ul>
             </details>

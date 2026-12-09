@@ -1,6 +1,12 @@
 import type { BillingCycle, PricingSelection } from "./pricing";
 import type { RegisterTenantRequest } from "./user";
 
+export const NEXCOOP_CONTACT_EMAIL = "Info@inovasijayakarsa.id";
+
+export function nexcoopEmailLink(subject: string, body: string): string {
+  return `mailto:${NEXCOOP_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 /**
  * What the registration page sends. The package is a selection, never a price:
  * the server re-validates it against the published catalog and recomputes.
@@ -14,7 +20,10 @@ export type OnboardingRegistration = Omit<RegisterTenantRequest, "adminEmail" | 
   cooperativeNik?: string;
 };
 
+export const COOPERATIVE_REGISTRY_SOURCES = { ODS: "ODS", JATIM: "data Diskop Jatim" } as const;
+
 export interface CooperativeRegistryMatch {
+  source?: keyof typeof COOPERATIVE_REGISTRY_SOURCES;
   name: string;
   registrationNo: string;
 }
@@ -40,9 +49,15 @@ export interface RegistrationInvoice {
   dueDate: string;
 }
 
-/** Where a new koperasi's registration stands. Free registrations are ACTIVE at once. */
+/** Where a new koperasi's registration stands. Free registrations await trial approval. */
 export interface RegistrationStatus {
+  tenantId?: string;
+  trial?: {
+    state: "LEGACY" | "PENDING_APPROVAL" | "ACTIVE" | "PAYMENT_ONLY";
+    endsAt: string | null;
+  };
   odsVerifiedAt?: string | null;
+  jatimVerifiedAt?: string | null;
   tenantName: string;
   slug: string;
   status: "PENDING_PAYMENT" | "ACTIVE" | "PAST_DUE" | "CANCELLED";

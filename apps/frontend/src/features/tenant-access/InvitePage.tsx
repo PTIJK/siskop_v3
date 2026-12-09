@@ -3,15 +3,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  identityToken,
   verifyInvitationEmail,
   clearFirebaseIdentity,
   firebaseError,
   type AuthMethod
 } from '@/features/onboarding/firebase'
+import { AuthenticatorCancelled, useAuthenticator } from '@/features/onboarding/components/useAuthenticator'
 import { AuthMethodSwitch } from '@/features/onboarding/components/AuthMethodSwitch'
 import { accessApi, centralLocation } from './api'
 export default function InvitePage() {
+  const authenticator = useAuthenticator()
   const token = useRef(new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '')
   const [method, setMethod] = useState<AuthMethod>('google')
   const [email, setEmail] = useState('')
@@ -25,13 +26,13 @@ export default function InvitePage() {
     setMessage('')
     try {
       const password = String(new FormData(e.currentTarget).get('password') ?? '')
-      const idToken = await identityToken(method, email.trim(), password)
+      const idToken = await authenticator.token(method, email.trim(), password)
       const result = await accessApi<{ tenantName: string }>('/accept-invitation', { token: token.current, idToken })
       window.history.replaceState(null, '', '/invite')
       setDone(true)
       setMessage(`Akses ke ${result.tenantName} berhasil ditambahkan.`)
     } catch (err) {
-      setMessage(firebaseError(err) ?? (err instanceof Error ? err.message : 'Undangan belum dapat diterima.'))
+      if (!(err instanceof AuthenticatorCancelled)) setMessage(firebaseError(err) ?? (err instanceof Error ? err.message : 'Undangan belum dapat diterima.'))
     } finally {
       await clearFirebaseIdentity()
       setPending(false)
@@ -55,6 +56,7 @@ export default function InvitePage() {
   }
   return (
     <main className='mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6'>
+      {authenticator.dialog}
       <h1 className='text-2xl font-semibold'>Undangan koperasi</h1>
       <p>Masuk menggunakan akun dengan alamat email terverifikasi yang menerima undangan ini.</p>
       {done ? (

@@ -1,0 +1,6 @@
+minute,stages,profile,category,count,failed,p95_ms,p99_ms,max_ms,p95_limit_ms,p95_breach,full_window
+1,"login-10,ramp-login-10",member,login,573,0,255,471,725,2000,False,True
+2,"login-10,login-20,ramp-login-20",member,login,1124,0,233,427,737,2000,False,True
+3,"login-20,login-30,ramp-login-30",member,login,1648,0,1098,1456,2118,2000,False,True
+4,"login-30,login-40,ramp-login-40",member,login,2027,0,3748,4485,5034,2000,True,True
+5,"login-40,recovery-login-5",member,login,1537,0,5338,5415,5906,2000,True,False

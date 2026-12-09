@@ -2,6 +2,13 @@ import type { BillingCycle, OnboardingRegistration, PricingSelection, PublicPric
 
 type Package = PublicPricingCatalog["packages"][number];
 
+export function activationMessage(packageCode: string, requiresPayment: boolean): string {
+  if (packageCode === "free") return requiresPayment
+    ? "Trial memerlukan persetujuan admin platform. Selesaikan pembayaran sesuai faktur."
+    : "Trial gratis 3 hari dimulai setelah persetujuan admin platform.";
+  return requiresPayment ? "Paket aktif setelah pembayaran dikonfirmasi." : "Paket aktif setelah pendaftaran.";
+}
+
 /**
  * The business types self-registration offers. Pasar management is a JASA unit,
  * so "Koperasi pasar" is JASA. Produsen and Pemasaran have no feature in the

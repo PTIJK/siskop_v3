@@ -4,8 +4,11 @@ import type { MemberRegistrationRequest } from "@siskop/types";
 import { apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
 import { formatTanggalPendek } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { KtpDocument, useKtpPreview } from "./ktp-preview";
 import { RejectRequestDialog } from "./RejectRequestDialog";
 
 const LIMIT = 20;
@@ -19,6 +22,8 @@ export function RegistrationRequestsTab() {
   // approved yet. Session-only (not persisted) and per-request id. A request
   // with no photo at all has nothing to inspect, so it's exempt.
   const [viewedKtp, setViewedKtp] = useState<Set<string>>(new Set());
+  const [ktpTarget, setKtpTarget] = useState<MemberRegistrationRequest | null>(null);
+  const ktp = useKtpPreview(ktpTarget?.ktpPhotoUrl);
   const [rejectTarget, setRejectTarget] = useState<MemberRegistrationRequest | null>(null);
 
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -35,6 +40,8 @@ export function RegistrationRequestsTab() {
   const approveMutation = useMutation({
     mutationFn: (id: string) => apiPost(`/members/registration-requests/${id}/approve`, {}),
     onSuccess: (_data, id) => {
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["members"] });
       toast({ title: "Pendaftaran disetujui, anggota baru berhasil dibuat" });
       setViewedKtp((prev) => {
         const next = new Set(prev);
@@ -69,12 +76,6 @@ export function RegistrationRequestsTab() {
     }
   });
 
-  function openKtp(row: MemberRegistrationRequest) {
-    if (!row.ktpPhotoUrl) return;
-    window.open(row.ktpPhotoUrl, "_blank", "noopener,noreferrer");
-    setViewedKtp((prev) => new Set(prev).add(row.id));
-  }
-
   function canApprove(row: MemberRegistrationRequest) {
     return !row.ktpPhotoUrl || viewedKtp.has(row.id);
   }
@@ -93,7 +94,7 @@ export function RegistrationRequestsTab() {
             variant={viewedKtp.has(row.original.id) ? "outline" : "default"}
             onClick={(e) => {
               e.stopPropagation();
-              openKtp(row.original);
+              setKtpTarget(row.original);
             }}
           >
             {viewedKtp.has(row.original.id) ? "Lihat Lagi" : "Lihat Foto"}
@@ -149,6 +150,20 @@ export function RegistrationRequestsTab() {
         pagination={{ page, limit: LIMIT, total: data?.meta.total ?? 0, onPageChange: setPage }}
         emptyMessage="Tidak ada pendaftaran mandiri yang menunggu persetujuan"
       />
+
+      <Dialog open={ktpTarget !== null} onOpenChange={(open) => { if (!open) setKtpTarget(null); }}>
+        <DialogContent className="max-w-[min(92vw,720px)]">
+          <DialogHeader>
+            <DialogTitle>Dokumen KTP</DialogTitle>
+            <DialogDescription>{ktpTarget?.fullName}</DialogDescription>
+          </DialogHeader>
+          {ktp?.url && ktpTarget
+            ? <KtpDocument url={ktp.url} type={ktp.type}
+              className={ktp.type === "application/pdf" ? "h-[65vh] w-full" : "max-h-[65vh] w-full object-contain"}
+              onLoad={() => setViewedKtp((prev) => prev.has(ktpTarget.id) ? prev : new Set(prev).add(ktpTarget.id))} />
+            : <p role={ktp ? "alert" : "status"}>{ktp ? "Dokumen KTP tidak dapat dimuat." : "Memuat dokumen KTP…"}</p>}
+        </DialogContent>
+      </Dialog>
 
       {rejectTarget && (
         <RejectRequestDialog

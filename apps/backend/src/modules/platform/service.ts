@@ -11,6 +11,7 @@ import { db } from "../../lib/db.js";
 import { conflict, notFound, validationError } from "../../lib/errors.js";
 import { withManagedIdentity } from "../identity-provisioning/service.js";
 import { withoutTenantScope } from "../../lib/tenant-scope.js";
+import type { SubscriptionSnapshot } from "../../lib/pricing/engine.js";
 import { toPublicUser } from "../../lib/user-mapper.js";
 import { provisionTenantInTx } from "../tenants/provision.js";
 import {
@@ -39,7 +40,7 @@ function toPublicTenant(tenant: DbTenant): Tenant {
 
 export async function listTenants(): Promise<PlatformTenantSummary[]> {
   const tenants = await db.tenant.findMany({
-    include: { _count: { select: { units: true, users: true } }, package: true },
+    include: { _count: { select: { units: true, users: true } }, package: true, subscription: true },
     orderBy: { createdAt: "desc" }
   });
 
@@ -47,9 +48,9 @@ export async function listTenants(): Promise<PlatformTenantSummary[]> {
     ...toPublicTenant(t),
     unitCount: t._count.units,
     userCount: t._count.users,
-    packageId: t.packageId,
-    packageName: t.package?.name ?? null,
-    nextBillingDate: t.nextBillingDate?.toISOString() ?? null,
+    packageId: t.subscription ? t.subscription.packageId : t.packageId,
+    packageName: t.subscription ? (t.subscription.snapshot as unknown as SubscriptionSnapshot).packageName : t.package?.name ?? null,
+    nextBillingDate: (t.subscription ? t.subscription.nextBillingDate : t.nextBillingDate)?.toISOString() ?? null,
     province: t.province,
     city: t.city
   }));
@@ -108,6 +109,11 @@ export async function createTenant(input: CreateTenantInput): Promise<Tenant> {
 export async function updateTenantStatus(tenantId: string, data: UpdateTenantStatusInput): Promise<Tenant> {
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) throw notFound("Koperasi tidak ditemukan");
+
+  if ((data.packageId !== undefined || data.nextBillingDate !== undefined) &&
+      await withoutTenantScope(() => db.tenantSubscription.findUnique({ where: { tenantId }, select: { id: true } }))) {
+    throw validationError("Ubah paket dan tanggal tagihan melalui menu Langganan.");
+  }
 
   if (data.packageId) {
     const pkg = await db.subscriptionPackage.findUnique({ where: { id: data.packageId } });

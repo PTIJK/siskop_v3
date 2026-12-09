@@ -8,12 +8,8 @@ import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-/** The tenant subdomain, shown so the user can see which koperasi they are signing in to. */
-function currentSlug(): string | null {
-  const [first, ...rest] = window.location.hostname.split(".");
-  return rest.length > 0 && first ? first : null;
-}
+import { useWorkspace } from "@/features/workspace-domain/WorkspaceBoundary";
+import { tenantSlug } from "@/features/workspace-domain/host";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -24,7 +20,10 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const slug = currentSlug();
+  const workspace = useWorkspace();
+  const hostSlug = tenantSlug();
+  const reserved = ["www", "api", "admin", "app", "static", "cdn"];
+  const slug = workspace?.slug ?? (hostSlug && !reserved.includes(hostSlug) ? hostSlug : null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -52,10 +51,8 @@ export default function LoginPage() {
           Koperasi: <span className="font-bold text-foreground">{slug}</span>
         </p>
       ) : (
-        // Without a subdomain the backend cannot identify the tenant, so say
-        // so here rather than letting the user fail on submit.
         <p className="mt-1 text-sm font-semibold text-warning">
-          Gunakan alamat koperasi Anda, misalnya <span className="font-mono">demo.localhost:3000</span>
+          Gunakan alamat koperasi Anda.
         </p>
       )}
 

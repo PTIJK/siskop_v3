@@ -1,0 +1,64 @@
+{
+  "hosts": {
+    "nexcoop-admin-mac": "100.73.1.86",
+    "nexcoop-admin-mac-v6": "fd7a:115c:a1e0::a35:156",
+    "nexcoop-hostinger": "100.123.115.78",
+    "nexcoop-hostinger-v6": "fd7a:115c:a1e0::2c2f:734f",
+    "existing-contabo": "100.95.198.30",
+    "existing-contabo-v6": "fd7a:115c:a1e0::aa35:c61e",
+    "existing-phone": "100.111.194.59"
+  },
+  "ipsets": {
+    "ipset:other-destinations": [
+      "add 100.64.0.0/10",
+      "add fd7a:115c:a1e0::/48",
+      "remove 100.123.115.78",
+      "remove fd7a:115c:a1e0::2c2f:734f"
+    ]
+  },
+  "grants": [
+    { "src": ["*"], "dst": ["ipset:other-destinations"], "ip": ["*"] },
+    {
+      "src": ["nexcoop-admin-mac", "nexcoop-admin-mac-v6"],
+      "dst": ["nexcoop-hostinger", "nexcoop-hostinger-v6"],
+      "ip": ["tcp:22"]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "users": ["autogroup:nonroot", "root"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "nexcoop-admin-mac",
+      "proto": "tcp",
+      "accept": ["nexcoop-hostinger:22", "existing-contabo:22"],
+      "deny": ["nexcoop-hostinger:5432", "nexcoop-hostinger:443"]
+    },
+    {
+      "src": "nexcoop-admin-mac-v6",
+      "proto": "tcp",
+      "accept": ["nexcoop-hostinger-v6:22", "existing-contabo-v6:22"],
+      "deny": ["nexcoop-hostinger-v6:5432", "nexcoop-hostinger-v6:443"]
+    },
+    {
+      "src": "existing-contabo",
+      "proto": "tcp",
+      "accept": ["nexcoop-admin-mac:22"],
+      "deny": ["nexcoop-hostinger:22"]
+    },
+    {
+      "src": "existing-contabo-v6",
+      "proto": "tcp",
+      "accept": ["nexcoop-admin-mac-v6:22"],
+      "deny": ["nexcoop-hostinger-v6:22"]
+    },
+    { "src": "existing-phone", "proto": "tcp", "deny": ["nexcoop-hostinger:22"] },
+    { "src": "nexcoop-hostinger", "proto": "tcp", "accept": ["existing-contabo:22"] },
+    { "src": "nexcoop-admin-mac", "proto": "udp", "deny": ["nexcoop-hostinger:22"] }
+  ]
+}

@@ -1,6 +1,15 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
+import { z } from "zod";
+import { conflict } from "../../lib/errors.js";
+import { assertUnitAccess, getEffectiveUnitIds, resolveReadableUnitId } from "../../lib/unit-access.js";
+import {
+  approveFinancialRequest, approvalProof, loadFinancialApproval, loanApprovalScope,
+  pendingFinancialApprovals, requestFinancialApproval, verifyFinancialActor
+} from "../financial-approval/service.js";
+import { resolveUnitId } from "../../lib/units.js";
+import { loanDisbursementReadiness, requireLoanDisbursementReadiness } from "./disbursement-readiness.js";
 import { requireParam } from "../../lib/http.js";
 import {
   bmppHeadroomQuerySchema,
@@ -90,6 +99,7 @@ export function loansRoutes(): Router {
     requirePermission("loans", "read"),
     handle(async (req, res) => {
       const query = listLoansQuerySchema.parse(req.query);
+      if (query.unitId) await resolveReadableUnitId(authClaims(req).tenantId, authClaims(req).userId, query.unitId);
       const result = await listLoans(authClaims(req).tenantId, query);
       res.json({
         success: true,
@@ -99,15 +109,61 @@ export function loansRoutes(): Router {
     })
   );
 
+  router.get("/disbursement-readiness", requirePermission("loans", "create"), handle(async (req, res) => {
+    const auth = authClaims(req);
+    const { unitId } = z.object({ unitId: z.string().cuid() }).parse(req.query);
+    await resolveUnitId(auth.tenantId, unitId);
+    await assertUnitAccess(auth.userId, auth.tenantId, unitId);
+    const data = await loanDisbursementReadiness(auth.tenantId, unitId);
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
+
+  router.get("/approvals", requirePermission("loans", "create"), handle(async (req, res) => {
+    const auth = authClaims(req);
+    const units = await getEffectiveUnitIds(auth.userId, auth.tenantId);
+    const data = await pendingFinancialApprovals(loanApprovalScope(auth.tenantId), "LOAN_DISBURSEMENT", auth.userId, undefined, units);
+    res.json({ success: true, data, meta: res.locals.meta });
+  }));
+
+  router.post("/approvals/:id/approve", requirePermission("loans", "create"), requirePermission("loans", "update"), handle(async (req, res) => {
+    const auth = authClaims(req);
+    const scope = loanApprovalScope(auth.tenantId);
+    const kind = "LOAN_DISBURSEMENT";
+    const actor = await verifyFinancialActor(auth, approvalProof.parse(req.body).idToken, kind, true);
+    const row = await loadFinancialApproval(scope, kind, requireParam(req, "id"), actor);
+    await resolveUnitId(auth.tenantId, row.targetId);
+    await assertUnitAccess(actor.id, auth.tenantId, row.targetId);
+    await requireLoanDisbursementReadiness(auth.tenantId, row.targetId);
+    const { loan, fingerprint } = z.object({ loan: createLoanSchema, fingerprint: z.string() }).parse(row.payload);
+    const data = await createLoan(auth.tenantId, loan, actor.id, {
+      approve: async (tx, prepared) => {
+        if (prepared.fingerprint !== fingerprint || prepared.unitId !== row.targetId)
+          throw conflict("Rincian atau kondisi pinjaman berubah. Ajukan permintaan baru.");
+        await approveFinancialRequest(tx, scope, kind, row.id, actor);
+      }
+    });
+    if (!("id" in data)) throw conflict("Kondisi pinjaman berubah. Ajukan permintaan baru.");
+    res.status(201).json({ success: true, data, meta: res.locals.meta });
+  }));
+
   router.post(
     "/",
     requirePermission("loans", "create"),
     handle(async (req, res) => {
-      const data = createLoanSchema.parse(req.body);
       const auth = authClaims(req);
-      const result = await createLoan(auth.tenantId, data, auth.userId);
-      // 200 = the API asks for confirmation (second loan, or BMPP over 15%) and nothing was created.
-      const status = "hasExistingLoan" in result || "bmppExceeded" in result ? 200 : 201;
+      const data = createLoanSchema.parse(req.body);
+      data.unitId = await resolveUnitId(auth.tenantId, data.unitId);
+      await assertUnitAccess(auth.userId, auth.tenantId, data.unitId);
+      const { approvalRequired: enabled } = await requireLoanDisbursementReadiness(auth.tenantId, data.unitId);
+      if (enabled) data.disbursedAt ??= new Date().toISOString().slice(0, 10);
+      const actor = enabled ? await verifyFinancialActor(auth, req.body?.idToken, "LOAN_DISBURSEMENT") : null;
+      const result = await createLoan(auth.tenantId, data, auth.userId, actor ? {
+        request: async (tx, prepared) => {
+          return requestFinancialApproval(tx, loanApprovalScope(auth.tenantId), "LOAN_DISBURSEMENT", prepared.unitId,
+            actor, { loan: { ...data, unitId: prepared.unitId, principalAmount: data.principalAmount.toString() }, fingerprint: prepared.fingerprint }, prepared.summary);
+        }
+      } : undefined);
+      const status = "approvalId" in result ? 202 : "hasExistingLoan" in result || "bmppExceeded" in result ? 200 : 201;
       res.status(status).json({ success: true, data: result, meta: res.locals.meta });
     })
   );

@@ -1,0 +1,18 @@
+# BACKEND.md
+
+**Backend handoff complete.** The existing server responses support the proposed sign-in guidance. The only path changed by this assignment is `BACKEND.md`. The feature requires no backend code, API, schema or migration changes.
+
+| Surface | Verified behavior and copy decision |
+|---|---|
+| Central staff sign-in | One eligible membership opens its koperasi. Several return `tenant_selection`, which supports “Pilih koperasi yang ingin Anda buka.” With none, the server checks for pending payment before returning `no_access`. Use “Anda belum memiliki akses ke koperasi aktif. Hubungi pengelola koperasi.” only for denied access. An active platform administrator can go directly to the dashboard. [Access decisions](apps/backend/src/modules/tenant-access/service.ts) |
+| Workspace and legacy login | Workspace sign-in limits the account lookup to the resolved tenant. Legacy login prefers the resolved slug and validates the host fallback, rejecting reserved labels. Show the resolved koperasi name when available. “Gunakan alamat koperasi Anda.” fits an unresolved legacy host. [Workspace sign-in](apps/backend/src/modules/onboarding/service.ts) · [Legacy route](apps/backend/src/modules/auth/routes.ts) · [Host parser](apps/backend/src/modules/auth/tenant-host.ts) |
+| Registration and resume | “Masuk dengan akun yang Anda gunakan saat mendaftar.” matches the resume lookup for the administrator of a self-registered koperasi. **Correction to the architecture handoff:** in this checkout, a successful `resumeOnly` lookup always returns `awaiting_payment`, even for an active registration. The checkout page should use the returned registration status. Neither this discriminator nor a `registered` query value establishes that payment is due or activation is complete. [Route](apps/backend/src/modules/onboarding/routes.ts) · [Resume decision](apps/backend/src/modules/onboarding/service.ts) |
+| Workspace handoff | Redemption checks the attempt, workspace and current access before returning a session. Missing, expired and already-used attempts share an error. Keep generic recovery wording and the existing “Kembali ke halaman masuk” link. The backend recovery page already supplies both. [Redemption](apps/backend/src/modules/tenant-access/service.ts) · [Recovery page](apps/backend/src/modules/tenant-access/handoff-html.ts) |
+| Invitation | Acceptance requires a provider-verified email matching both the invitation and the membership. The existing instruction to use the invited address matches those checks. [Invitation acceptance](apps/backend/src/modules/tenant-access/invitations.ts) |
+| Password reset and member entry | The browser requests a Firebase reset email directly. Keep “Jika email terdaftar…” conditional because request completion does not establish delivery. The member action links to `/anggota/login` independently of staff sign-in. Neither requires a backend change. [Reset request](apps/frontend/src/features/onboarding/firebase.ts) · [Member link](apps/frontend/src/features/onboarding/pages/AuthPage.tsx) |
+
+## Local validation
+
+From `apps/backend`, `SISKOP_TEST_WORKERS=1 ./node_modules/.bin/vitest run tests/tenant-host.test.ts tests/firebase-auth.test.ts` passed all 18 tests. Nine exercised the host parser and nine used mocked Firebase Admin calls.
+
+**Blocked runtime check:** `pg_isready` found no accepting server at the configured local test database endpoint. The database-backed tenant-access suite was not run. Membership selection, invitation acceptance and handoff redemption therefore have source evidence only in this handoff. Frontend build, rendered accessibility and end-to-end sign-in remain with Frontend and QA. No production access or deployment occurred.

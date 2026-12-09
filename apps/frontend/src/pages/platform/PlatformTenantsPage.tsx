@@ -1,3 +1,4 @@
+import { TrialApprovals } from "./TrialApprovals";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { PROVINCES } from "@siskop/types";
-import type { CooperativeType, PlatformTenantSummary, SubscriptionPackage } from "@siskop/types";
+import type { CooperativeType, PlatformTenantSummary } from "@siskop/types";
 import { apiFetch, apiPost, apiPut, ApiRequestError } from "@/api/client";
 import { useAuth } from "@/stores/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -70,22 +71,15 @@ export function PlatformTenantsPage() {
   const [managing, setManaging] = useState<PlatformTenantSummary | null>(null);
   const [subscribing, setSubscribing] = useState<PlatformTenantSummary | null>(null);
   const [assigning, setAssigning] = useState<PlatformTenantSummary | null>(null);
-  const [managePackageId, setManagePackageId] = useState("");
   const [manageIsActive, setManageIsActive] = useState(true);
   const [manageProvince, setManageProvince] = useState("");
   const [manageCity, setManageCity] = useState("");
-  const [manageNextBillingDate, setManageNextBillingDate] = useState("");
   const [manageError, setManageError] = useState("");
   const [manageSaving, setManageSaving] = useState(false);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["platform", "tenants"],
     queryFn: () => apiFetch<PlatformTenantSummary[]>("/platform/tenants")
-  });
-
-  const { data: packages } = useQuery({
-    queryKey: ["platform", "packages"],
-    queryFn: () => apiFetch<SubscriptionPackage[]>("/platform/packages")
   });
 
   const {
@@ -113,9 +107,7 @@ export function PlatformTenantsPage() {
   const openManage = (tenant: PlatformTenantSummary) => {
     setManageError("");
     setManaging(tenant);
-    setManagePackageId(tenant.packageId ?? "");
     setManageIsActive(tenant.isActive);
-    setManageNextBillingDate(tenant.nextBillingDate ? tenant.nextBillingDate.slice(0, 10) : "");
     setManageProvince(tenant.province ?? "");
     setManageCity(tenant.city ?? "");
   };
@@ -127,9 +119,7 @@ export function PlatformTenantsPage() {
     setManageSaving(true);
     try {
       await apiPut(`/platform/tenants/${managing.id}`, {
-        packageId: managePackageId || null,
         isActive: manageIsActive,
-        nextBillingDate: manageNextBillingDate || null,
         province: manageProvince || null,
         city: manageCity.trim() || null
       });
@@ -208,6 +198,7 @@ export function PlatformTenantsPage() {
     <div className="space-y-6">
       <PageHeader title="Koperasi" description="Kelola seluruh koperasi (tenant) yang terdaftar di platform" />
 
+      <TrialApprovals />
       <DataTable
         columns={columns}
         data={data ?? []}
@@ -373,24 +364,9 @@ export function PlatformTenantsPage() {
           <form onSubmit={onManageSubmit} className="space-y-4">
             {manageError && <FormError error={manageError} />}
 
-            <div className="space-y-1.5">
-              <Label>Paket Langganan</Label>
-              <Select value={managePackageId || "none"} onValueChange={(v) => setManagePackageId(v === "none" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Tanpa paket</SelectItem>
-                  {(packages ?? [])
-                    .filter((p) => p.isActive)
-                    .map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Button type="button" variant="outline" onClick={() => { setSubscribing(managing); setManaging(null); }}>
+              Ubah langganan dan batas paket
+            </Button>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -411,15 +387,6 @@ export function PlatformTenantsPage() {
                 <Label htmlFor="manageCity">Kota/Kabupaten</Label>
                 <Input id="manageCity" value={manageCity} onChange={(e) => setManageCity(e.target.value)} placeholder="Surabaya" />
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Tanggal Tagihan Berikutnya</Label>
-              <Input
-                type="date"
-                value={manageNextBillingDate}
-                onChange={(e) => setManageNextBillingDate(e.target.value)}
-              />
             </div>
 
             <div className="flex items-center gap-2">
