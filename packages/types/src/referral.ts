@@ -102,7 +102,7 @@ export type ReferralPartnerPortal = Pick<ReferralPartnerSummary,
     TenantReferralRow,
     "id" | "tenant" | "attributedAt" | "rate" | "months" | "pipelineStage" | "contactName" | "contactPhone"
   >[];
-  commissions: Pick<ReferralCommissionRow, "id" | "tenant" | "invoice" | "amount" | "status" | "accruedAt">[];
+  commissions: Pick<ReferralCommissionRow, "id" | "tenant" | "invoice" | "amount" | "status" | "accruedAt" | "payoutId">[];
   payouts: ReferralPayoutRow[];
 };
 

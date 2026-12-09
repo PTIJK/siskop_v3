@@ -50,7 +50,7 @@ export function toReferralRow(r: ReferralWithTenant): TenantReferralRow {
     attributedAt: r.attributedAt.toISOString(),
     windowEndsAt: r.windowEndsAt.toISOString(),
     source: r.source,
-    pipelineStage: r.pipelineStage,
+    pipelineStage: r.tenant.isActive ? "ACTIVE" : r.tenant.deactivatedAt || r.pipelineStage === "ACTIVE" ? "INACTIVE" : r.pipelineStage,
     contactName: r.contactName,
     contactPhone: r.contactPhone,
     flaggedSelfReferral: r.flaggedSelfReferral

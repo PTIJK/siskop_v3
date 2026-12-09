@@ -58,9 +58,21 @@ it("shows only the signed-in partner's referrals, earned commissions and paid pa
   expect(res.body.data.commissions).toHaveLength(1);
   expect(res.body.data.payouts).toHaveLength(1);
   expect(res.body.data.commissions[0].status).toBe("PAID");
+  expect(res.body.data.commissions[0].payoutId).toBe(res.body.data.payouts[0].id);
+  expect(res.body.data.referrals[0].pipelineStage).toBe("ACTIVE");
   expect(res.body.data.payouts[0].transferRef).toBe("TRANSFER-PORTAL-OWN");
   expect(JSON.stringify(res.body.data)).not.toMatch(/PORTAL-OTHER|Internal admin notes|ktpNo|bankAccountNo|flaggedSelfReferral|voidReason/);
   expect(assertFirebaseSession).toHaveBeenCalledWith(proof.uid, proof.authTime);
+});
+
+it("does not create an incomplete tenant through the retired referral endpoint", async () => {
+  await makePartner({ email: proof.email });
+  const signedIn = await login();
+  const before = await db.tenant.count();
+  const res = await request(app()).post("/api/partners/referrals").set("Cookie", cookie(signedIn)).send({ name: "Koperasi Uji" });
+  expect(res.status).toBe(404);
+  expect(await db.tenant.count()).toBe(before);
+  expect(await db.tenantReferral.count()).toBe(0);
 });
 
 it.each(["PENDING", "SUSPENDED", "REJECTED"] as const)("denies %s partners", async status => {

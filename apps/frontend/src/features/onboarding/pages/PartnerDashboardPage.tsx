@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ArrowRight,
   Building2,
   Check,
@@ -15,7 +14,6 @@ import {
   Film,
   LayoutDashboard,
   Link2,
-  Loader2,
   LogOut,
   Megaphone,
   Menu,
@@ -42,16 +40,9 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import type { readRegistrationFields } from "../document-autofill";
-import type { RegistrationPhotoProgress } from "../registration-image-reader";
 import { partnersApi, rupiah } from "../api";
 import { useOnboardingMetadata } from "../metadata";
 
@@ -132,60 +123,10 @@ function PromoAssetIcon({ category }: { category: string }) {
   }
 }
 
-interface AddKoperasiDraft {
-  name: string;
-  type: string;
-  cooperativeNik: string;
-  registrationNo: string;
-  address: string;
-  province: string;
-  city: string;
-  staffName: string;
-  staffNik: string;
-  staffPhone: string;
-  staffEmail: string;
-}
-
-const EMPTY_DRAFT: AddKoperasiDraft = {
-  name: "",
-  type: "KSP",
-  cooperativeNik: "",
-  registrationNo: "",
-  address: "",
-  province: "",
-  city: "",
-  staffName: "",
-  staffNik: "",
-  staffPhone: "",
-  staffEmail: ""
-};
-
-const KOPERASI_TYPES = [
-  { value: "KSP", label: "KSP — Koperasi Simpan Pinjam" },
-  { value: "KSPPS", label: "KSPPS — Simpan Pinjam & Pembiayaan Syariah" },
-  { value: "KSU", label: "KSU — Koperasi Serba Usaha" },
-  { value: "KOPKAR", label: "Koperasi Karyawan" },
-  { value: "KONSUMEN", label: "Koperasi Konsumen / Produsen" }
-] as const;
-
-const OCR_STAGE_LABELS: Record<RegistrationPhotoProgress["stage"], string> = {
-  preparing: "Menyiapkan pembaca foto…",
-  reading: "Membaca teks pada foto…",
-  checking_table: "Memeriksa data pada dokumen…",
-  retrying: "Memeriksa ulang teks…",
-  extracting: "Mengisi kolom secara otomatis…"
-};
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_REGEX = /^(?:\+62|62|0)8\d{8,12}$/;
-const NAME_REGEX = /^(?=.*[\p{L}])[\p{L}\s'.,-]{2,100}$/u;
-
 const SOFT_CARD =
   "rounded-[16px] border border-border/75 bg-card shadow-[0_2px_8px_rgba(11,27,79,0.04)] transition-all duration-200 ease-out";
 const INTERACTIVE_CARD =
   "rounded-[16px] border border-border/75 bg-card shadow-[0_2px_8px_rgba(11,27,79,0.04)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[hsl(var(--brand))]/40 hover:shadow-[0_10px_28px_rgba(11,27,79,0.08)] active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
-const SOFT_INPUT =
-  "border-border/80 bg-card shadow-[0_1px_2px_rgba(11,27,79,0.03)] transition-colors duration-150 focus-visible:border-[hsl(var(--brand))]";
 const INTERACTIVE_BTN =
   "transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
@@ -227,123 +168,6 @@ function NexKopBrand() {
 }
 
 /** Minimal OCR button — shows ONLY the button (no surrounding text clutter). */
-function OcrButton({
-  kind,
-  label,
-  onRead
-}: {
-  kind: "cooperative" | "ktp";
-  label: string;
-  onRead: (fields: ReturnType<typeof readRegistrationFields>) => void;
-}) {
-  const [progress, setProgress] = useState<RegistrationPhotoProgress | null>(null);
-  const [feedback, setFeedback] = useState("");
-  const current = useRef<AbortController | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => () => current.current?.abort(), []);
-
-  function cancel() {
-    current.current?.abort();
-    current.current = null;
-    setProgress(null);
-  }
-
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
-      setFeedback("Gunakan foto JPG, PNG, atau WebP maksimal 8 MB.");
-      return;
-    }
-    current.current?.abort();
-    const controller = new AbortController();
-    current.current = controller;
-    setProgress({ stage: "preparing" });
-    setFeedback("");
-    try {
-      const { readRegistrationPhoto } = await import("../registration-image-reader");
-      const fields = await readRegistrationPhoto(file, kind, {
-        signal: controller.signal,
-        onProgress: (update) => {
-          if (current.current === controller) setProgress(update);
-        }
-      });
-      if (controller.signal.aborted || current.current !== controller) return;
-      if (Object.values(fields).some(Boolean)) {
-        onRead(fields);
-        setFeedback("Data dari foto berhasil diisikan.");
-      } else {
-        setFeedback("Teks belum terbaca. Silakan isi manual.");
-      }
-    } catch {
-      if (!controller.signal.aborted && current.current === controller) {
-        setFeedback("Foto belum dapat dibaca. Silakan isi manual.");
-      }
-    } finally {
-      if (current.current === controller) {
-        current.current = null;
-        setProgress(null);
-      }
-    }
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <input
-        ref={inputRef}
-        hidden
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={(e) => void handleFile(e)}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 gap-2 rounded-[10px] border-border/80 bg-card shadow-sm"
-        disabled={Boolean(progress)}
-        onClick={() => inputRef.current?.click()}
-      >
-        <FileImage className="h-4 w-4 text-[hsl(var(--brand))]" aria-hidden="true" />
-        {label}
-      </Button>
-      {feedback && <span className="text-xs font-medium text-muted-foreground">{feedback}</span>}
-
-      <Dialog open={Boolean(progress)} onOpenChange={(open) => { if (!open && progress) cancel(); }}>
-        <DialogContent onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader>
-            <DialogTitle>{kind === "ktp" ? "Membaca foto KTP" : "Membaca foto dokumen"}</DialogTitle>
-            <DialogDescription>Foto diproses langsung di perangkat Anda.</DialogDescription>
-          </DialogHeader>
-          {progress && (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-sm">
-                {progress.percent === undefined && (
-                  <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
-                )}
-                <p role="status" className="flex-1">
-                  {OCR_STAGE_LABELS[progress.stage]}
-                </p>
-                {progress.percent !== undefined && (
-                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">{progress.percent}%</span>
-                )}
-              </div>
-              {progress.percent !== undefined && <Progress className="h-2" value={progress.percent} />}
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={cancel}>
-              Batal
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-/** Full-width smooth Growth line graph card. */
 function FullWidthGrowthCard({ referrals }: { referrals: KoperasiItem[] }) {
   const [period, setPeriod] = useState<ChartPeriod>("monthly");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -741,17 +565,6 @@ export default function PartnerDashboardPage() {
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Local newly added koperasi
-  const [localReferrals, setLocalReferrals] = useState<KoperasiItem[]>([]);
-
-  // In-dashboard 3-step Add Koperasi state
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
-  const [draft, setDraft] = useState<AddKoperasiDraft>(EMPTY_DRAFT);
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [submittingReferral, setSubmittingReferral] = useState(false);
-  const [submitError, setSubmitError] = useState("");
-  const [submittedName, setSubmittedName] = useState<string | null>(null);
-
   // Selected koperasi detail modal state
   const [selectedKoperasi, setSelectedKoperasi] = useState<KoperasiItem | null>(null);
 
@@ -762,17 +575,12 @@ export default function PartnerDashboardPage() {
 
   useOnboardingMetadata("/mitra/dashboard");
 
-  if (query.error instanceof ApiRequestError && [401, 403].includes(query.error.status)) {
-    return <Navigate to="/mitra/login" replace />;
-  }
-
   const p = query.data;
   const registration = p?.code ? `/register?ref=${encodeURIComponent(p.code)}` : null;
   const shareLink = registration ? new URL(registration, window.location.origin).toString() : "";
   const displayCode = p?.code ? displayReferralCode(p.code) : "";
   const commissionPct = p ? Math.round(Number(p.commissionRate) * 100) : 0;
 
-  // Combine backend referrals + any locally submitted koperasi in this session
   const allReferrals: KoperasiItem[] = useMemo(() => {
     const stageMap: Record<string, KoperasiStage> = {
       PENDING_CMO: "pending_cmo",
@@ -782,7 +590,7 @@ export default function PartnerDashboardPage() {
       ACTIVE: "active",
       INACTIVE: "inactive"
     };
-    const fromApi: KoperasiItem[] = (p?.referrals ?? []).map((r, index) => {
+    const fromApi: KoperasiItem[] = (p?.referrals ?? []).map((r) => {
       const base = {
         id: r.id,
         name: r.tenant.name,
@@ -793,7 +601,7 @@ export default function PartnerDashboardPage() {
         contactName: r.contactName ?? null,
         contactPhone: r.contactPhone ?? null
       };
-      if (r.tenant.deactivatedAt || r.pipelineStage === "INACTIVE") {
+      if (!r.tenant.isActive && (r.tenant.deactivatedAt || r.pipelineStage === "INACTIVE")) {
         return {
           ...base,
           stage: "inactive",
@@ -802,11 +610,11 @@ export default function PartnerDashboardPage() {
         };
       }
       const mapped = r.pipelineStage ? stageMap[r.pipelineStage] : undefined;
-      const stage: KoperasiStage = mapped ?? (r.tenant.isActive ? "active" : index % 2 === 0 ? "pending_cmo" : "waiting_payment");
+      const stage: KoperasiStage = r.tenant.isActive ? "active" : mapped === "active" ? "inactive" : mapped ?? "pending_cmo";
       return { ...base, stage };
     });
-    return [...localReferrals, ...fromApi];
-  }, [p, localReferrals]);
+    return fromApi;
+  }, [p]);
 
   const activeReferrals = useMemo(() => allReferrals.filter((r) => r.stage === "active"), [allReferrals]);
   const inactiveReferrals = useMemo(() => allReferrals.filter((r) => r.stage === "inactive"), [allReferrals]);
@@ -822,49 +630,16 @@ export default function PartnerDashboardPage() {
     return allReferrals;
   }, [statusFilter, allReferrals, activeReferrals, pendingReferrals, inactiveReferrals]);
 
-  const payoutRows = useMemo(() => {
-    if (!p) return [];
-    const fallbackNames = p.referrals.filter((r) => r.tenant.isActive).map((r) => r.tenant.name);
-    return p.payouts.map((pay, idx) => {
-      const matched = p.commissions
-        .filter((c) => (pay.status === "PAID" ? c.status === "PAID" : c.status === "ACCRUED"))
-        .map((c) => c.tenant.name);
-      const uniqueNames = Array.from(new Set(matched.length > 0 ? matched : fallbackNames.slice(idx, idx + 2)));
-      return {
-        ...pay,
-        cooperativeNames: uniqueNames.length > 0 ? uniqueNames : ["Koperasi Referensi"]
-      };
-    });
-  }, [p]);
+  const payoutRows = useMemo(() => (p?.payouts ?? []).map((pay) => ({
+    ...pay,
+    cooperativeNames: Array.from(new Set((p?.commissions ?? [])
+      .filter((commission) => commission.payoutId === pay.id)
+      .map((commission) => commission.tenant.name)))
+  })), [p]);
 
-  // Step 1 & Step 2 strict validation
-  const step1Errors = useMemo(() => {
-    const errs: Record<string, string> = {};
-    if (!NAME_REGEX.test(draft.name.trim())) errs.name = "Isi nama koperasi yang valid (minimal 2 huruf).";
-    if (!draft.type) errs.type = "Pilih jenis koperasi.";
-    if (draft.cooperativeNik && !/^\d{13}$/.test(draft.cooperativeNik))
-      errs.cooperativeNik = "NIK Koperasi harus 13 digit angka.";
-    if (draft.address.trim().length < 5) errs.address = "Alamat lengkap minimal 5 karakter.";
-    if (!NAME_REGEX.test(draft.province.trim())) errs.province = "Isi nama provinsi yang valid.";
-    if (!NAME_REGEX.test(draft.city.trim())) errs.city = "Isi nama kota / kabupaten yang valid.";
-    return errs;
-  }, [draft]);
-
-  const step2Errors = useMemo(() => {
-    const errs: Record<string, string> = {};
-    if (!NAME_REGEX.test(draft.staffName.trim()))
-      errs.staffName = "Isi nama lengkap pengurus (huruf, minimal 2 karakter).";
-    if (draft.staffNik && !/^\d{16}$/.test(draft.staffNik)) errs.staffNik = "NIK KTP harus 16 digit angka.";
-    const cleanPhone = draft.staffPhone.replace(/[\s-]/g, "");
-    if (!PHONE_REGEX.test(cleanPhone))
-      errs.staffPhone = "Gunakan nomor HP Indonesia yang valid (contoh: 081234567890).";
-    if (!EMAIL_REGEX.test(draft.staffEmail.trim()))
-      errs.staffEmail = "Masukkan alamat email yang valid (contoh: nama@koperasi.id).";
-    return errs;
-  }, [draft]);
-
-  const step1Valid = Object.keys(step1Errors).length === 0;
-  const step2Valid = Object.keys(step2Errors).length === 0;
+  if (query.error instanceof ApiRequestError && [401, 403].includes(query.error.status)) {
+    return <Navigate to="/mitra/login" replace />;
+  }
 
   async function logout() {
     setBusy(true);
@@ -892,46 +667,13 @@ export default function PartnerDashboardPage() {
   }
 
   function selectSection(next: SectionId) {
+    if (next === "daftar") {
+      if (registration) navigate(registration);
+      else setError("Kode mitra belum tersedia. Hubungi pengelola.");
+      return;
+    }
     setSection(next);
     setMobileNavOpen(false);
-    if (next === "daftar") {
-      setWizardStep(1);
-      setTouched({});
-      setSubmittedName(null);
-    }
-  }
-
-  function markTouched(field: string) {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-  }
-
-  async function handleSubmitKoperasi() {
-    const newName = draft.name.trim();
-    setSubmittingReferral(true);
-    setSubmitError("");
-    try {
-      await partnersApi("/referrals", {
-        name: newName,
-        cooperativeType: draft.type,
-        cooperativeNik: draft.cooperativeNik || undefined,
-        registrationNo: draft.registrationNo || undefined,
-        address: draft.address.trim(),
-        province: draft.province.trim(),
-        city: draft.city.trim(),
-        staffName: draft.staffName.trim(),
-        staffNik: draft.staffNik || undefined,
-        staffPhone: draft.staffPhone.replace(/[\s-]/g, ""),
-        staffEmail: draft.staffEmail.trim()
-      });
-      await client.invalidateQueries({ queryKey: ["mitra", "dashboard"] });
-      setSubmittedName(newName);
-      setDraft(EMPTY_DRAFT);
-      setTouched({});
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Pendaftaran koperasi belum berhasil. Coba lagi.");
-    } finally {
-      setSubmittingReferral(false);
-    }
   }
 
   const navItems: { id: Exclude<SectionId, "daftar">; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
@@ -1222,7 +964,7 @@ export default function PartnerDashboardPage() {
                               Koperasi yang didaftarkan
                             </p>
                             <p className="mt-1.5 text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
-                              {p.referredTenants + localReferrals.length}
+                              {p.referredTenants}
                             </p>
                             <p className="mt-2 text-sm text-muted-foreground">
                               <span className="font-bold text-success">{activeReferrals.length} aktif</span>
@@ -1419,7 +1161,7 @@ export default function PartnerDashboardPage() {
                           />
                         </CardContent>
                       ) : (
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                           <table className="w-full text-left text-[15px]" aria-label="Daftar koperasi saya">
                             <thead className="border-b border-border/75 bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                               <tr>
@@ -1556,456 +1298,6 @@ export default function PartnerDashboardPage() {
                 )}
 
                 {/* ========================================================= */}
-                {/* SECTION 3: DAFTARKAN KOPERASI BARU (3 STEPS + OCR)        */}
-                {/* ========================================================= */}
-                {section === "daftar" && (
-                  <div className="mx-auto max-w-3xl space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="mb-1 -ml-2 gap-1.5 text-muted-foreground"
-                          onClick={() => selectSection("beranda")}
-                        >
-                          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                          Kembali ke Beranda
-                        </Button>
-                        <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em]">
-                          Daftarkan Koperasi Baru
-                        </h1>
-                      </div>
-                      {!submittedName && (
-                        <span className="text-sm font-semibold text-muted-foreground">
-                          Langkah {wizardStep} dari 3
-                        </span>
-                      )}
-                    </div>
-
-                    {submittedName ? (
-                      <Card className={cn(SOFT_CARD, "border-success/30")}>
-                        <CardContent className="flex flex-col items-center py-10 text-center">
-                          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-success/[0.13] text-success">
-                            <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
-                          </div>
-                          <h2 className="text-xl font-extrabold">Pendaftaran {submittedName} terkirim!</h2>
-                          <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-                            Data koperasi sudah masuk dengan status{" "}
-                            <strong className="text-foreground">Menunggu Review CMO</strong>. Anda bisa memantau progresnya di Koperasi Saya.
-                          </p>
-                          <div className="mt-6 flex flex-wrap justify-center gap-3">
-                            <Button variant="outline" className="min-h-11 border-border/80" onClick={() => selectSection("daftar")}>
-                              Daftarkan Koperasi Lain
-                            </Button>
-                            <Button
-                              className="min-h-11 bg-[hsl(var(--brand))] text-[hsl(var(--brand-foreground))]"
-                              onClick={() => selectSection("koperasi")}
-                            >
-                              Lihat di Koperasi Saya
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <>
-                        {/* 3-Step Indicator */}
-                        <ol className="flex flex-wrap items-center gap-3" aria-label="Langkah pendaftaran koperasi">
-                          {[
-                            { n: 1 as const, label: "Data Koperasi" },
-                            { n: 2 as const, label: "Pengurus" },
-                            { n: 3 as const, label: "Periksa & Kirim" }
-                          ].map((s) => {
-                            const active = wizardStep === s.n;
-                            const done = wizardStep > s.n;
-                            return (
-                              <li key={s.n} className="flex items-center gap-2">
-                                <span
-                                  className={cn(
-                                    "flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold",
-                                    active
-                                      ? "bg-[hsl(var(--brand))] text-white"
-                                      : done
-                                        ? "bg-success text-white"
-                                        : "border border-border/80 bg-card text-muted-foreground"
-                                  )}
-                                >
-                                  {done ? <Check className="h-4 w-4" aria-hidden="true" /> : s.n}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "text-sm font-bold",
-                                    active ? "text-foreground" : "text-muted-foreground"
-                                  )}
-                                >
-                                  {s.label}
-                                </span>
-                              </li>
-                            );
-                          })}
-                        </ol>
-
-                        <Card className={SOFT_CARD}>
-                          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-                            <div>
-                              <CardTitle>
-                                {wizardStep === 1
-                                  ? "Data Koperasi"
-                                  : wizardStep === 2
-                                    ? "Data Pengurus"
-                                    : "Periksa & Kirim"}
-                              </CardTitle>
-                            </div>
-                            {/* Minimal OCR Button Only — no extra text clutter */}
-                            {wizardStep === 1 && (
-                              <OcrButton
-                                kind="cooperative"
-                                label="Pilih foto dokumen"
-                                onRead={(fields) => {
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    name: fields.tenantName ?? prev.name,
-                                    cooperativeNik: fields.cooperativeNik ?? prev.cooperativeNik,
-                                    registrationNo: fields.registrationNo ?? prev.registrationNo,
-                                    address: fields.address ?? prev.address
-                                  }));
-                                }}
-                              />
-                            )}
-                            {wizardStep === 2 && (
-                              <OcrButton
-                                kind="ktp"
-                                label="Pilih foto KTP"
-                                onRead={(fields) => {
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    staffName: fields.adminName ?? prev.staffName,
-                                    staffNik: fields.nik ?? prev.staffNik
-                                  }));
-                                }}
-                              />
-                            )}
-                          </CardHeader>
-
-                          <CardContent className="space-y-4">
-                            {/* STEP 1: DATA KOPERASI */}
-                            {wizardStep === 1 && (
-                              <>
-                                <div className="space-y-1.5">
-                                  <Label htmlFor="kop-name">Nama koperasi *</Label>
-                                  <Input
-                                    id="kop-name"
-                                    className={SOFT_INPUT}
-                                    placeholder="Contoh: KSP Sejahtera Bersama"
-                                    value={draft.name}
-                                    aria-invalid={Boolean(touched.name && step1Errors.name)}
-                                    onBlur={() => markTouched("name")}
-                                    onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                                  />
-                                  {touched.name && step1Errors.name && (
-                                    <p className="text-xs font-medium text-destructive">{step1Errors.name}</p>
-                                  )}
-                                </div>
-
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="kop-type">Jenis koperasi *</Label>
-                                    <Select
-                                      value={draft.type}
-                                      onValueChange={(val) => setDraft((d) => ({ ...d, type: val }))}
-                                    >
-                                      <SelectTrigger id="kop-type" className={cn("h-[44px]", SOFT_INPUT)}>
-                                        <SelectValue placeholder="Pilih jenis koperasi" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {KOPERASI_TYPES.map((t) => (
-                                          <SelectItem key={t.value} value={t.value}>
-                                            {t.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  </div>
-
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="kop-nik">NIK Koperasi (13 digit, opsional)</Label>
-                                    <Input
-                                      id="kop-nik"
-                                      className={SOFT_INPUT}
-                                      inputMode="numeric"
-                                      maxLength={13}
-                                      placeholder="Jika ada di sertifikat NIK"
-                                      value={draft.cooperativeNik}
-                                      aria-invalid={Boolean(touched.cooperativeNik && step1Errors.cooperativeNik)}
-                                      onBlur={() => markTouched("cooperativeNik")}
-                                      onChange={(e) =>
-                                        setDraft((d) => ({ ...d, cooperativeNik: e.target.value.replace(/\D/g, "") }))
-                                      }
-                                    />
-                                    {touched.cooperativeNik && step1Errors.cooperativeNik && (
-                                      <p className="text-xs font-medium text-destructive">{step1Errors.cooperativeNik}</p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <Label htmlFor="kop-regno">Nomor badan hukum (opsional)</Label>
-                                  <Input
-                                    id="kop-regno"
-                                    className={SOFT_INPUT}
-                                    placeholder="Contoh: AHU-0001234.AH.01.26.TAHUN 2024"
-                                    value={draft.registrationNo}
-                                    onChange={(e) => setDraft((d) => ({ ...d, registrationNo: e.target.value }))}
-                                  />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <Label htmlFor="kop-address">Alamat lengkap *</Label>
-                                  <Textarea
-                                    id="kop-address"
-                                    rows={2}
-                                    className={SOFT_INPUT}
-                                    placeholder="Jalan, nomor, kelurahan, kecamatan"
-                                    value={draft.address}
-                                    aria-invalid={Boolean(touched.address && step1Errors.address)}
-                                    onBlur={() => markTouched("address")}
-                                    onChange={(e) => setDraft((d) => ({ ...d, address: e.target.value }))}
-                                  />
-                                  {touched.address && step1Errors.address && (
-                                    <p className="text-xs font-medium text-destructive">{step1Errors.address}</p>
-                                  )}
-                                </div>
-
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="kop-province">Provinsi *</Label>
-                                    <Input
-                                      id="kop-province"
-                                      className={SOFT_INPUT}
-                                      placeholder="Contoh: Jawa Timur"
-                                      value={draft.province}
-                                      aria-invalid={Boolean(touched.province && step1Errors.province)}
-                                      onBlur={() => markTouched("province")}
-                                      onChange={(e) => setDraft((d) => ({ ...d, province: e.target.value }))}
-                                    />
-                                    {touched.province && step1Errors.province && (
-                                      <p className="text-xs font-medium text-destructive">{step1Errors.province}</p>
-                                    )}
-                                  </div>
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="kop-city">Kota / Kabupaten *</Label>
-                                    <Input
-                                      id="kop-city"
-                                      className={SOFT_INPUT}
-                                      placeholder="Contoh: Surabaya"
-                                      value={draft.city}
-                                      aria-invalid={Boolean(touched.city && step1Errors.city)}
-                                      onBlur={() => markTouched("city")}
-                                      onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
-                                    />
-                                    {touched.city && step1Errors.city && (
-                                      <p className="text-xs font-medium text-destructive">{step1Errors.city}</p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex justify-end gap-3 pt-2">
-                                  <Button
-                                    variant="outline"
-                                    className="min-h-11 border-border/80"
-                                    onClick={() => selectSection("beranda")}
-                                  >
-                                    Batal
-                                  </Button>
-                                  <Button
-                                    disabled={!step1Valid}
-                                    className="min-h-11 bg-[hsl(var(--brand))] text-[hsl(var(--brand-foreground))]"
-                                    onClick={() => setWizardStep(2)}
-                                  >
-                                    Lanjut ke Langkah 2
-                                  </Button>
-                                </div>
-                              </>
-                            )}
-
-                            {/* STEP 2: PENGURUS + KTP OCR + STRICT VALIDATION */}
-                            {wizardStep === 2 && (
-                              <>
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="staff-name">Nama lengkap pengurus *</Label>
-                                    <Input
-                                      id="staff-name"
-                                      className={SOFT_INPUT}
-                                      placeholder="Contoh: Hendra Wijaya"
-                                      value={draft.staffName}
-                                      aria-invalid={Boolean(touched.staffName && step2Errors.staffName)}
-                                      onBlur={() => markTouched("staffName")}
-                                      onChange={(e) => setDraft((d) => ({ ...d, staffName: e.target.value }))}
-                                    />
-                                    {touched.staffName && step2Errors.staffName && (
-                                      <p className="text-xs font-medium text-destructive">{step2Errors.staffName}</p>
-                                    )}
-                                  </div>
-
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="staff-nik">NIK KTP (16 digit, opsional)</Label>
-                                    <Input
-                                      id="staff-nik"
-                                      className={SOFT_INPUT}
-                                      inputMode="numeric"
-                                      maxLength={16}
-                                      placeholder="Terisi otomatis dari foto KTP"
-                                      value={draft.staffNik}
-                                      aria-invalid={Boolean(touched.staffNik && step2Errors.staffNik)}
-                                      onBlur={() => markTouched("staffNik")}
-                                      onChange={(e) =>
-                                        setDraft((d) => ({ ...d, staffNik: e.target.value.replace(/\D/g, "") }))
-                                      }
-                                    />
-                                    {touched.staffNik && step2Errors.staffNik && (
-                                      <p className="text-xs font-medium text-destructive">{step2Errors.staffNik}</p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="staff-phone">Nomor WhatsApp / HP *</Label>
-                                    <Input
-                                      id="staff-phone"
-                                      type="tel"
-                                      className={SOFT_INPUT}
-                                      placeholder="Contoh: 081234567890"
-                                      value={draft.staffPhone}
-                                      aria-invalid={Boolean(touched.staffPhone && step2Errors.staffPhone)}
-                                      onBlur={() => markTouched("staffPhone")}
-                                      onChange={(e) =>
-                                        setDraft((d) => ({ ...d, staffPhone: e.target.value.replace(/[^\d+\s-]/g, "") }))
-                                      }
-                                    />
-                                    {touched.staffPhone && step2Errors.staffPhone && (
-                                      <p className="text-xs font-medium text-destructive">{step2Errors.staffPhone}</p>
-                                    )}
-                                  </div>
-
-                                  <div className="space-y-1.5">
-                                    <Label htmlFor="staff-email">Email pengurus *</Label>
-                                    <Input
-                                      id="staff-email"
-                                      type="email"
-                                      className={SOFT_INPUT}
-                                      placeholder="pengurus@koperasi.id"
-                                      value={draft.staffEmail}
-                                      aria-invalid={Boolean(touched.staffEmail && step2Errors.staffEmail)}
-                                      onBlur={() => markTouched("staffEmail")}
-                                      onChange={(e) => setDraft((d) => ({ ...d, staffEmail: e.target.value }))}
-                                    />
-                                    {touched.staffEmail && step2Errors.staffEmail && (
-                                      <p className="text-xs font-medium text-destructive">{step2Errors.staffEmail}</p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex justify-between gap-3 pt-2">
-                                  <Button
-                                    variant="outline"
-                                    className="min-h-11 border-border/80"
-                                    onClick={() => setWizardStep(1)}
-                                  >
-                                    Kembali
-                                  </Button>
-                                  <Button
-                                    disabled={!step2Valid}
-                                    className="min-h-11 bg-[hsl(var(--brand))] text-[hsl(var(--brand-foreground))]"
-                                    onClick={() => setWizardStep(3)}
-                                  >
-                                    Lanjut ke Langkah 3
-                                  </Button>
-                                </div>
-                              </>
-                            )}
-
-                            {/* STEP 3: PERIKSA & KIRIM */}
-                            {wizardStep === 3 && (
-                              <>
-                                <dl className="grid gap-3 rounded-[14px] border border-border/75 bg-muted/30 p-4 sm:grid-cols-2">
-                                  <div>
-                                    <dt className="text-xs font-semibold text-muted-foreground">Nama koperasi</dt>
-                                    <dd className="mt-0.5 text-sm font-bold">{draft.name}</dd>
-                                  </div>
-                                  <div>
-                                    <dt className="text-xs font-semibold text-muted-foreground">Jenis koperasi</dt>
-                                    <dd className="mt-0.5 text-sm font-semibold">{draft.type}</dd>
-                                  </div>
-                                  {draft.cooperativeNik && (
-                                    <div>
-                                      <dt className="text-xs font-semibold text-muted-foreground">NIK Koperasi</dt>
-                                      <dd className="mt-0.5 font-mono text-sm">{draft.cooperativeNik}</dd>
-                                    </div>
-                                  )}
-                                  {draft.registrationNo && (
-                                    <div>
-                                      <dt className="text-xs font-semibold text-muted-foreground">No. Badan Hukum</dt>
-                                      <dd className="mt-0.5 text-sm">{draft.registrationNo}</dd>
-                                    </div>
-                                  )}
-                                  <div className="sm:col-span-2">
-                                    <dt className="text-xs font-semibold text-muted-foreground">Alamat</dt>
-                                    <dd className="mt-0.5 text-sm">
-                                      {[draft.address, draft.city, draft.province].filter(Boolean).join(", ")}
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt className="text-xs font-semibold text-muted-foreground">Nama pengurus</dt>
-                                    <dd className="mt-0.5 text-sm font-bold">{draft.staffName}</dd>
-                                  </div>
-                                  {draft.staffNik && (
-                                    <div>
-                                      <dt className="text-xs font-semibold text-muted-foreground">NIK KTP</dt>
-                                      <dd className="mt-0.5 font-mono text-sm">{draft.staffNik}</dd>
-                                    </div>
-                                  )}
-                                  <div className="sm:col-span-2">
-                                    <dt className="text-xs font-semibold text-muted-foreground">WhatsApp & Email</dt>
-                                    <dd className="mt-0.5 text-sm">
-                                      {draft.staffPhone} · {draft.staffEmail}
-                                    </dd>
-                                  </div>
-                                </dl>
-
-                                {submitError && (
-                                  <p role="alert" className="rounded-[10px] border border-destructive/30 bg-destructive/[0.08] px-3.5 py-2.5 text-xs font-semibold text-destructive">
-                                    {submitError}
-                                  </p>
-                                )}
-
-                                <div className="flex justify-between gap-3 pt-2">
-                                  <Button
-                                    variant="outline"
-                                    disabled={submittingReferral}
-                                    className="min-h-11 border-border/80"
-                                    onClick={() => setWizardStep(2)}
-                                  >
-                                    Kembali
-                                  </Button>
-                                  <Button
-                                    disabled={submittingReferral}
-                                    className="min-h-11 bg-[hsl(var(--brand))] text-[hsl(var(--brand-foreground))]"
-                                    onClick={() => void handleSubmitKoperasi()}
-                                  >
-                                    {submittingReferral ? "Mengirim…" : "Kirim Pendaftaran"}
-                                  </Button>
-                                </div>
-                              </>
-                            )}
-                          </CardContent>
-                        </Card>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {/* ========================================================= */}
                 {/* SECTION 4: BAHAN PROMOSI (CMO-MANAGED DRIVE FOLDER)       */}
                 {/* ========================================================= */}
                 {section === "promosi" && (
@@ -2104,7 +1396,7 @@ export default function PartnerDashboardPage() {
                           />
                         </CardContent>
                       ) : (
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                           <table className="w-full text-left text-[15px]" aria-label="Riwayat pembayaran komisi">
                             <thead className="border-b border-border/75 bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                               <tr>
@@ -2127,7 +1419,7 @@ export default function PartnerDashboardPage() {
                                     className="cursor-pointer transition-colors hover:bg-accent/35"
                                   >
                                     <td className="px-5 py-4">
-                                      <p className="font-bold text-foreground">{row.cooperativeNames.join(", ")}</p>
+                                      <p className="font-bold text-foreground">{row.cooperativeNames.join(", ") || "Rincian koperasi belum tersedia"}</p>
                                       <p className="mt-0.5 font-mono text-xs text-muted-foreground">{row.number}</p>
                                     </td>
                                     <td className="px-5 py-4 text-sm text-muted-foreground">
@@ -2170,7 +1462,7 @@ export default function PartnerDashboardPage() {
                             <dl className="space-y-3 rounded-[14px] border border-border/75 bg-muted/30 p-4 text-sm">
                               <div className="flex justify-between gap-4">
                                 <dt className="text-muted-foreground">Koperasi</dt>
-                                <dd className="text-right font-bold">{selectedPayout.cooperativeNames.join(", ")}</dd>
+                                <dd className="text-right font-bold">{selectedPayout.cooperativeNames.join(", ") || "Rincian koperasi belum tersedia"}</dd>
                               </div>
                               <div className="flex justify-between gap-4">
                                 <dt className="text-muted-foreground">Periode sampai</dt>

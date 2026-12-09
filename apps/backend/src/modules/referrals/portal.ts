@@ -1,10 +1,8 @@
-import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import type { PartnerMarketingAsset, ReferralPartnerPortal } from "@siskop/types";
 import { db } from "../../lib/db.js";
-import { withoutTenantScope } from "../../lib/tenant-scope.js";
 import { forbidden, unauthorized } from "../../lib/errors.js";
 import { assertFirebaseSession, verifyFirebaseIdentity } from "../onboarding/firebase.js";
 import { getPartner } from "./service.js";
@@ -13,20 +11,6 @@ const COOKIE = "siskop_mitra";
 const AUDIENCE = "siskop-mitra";
 const cookieOptions = { httpOnly: true, sameSite: "lax" as const, path: "/api/partners" };
 const claimsSchema = z.object({ sub: z.string().min(1), uid: z.string().min(1), email: z.string().email(), authTime: z.number(), typ: z.literal("mitra") });
-
-const registerReferralSchema = z.object({
-  name: z.string().trim().min(2).max(150),
-  cooperativeType: z.enum(["KSP", "KSPPS", "KSU", "KOPKAR", "KONSUMEN"]).default("KSP"),
-  cooperativeNik: z.string().trim().regex(/^\d{13}$/).optional().or(z.literal("")),
-  registrationNo: z.string().trim().max(100).optional().or(z.literal("")),
-  address: z.string().trim().min(5).max(500),
-  province: z.string().trim().min(2).max(100),
-  city: z.string().trim().min(2).max(100),
-  staffName: z.string().trim().min(2).max(100),
-  staffNik: z.string().trim().regex(/^\d{16}$/).optional().or(z.literal("")),
-  staffPhone: z.string().trim().regex(/^(?:\+62|62|0)8\d{8,12}$/),
-  staffEmail: z.string().trim().email().max(254)
-});
 
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -76,58 +60,9 @@ export async function partnerDashboard(req: Request): Promise<ReferralPartnerPor
     referrals: p.referrals.map(({ id, tenant, attributedAt, rate, months, pipelineStage, contactName, contactPhone }) => ({
       id, tenant, attributedAt, rate, months, pipelineStage, contactName, contactPhone
     })),
-    commissions: p.commissions.map(({ id, tenant, invoice, amount, status, accruedAt }) => ({ id, tenant, invoice, amount, status, accruedAt })),
+    commissions: p.commissions.map(({ id, tenant, invoice, amount, status, accruedAt, payoutId }) => ({ id, tenant, invoice, amount, status, accruedAt, payoutId })),
     payouts: p.payouts
   };
-}
-
-export async function registerPartnerReferral(req: Request, body: unknown) {
-  const partner = await requirePartner(req);
-  const input = registerReferralSchema.parse(body);
-  const suffix = crypto.randomBytes(3).toString("hex");
-  const baseSlug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36) || "koperasi";
-  const slug = `${baseSlug}-${suffix}`;
-  const registrationNo = input.registrationNo || `MITRA-${suffix.toUpperCase()}`;
-  const now = new Date();
-  const windowEndsAt = new Date(now);
-  windowEndsAt.setMonth(windowEndsAt.getMonth() + partner.commissionMonths);
-
-  return withoutTenantScope(() =>
-    db.$transaction(async (tx) => {
-      const tenant = await tx.tenant.create({
-        data: {
-          name: input.name,
-          slug,
-          address: input.address,
-          registrationNo,
-          odsCooperativeNik: input.cooperativeNik || null,
-          type: input.cooperativeType === "KSPPS" ? "SYARIAH" : "KONVENSIONAL",
-          cooperativeType: input.cooperativeType,
-          province: input.province,
-          city: input.city,
-          isActive: false
-        }
-      });
-      const referral = await tx.tenantReferral.create({
-        data: {
-          tenantId: tenant.id,
-          partnerId: partner.id,
-          codeUsed: partner.code ?? "MITRA",
-          rate: partner.commissionRate,
-          months: partner.commissionMonths,
-          attributedAt: now,
-          windowEndsAt,
-          source: "REGISTRATION",
-          pipelineStage: "PENDING_CMO",
-          contactName: input.staffName,
-          contactPhone: input.staffPhone,
-          contactEmail: input.staffEmail,
-          contactNik: input.staffNik || null
-        }
-      });
-      return { id: referral.id, tenantId: tenant.id, name: tenant.name, pipelineStage: referral.pipelineStage };
-    })
-  );
 }
 
 const marketingAssetInput = z.object({

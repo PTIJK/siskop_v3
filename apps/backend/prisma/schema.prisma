@@ -722,26 +722,12 @@ model CheckoutAttempt {
 }
 
 enum TenantSetupStep {
-  UNIT
-  BOOKKEEPING
-  CALENDAR
-  TEAM
-  DATA
   CAPITAL
   SAVINGS
   LOANS
 }
 
-// No tenant FK: file cleanup must survive the workspace deletion and retry on storage failure.
-model TrialUploadCleanup {
-  tenantId  String   @id
-  createdAt DateTime @default(now())
-}
-
 model Tenant {
-  trialRequestedAt           DateTime?
-  trialApprovedAt            DateTime?
-  trialEndsAt                DateTime?
   setupStep                  TenantSetupStep?
   id                         String               @id @default(cuid())
   // Last JournalEntry.entryNo handed out; bumped atomically inside the posting transaction.
@@ -755,8 +741,6 @@ model Tenant {
   registrationNo             String               @unique
   odsVerifiedAt              DateTime?
   odsCooperativeNik          String?
-  jatimVerifiedAt            DateTime?
-  jatimCooperativeNik        String?
   type                       TenantType
   cooperativeType            String               @default("KSP")
   // Kemendagri 2-digit province code (see PROVINCES in @siskop/types) and a free-text city.
@@ -982,7 +966,7 @@ model User {
   email           String
   passwordHash    String?
   firebaseUid     String?          @unique
-  identityId      String?          @unique
+  identityId      String?
   identity        AccountIdentity? @relation(fields: [identityId], references: [id])
   authProvider    String?
   name            String
@@ -1009,6 +993,7 @@ model User {
   chargePaymentsCreated         ChargePayment[]
 
   @@unique([tenantId, email])
+  @@unique([identityId, tenantId])
   @@index([tenantId])
 }
 
@@ -1018,7 +1003,7 @@ model AccountIdentity {
   firebaseUid String            @unique
   isActive    Boolean           @default(true)
   createdAt   DateTime          @default(now())
-  user        User?
+  users       User[]
   sessions    IdentitySession[]
 }
 
@@ -1028,7 +1013,6 @@ model IdentitySession {
   identityId String
   identity   AccountIdentity      @relation(fields: [identityId], references: [id], onDelete: Cascade)
   authTime   Int
-  firebaseMfa Boolean            @default(false)
   expiresAt  DateTime
   lastSeenAt DateTime             @default(now())
   attempts   TenantLoginAttempt[]

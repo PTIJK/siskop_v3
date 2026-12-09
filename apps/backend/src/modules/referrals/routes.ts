@@ -30,7 +30,6 @@ import {
   loginPartner,
   logoutPartner,
   partnerDashboard,
-  registerPartnerReferral,
   reorderMarketingAssets
 } from "./portal.js";
 
@@ -38,7 +37,7 @@ import {
 export function partnerPublicRoutes(): Router {
   const router = Router();
   router.use(...publicJsonGuard());
-  router.use(["/login", "/logout", "/me", "/referrals", "/marketing-assets"], (req, _res, next) => {
+  router.use(["/login", "/logout", "/me", "/marketing-assets"], (req, _res, next) => {
     next(req.workspace ? forbidden("Gunakan situs pusat untuk portal mitra.") : undefined);
   });
   router.post("/login", limiter(10, 15 * 60_000), handle(async (req, res) => {
@@ -52,9 +51,6 @@ export function partnerPublicRoutes(): Router {
   }));
   router.get("/me", limiter(60), handle(async (req, res) => {
     res.json({ success: true, data: await partnerDashboard(req), meta: res.locals.meta });
-  }));
-  router.post("/referrals", limiter(20, 15 * 60_000), handle(async (req, res) => {
-    res.status(201).json({ success: true, data: await registerPartnerReferral(req, req.body), meta: res.locals.meta });
   }));
   router.get("/marketing-assets", limiter(60), handle(async (req, res) => {
     res.json({ success: true, data: await listPartnerMarketingAssets(req), meta: res.locals.meta });
