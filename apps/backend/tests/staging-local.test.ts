@@ -89,7 +89,7 @@ describe("Firebase-free staging identity", () => {
     const account = await db.accountIdentity.findUniqueOrThrow({ where: { localEmail: email } });
     expect(account.localPasswordHash).not.toBe(password);
     expect(JSON.stringify(jwt.decode(token))).not.toContain(account.localPasswordHash!);
-    expect(() => firebaseAuth()).toThrow("Firebase is disabled");
+    await expect(firebaseAuth()).rejects.toThrow("Firebase Auth is disabled");
     await expect(assertFirebaseSession(identity.uid, identity.authTime)).resolves.toBeUndefined();
   });
   it("does not replace an existing account's password on another registration", async () => {
