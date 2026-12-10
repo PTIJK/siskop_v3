@@ -1,9 +1,11 @@
-# Hostinger staging
+# Contabo staging
 
 `staging` deploys to `https://nextcoop.tech`; tenant `demo.nextcoop.tech` uses
-the same release. `main` and its current Firebase/Contabo release are unchanged.
-The existing private `/srv/nexcoop/qa` restore is separate and must never be
-published through these routes.
+the same release. The Compose project `nexcoop-contabo-staging` uses a fresh
+PostgreSQL cluster at `/srv/nexcoop/staging/postgres` on Contabo. The former
+Contabo SISKOP stack at `/srv/siskop/staging` and NexKop production on Hostinger
+are separate deployments. The staging application retains its existing runtime
+identifier for compatibility with its web and API release checks.
 
 ## Runtime
 
@@ -22,19 +24,12 @@ Financial operations requiring fresh MFA remain protected and cannot be exercise
 with these local accounts. Do not treat this as production authentication parity.
 Billing stays a placeholder pointing to `Info@inovasijayakarsa.id`.
 
-Transactional emails use the existing verified Resend sender. Run
-`python3 infra/hostinger/staging/configure_mail.py` as the operator before the
-next CI deploy to enable them. The host's Nginx relays only authenticated
-`POST /emails` requests to `https://api.resend.com/emails`, with TLS validation.
-It binds only the staging Docker gateway; its firewall rule allows only that
-private bridge. The Resend key stays in a root-only Nginx configuration, while
-the API receives a separate relay token. Recipients, subjects and message bodies
-remain unchanged; replies go to `Info@inovasijayakarsa.id`. Staging uses its own
-idempotency-key prefix. Firebase verification/reset emails remain unavailable.
+Outbound email is disabled on Contabo. The former Hostinger mail relay setup
+is specific to that host.
 
 Initial accounts are `operator@nextcoop.tech` and `demo@nextcoop.tech`. Generated
-passwords are stored only in the operator's ignored bootstrap report and the VPS
-root-only `secrets/seed.env`. Use synthetic data only.
+passwords are stored in Contabo's root-only `secrets/seed.env`. Use synthetic
+data only.
 
 ## Release
 
@@ -42,7 +37,9 @@ Push to `staging` runs `.github/workflows/ci.yml`: verify, build immutable GHCR
 images, obtain an ephemeral Tailscale identity, and invoke the forced-command
 deployer. GitHub environment `hostinger-staging` allows only `staging`.
 OIDC additionally restricts the exact repository, branch, environment and workflow.
-The CI tag can reach Hostinger TCP 22 only; it cannot reach Contabo.
+The staging CI tag reaches only TCP 2224 on the Contabo Tailscale address.
+The `hostinger-staging` GitHub environment name is retained for its existing
+OIDC binding. The SSH key secret is `CONTABO_STAGING_SSH_KEY`.
 
 The separate CI SSH key cannot open a shell, forward ports or select a command.
 The root-owned receiver accepts a bounded JSON release request, checks the active
@@ -95,13 +92,10 @@ its original release before calling the migration complete.
 
 ## Capacity settings
 
-Before deploying a release that restores client IPs, run
-`python3 infra/hostinger/staging/configure_capacity.py` as the operator. It validates
-the pinned Hostinger staging destination, backs up private configuration, checks
-Nginx/Compose, and provisions a separate edge secret without printing it. New
-installations need this step too. The next CI release picks up a six-connection
-runtime database pool. API and PostgreSQL can each burst to two CPUs, sharing the
-two available host CPUs; memory caps and the private network remain unchanged.
+The Contabo staging API uses a six-connection runtime database pool. API and
+PostgreSQL are each capped at two CPUs and use a private Docker network. The
+Contabo virtual host keeps a separate edge secret and accepts requests from
+Cloudflare ingress and local health checks.
 
 Only Cloudflare's published source ranges may supply `CF-Connecting-IP`. Review
 `cloudflare-real-ip.conf` when Cloudflare updates its ranges. Nginx overwrites the

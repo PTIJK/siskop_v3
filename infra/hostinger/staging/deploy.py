@@ -168,7 +168,8 @@ def deploy(data):
             host.write(ROOT / 'compose.env', old_compose)
             host.write(ROOT / 'secrets/api.env', old_runtime)
             host.write(ROOT / 'proxy-upstream.conf', old_route)
-            if old_images.get('STAGING_API_IMAGE', '').startswith('ghcr.io/'):
+            if (old_images.get('STAGING_API_IMAGE', '').startswith('ghcr.io/')
+                    or re.fullmatch(r'sha256:[a-f0-9]{64}', old_images.get('STAGING_API_IMAGE', ''))):
                 host.compose('up', '-d', 'api', 'web')
                 old_sha = env_file(ROOT / 'secrets/api.env')['SISKOP_RELEASE_ID']
                 for attempt in range(30):

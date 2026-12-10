@@ -7,10 +7,9 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-PRIVATE = Path('/Users/onigroup-mobile/Downloads/siskop-connected/infra/hostinger/private/staging')
-SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=yes',
-       '-o', 'UserKnownHostsFile=' + str(HERE.parent / 'ssh_known_hosts'), '-o', 'ConnectTimeout=10',
-       '-o', 'ServerAliveInterval=15', '-i', str(Path.home() / '.ssh/id_hostinger_nexcoop'), 'root@100.123.115.78']
+PRIVATE = Path('/Users/onigroup-mobile/Downloads/siskop-connected/infra/hostinger/private/contabo-staging')
+SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+       '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', 'sentryxmonitor']
 
 
 def main():
@@ -33,7 +32,7 @@ import json,os,re,secrets,socket,subprocess,sys,time
 from pathlib import Path
 if sys.flags.optimize:raise SystemExit('Safety checks require Python without -O')
 root=Path('/srv/nexcoop/staging')
-assert os.getuid()==0 and socket.gethostname()=='srv2242978' and root.resolve()==root and not root.exists()
+assert os.getuid()==0 and socket.gethostname()=='vmi3303548' and root.resolve()==root and not root.exists()
 payload=json.load(sys.stdin)
 assert set(payload)=={'files','pg_backup.py','catalog.json','recipient','ssh_public_key'}
 assert re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/=]+ nexcoop-staging-ci',payload['ssh_public_key'])
@@ -51,7 +50,7 @@ for name,value in payload['files'].items():
 (root/'pg_backup.py').write_text(payload['pg_backup.py'])
 (root/'catalog.json').write_text(payload['catalog.json']);(root/'catalog.json').chmod(0o644)
 (root/'backup-recipient.pem').write_text(payload['recipient'])
-(root/'deployment.json').write_text(json.dumps({'application':'siskop','environment':'hostinger-staging','host':'srv2242978'}))
+(root/'deployment.json').write_text(json.dumps({'application':'siskop','environment':'contabo-staging','host':'vmi3303548'}))
 pg='sha256:e443cc7244d2e461d857a77890cd9f3f796731f0a5d0b8b8107836bb09fa1013'
 (root/'compose.env').write_text('STAGING_POSTGRES_IMAGE='+pg+'\nSTAGING_API_IMAGE=nexcoop-staging-api-unconfigured:invalid\nSTAGING_WEB_IMAGE=nexcoop-staging-web-unconfigured:invalid\n')
 (root/'proxy-upstream.conf').write_text('return 503;\n')
@@ -76,9 +75,9 @@ for n in range(45):
  if info.get('State',{}).get('Health',{}).get('Status')=='healthy':break
  time.sleep(1)
 else:raise RuntimeError('Staging PostgreSQL not healthy')
-subprocess.run(['/srv/nexcoop/qa/jobs-venv/bin/python',str(root/'host.py'),'init-roles'],check=True,capture_output=True)
+subprocess.run(['/srv/siskop/staging/jobs-venv/bin/python',str(root/'host.py'),'init-roles'],check=True,capture_output=True)
 launcher=Path('/usr/local/sbin/nexcoop-staging-deploy');assert not launcher.exists()
-launcher.write_text('#!/bin/sh\nset -eu\nexec /srv/nexcoop/qa/jobs-venv/bin/python /srv/nexcoop/staging/deploy.py\n');launcher.chmod(0o755)
+launcher.write_text('#!/bin/sh\nset -eu\nexec /srv/siskop/staging/jobs-venv/bin/python /srv/nexcoop/staging/deploy.py\n');launcher.chmod(0o755)
 subprocess.run(['useradd','--create-home','--shell','/bin/sh','nexcoop-staging-deploy'],check=True,capture_output=True)
 import pwd
 user=pwd.getpwnam('nexcoop-staging-deploy');home=Path(user.pw_dir);home.chmod(0o700)

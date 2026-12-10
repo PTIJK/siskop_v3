@@ -6,7 +6,7 @@ After=docker.service network-online.target
 [Service]
 Type=oneshot
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/srv/nexcoop/qa/jobs-venv/bin/python /srv/nexcoop/staging/host.py backup
+ExecStart=/srv/siskop/staging/jobs-venv/bin/python /srv/nexcoop/staging/host.py backup
 UMask=0077
 TimeoutStartSec=600
 MemoryMax=512M

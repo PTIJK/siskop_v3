@@ -32,8 +32,8 @@ def main():
     key = api('GET', root + '/secrets/public-key')
     box = public.SealedBox(public.PublicKey(key['key'].encode(), encoding.Base64Encoder()))
     encrypted = base64.b64encode(box.encrypt((PRIVATE / 'deploy-ed25519').read_bytes())).decode()
-    api('PUT', root + '/secrets/HOSTINGER_STAGING_SSH_KEY', {'encrypted_value': encrypted, 'key_id': key['key_id']})
-    secret = api('GET', root + '/secrets/HOSTINGER_STAGING_SSH_KEY')
+    api('PUT', root + '/secrets/CONTABO_STAGING_SSH_KEY', {'encrypted_value': encrypted, 'key_id': key['key_id']})
+    secret = api('GET', root + '/secrets/CONTABO_STAGING_SSH_KEY')
     branches = api('GET', root + '/deployment-branch-policies')['branch_policies']
     if len(branches) != 1 or branches[0]['name'] != 'staging':
         raise ValueError('Unexpected staging deployment branch policy')

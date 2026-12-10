@@ -26,8 +26,8 @@ def main():
         key.write_text(os.environ['STAGING_SSH_KEY'])
         key.chmod(0o600)
         subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'StrictHostKeyChecking=yes',
-            '-o', 'UserKnownHostsFile=infra/hostinger/ssh_known_hosts', '-o', 'ConnectTimeout=30',
-            '-o', 'ServerAliveInterval=15', '-i', str(key), 'nexcoop-staging-deploy@100.123.115.78'],
+            '-o', 'UserKnownHostsFile=infra/hostinger/staging/contabo_known_hosts', '-o', 'ConnectTimeout=30',
+            '-o', 'ServerAliveInterval=15', '-i', str(key), '-p', '2224', 'nexcoop-staging-deploy@100.95.198.30'],
             input=json.dumps(data), text=True, check=True, timeout=1200)
 
 

@@ -1,4 +1,4 @@
-name: nexcoop-hostinger-staging
+name: nexcoop-contabo-staging
 services:
   postgres:
     image: ${STAGING_POSTGRES_IMAGE:?Pinned PostgreSQL image required}
@@ -74,5 +74,5 @@ services:
     labels: {com.nexcoop.application: siskop, com.nexcoop.environment: hostinger-staging}
 networks:
   database:
-    name: nexcoop-hostinger-staging-database
+    name: nexcoop-contabo-staging-database
     internal: true

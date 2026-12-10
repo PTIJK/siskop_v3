@@ -1,4 +1,4 @@
-"""Fixed-scope Hostinger staging operations; never the QA restore or live databases."""
+"""Fixed-scope Contabo staging operations; never the QA restore or live databases."""
 import fcntl
 import json
 import os
@@ -16,8 +16,8 @@ from pg_backup import query, export, digest
 
 ROOT = Path('/srv/nexcoop/staging')
 CONTAINER = 'nexcoop-staging-postgres'
-NETWORK = 'nexcoop-hostinger-staging-database'
-PROJECT = 'nexcoop-hostinger-staging'
+NETWORK = 'nexcoop-contabo-staging-database'
+PROJECT = 'nexcoop-contabo-staging'
 PG_IMAGE = 'sha256:e443cc7244d2e461d857a77890cd9f3f796731f0a5d0b8b8107836bb09fa1013'
 
 
@@ -36,10 +36,10 @@ def write(path, value):
 
 
 def validate():
-    if os.getuid() != 0 or socket.gethostname() != 'srv2242978' or ROOT.resolve() != ROOT:
+    if os.getuid() != 0 or socket.gethostname() != 'vmi3303548' or ROOT.resolve() != ROOT:
         raise ValueError('Unexpected staging host or directory')
     marker = json.loads((ROOT / 'deployment.json').read_text())
-    if marker != {'application': 'siskop', 'environment': 'hostinger-staging', 'host': 'srv2242978'}:
+    if marker != {'application': 'siskop', 'environment': 'contabo-staging', 'host': 'vmi3303548'}:
         raise ValueError('Unexpected staging deployment marker')
     for p in [ROOT, ROOT / 'deployment.json', ROOT / 'secrets', ROOT / 'compose.yaml', ROOT / 'host.py', ROOT / 'deploy.py']:
         if p.is_symlink() or p.stat().st_uid != 0 or p.stat().st_mode & 0o077:
