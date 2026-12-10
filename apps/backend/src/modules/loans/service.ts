@@ -121,7 +121,7 @@ export async function listLoans(tenantId: string, query: ListLoansQueryInput, un
         member: { select: { memberId: true, fullName: true, accountNumber: true, identityUnverified: true } },
         loanConfig: { select: { name: true, type: true } }
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }]
     }),
     db.loan.count({ where })
   ]);
