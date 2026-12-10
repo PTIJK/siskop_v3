@@ -39,7 +39,7 @@ export function OpenAccountForm() {
   const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { pending, submit, clearPending } = useSavingPosting();
+  const { pending, submit, retry, clearPending } = useSavingPosting();
   const [configs, setConfigs] = useState<SavingConfig[]>([]);
   const [selectedMember, setSelectedMember] = useState<PickerMember | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<SavingConfig | null>(null);
@@ -84,12 +84,17 @@ export function OpenAccountForm() {
   const onSubmit = async (data: FormData) => {
     setApiError("");
     try {
-      const saving = await submit<Saving & { initialDepositReference: string | null }>({ kind: "open", payload: {
-        memberId: data.memberId,
-        savingConfigId: data.savingConfigId,
-        initialDeposit: initialDeposit ? Number(initialDeposit) : 0,
-        cashAtTeller: Number(initialDeposit) > 0 && cashAtTeller
-      } });
+      if (!selectedMember || !selectedConfig) return;
+      const saving = await submit<Saving & { initialDepositReference: string | null }>({
+        kind: "open",
+        accountLabel: `${selectedMember.fullName} · ${selectedMember.memberNumber} · ${selectedConfig.name}`,
+        payload: {
+          memberId: data.memberId,
+          savingConfigId: data.savingConfigId,
+          initialDeposit: initialDeposit ? Number(initialDeposit) : 0,
+          cashAtTeller: Number(initialDeposit) > 0 && cashAtTeller
+        }
+      });
       if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
       toast({ title: "Rekening simpanan berhasil dibuat", description: saving.initialDepositReference ?? undefined });
       navigate(`/savings/${saving.id}`);
@@ -98,8 +103,8 @@ export function OpenAccountForm() {
     }
   };
 
-  if (pending) return <SavingPostRecovery pending={pending} clearPending={() => {
-    clearPending();
+  if (pending) return <SavingPostRecovery key={pending.key} pending={pending} retry={retry} clearPending={async () => {
+    await clearPending();
     setInitialDeposit("");
     setCashAtTeller(false);
     setApiError("");

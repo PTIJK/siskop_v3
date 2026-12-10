@@ -99,7 +99,7 @@ export function DepositWithdrawFlow() {
   const [postError, setPostError] = useState("");
   const [prefillError, setPrefillError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
-  const { pending, submit, clearPending } = useSavingPosting();
+  const { pending, submit, retry, clearPending } = useSavingPosting();
   const amountRef = useRef<HTMLInputElement>(null);
   const postRef = useRef<HTMLButtonElement>(null);
 
@@ -166,6 +166,7 @@ export function DepositWithdrawFlow() {
       const tx = await submit<SavingTransaction>({
         kind: mode === "setor" ? "deposit" : "withdraw",
         accountId: account.id,
+        accountLabel: `${member.fullName} · ${member.memberNumber} · ${account.name}`,
         payload: { amount: Number(digits), cashAtTeller, note: note.trim() || undefined }
       });
       void queryClient.invalidateQueries({ queryKey: ["savings"] });
@@ -190,7 +191,7 @@ export function DepositWithdrawFlow() {
     }
   }
 
-  if (pending) return <SavingPostRecovery pending={pending} clearPending={() => { clearPending(); reset(); }} />;
+  if (pending) return <SavingPostRecovery key={pending.key} pending={pending} retry={retry} clearPending={async () => { await clearPending(); reset(); }} />;
   if (receipt) return <SavingReceipt receipt={receipt} onNext={reset} />;
 
   const pokokWithdraw = mode === "tarik" && isPokokSavingType(account?.type);

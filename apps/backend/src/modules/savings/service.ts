@@ -210,7 +210,7 @@ export async function getSavingById(tenantId: string, id: string) {
 }
 
 export async function createSaving(tenantId: string, data: CreateSavingInput, createdBy: string, requestKey?: string) {
-  const payload = ["OPEN", data.memberId, data.savingConfigId, data.initialDeposit, !!data.cashAtTeller];
+  const payload = ["OPEN", data.memberId, data.savingConfigId, data.initialDeposit, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
   return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
     const member = await tx.member.findFirst({
       where: { id: data.memberId, tenantId, isActive: true }
@@ -224,7 +224,7 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
 
     const unitId = await getDefaultUnitId(tenantId, tx);
     const tellerCashSessionId = data.cashAtTeller && data.initialDeposit > 0
-      ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit))
+      ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit), data.tellerCashSessionId)
       : undefined;
     const saving = await tx.saving.create({
       data: {
@@ -428,14 +428,14 @@ export async function depositToSaving(
   collector?: { batchId: string },
   requestKey?: string
 ) {
-  const payload = ["DEPOSIT", savingId, data.amount, data.note ?? null, !!data.cashAtTeller];
+  const payload = ["DEPOSIT", savingId, data.amount, data.note ?? null, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
   return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
     if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount);
     const saving = await tx.saving.findUnique({ where: { id: savingId } });
     if (!saving?.isActive || saving.tenantId !== tenantId) throw notFound("Rekening simpanan tidak ditemukan");
 
     const tellerCashSessionId = data.cashAtTeller && !collector
-      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, new Prisma.Decimal(data.amount))
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, new Prisma.Decimal(data.amount), data.tellerCashSessionId)
       : undefined;
 
     const updated = await tx.saving.update({ where: { id: savingId, tenantId }, data: { balance: { increment: data.amount } } });
@@ -486,7 +486,7 @@ export async function withdrawFromSaving(
   createdBy: string,
   requestKey?: string
 ) {
-  const payload = ["WITHDRAWAL", savingId, data.amount, data.note ?? null, !!data.cashAtTeller];
+  const payload = ["WITHDRAWAL", savingId, data.amount, data.note ?? null, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
   return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
     const saving = await tx.saving.findUnique({
       where: { id: savingId },
@@ -516,7 +516,7 @@ export async function withdrawFromSaving(
 
     const amount = new Prisma.Decimal(data.amount);
     const tellerCashSessionId = data.cashAtTeller
-      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, amount.neg())
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, amount.neg(), data.tellerCashSessionId)
       : undefined;
     const debited = await tx.saving.updateMany({
       where: { id: savingId, tenantId, balance: { gte: amount } },

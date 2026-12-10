@@ -17,9 +17,14 @@ it("returns one permanent savings reference per posting and audits a retried cas
   const saving = await db.saving.findFirstOrThrow({ where: { tenantId, memberId: member.id } });
   const api = request(app());
   const auth = (req: request.Test) => req.auth(teller.accessToken, { type: "bearer" });
-  const deposit = (key: string, amount = 100_000, savingId = saving.id) =>
-    auth(api.post(`/api/savings/${savingId}/deposit`)).set("Idempotency-Key", key).send({ amount, cashAtTeller: true });
   const { body: { data: session } } = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 0 }).expect(201);
+  const deposit = (key: string, amount = 100_000, savingId = saving.id) =>
+    auth(api.post(`/api/savings/${savingId}/deposit`)).set("Idempotency-Key", key)
+      .send({ amount, cashAtTeller: true, tellerCashSessionId: session.id });
+  const drawer = await auth(api.get("/api/savings/teller-session")).query({ savingId: saving.id }).expect(200);
+  expect(drawer.body.data.id).toBe(session.id);
+  await auth(api.post(`/api/savings/${saving.id}/deposit`)).set("Idempotency-Key", "missing-drawer")
+    .send({ amount: 100_000, cashAtTeller: true }).expect(422);
   const [posted, retry] = await Promise.all([deposit("first").expect(201), deposit("first").expect(201)]);
   const first = posted.body.data;
   expect(retry.body.data).toEqual(first);
@@ -51,7 +56,12 @@ it("returns one permanent savings reference per posting and audits a retried cas
   }
   await api.get(`/api/savings/${saving.id}/transactions`).auth(outsider.accessToken, { type: "bearer" }).expect(404);
   await auth(api.post(`/api/teller-cash/${session.id}/close`)).send({ amount: 200_000 }).expect(200);
+  const next = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 10_000 }).expect(201);
+  await deposit("never-posted").expect(409);
   expect((await deposit("first").expect(201)).body.data).toEqual(first);
+  const balance = await db.tellerCashSession.findUniqueOrThrow({ where: { id: next.body.data.id, tenantId } });
+  expect(balance.expectedAmount.toString()).toBe("10000");
+  expect(await db.savingTransaction.count({ where: { tenantId, tellerCashSessionId: next.body.data.id } })).toBe(0);
 });
 
 it.each([
@@ -88,7 +98,7 @@ it("replays a withdrawal that drains the drawer and closes at zero", async () =>
   const opened = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 100_000 }).expect(201);
   const id = opened.body.data.id as string;
   const withdraw = () => auth(api.post(`/api/savings/${saving.id}/withdraw`))
-    .set("Idempotency-Key", "drain-drawer").send({ amount: 100_000, cashAtTeller: true }).expect(201);
+    .set("Idempotency-Key", "drain-drawer").send({ amount: 100_000, cashAtTeller: true, tellerCashSessionId: id }).expect(201);
   const first = (await withdraw()).body.data;
   expect((await withdraw()).body.data).toEqual(first);
   expect(first.balanceAfter).toBe(saving.balance.sub(100_000).toString());
@@ -194,11 +204,14 @@ it("adds a marked opening deposit once and rolls back the account when there is 
     name: "Sukarela QA", type: "SUKARELA", rateType: "BUNGA", rate: 0, periodUnit: "MONTHLY"
   }).expect(201);
   const savingConfigId = config.body.data.id as string;
-  const openSaving = (initialDeposit = 50) => auth(api.post("/api/savings"))
-    .set("Idempotency-Key", "open-with-cash").send({ memberId: member.id, savingConfigId, initialDeposit, cashAtTeller: true });
-  await openSaving().expect(409);
+  const input = { memberId: member.id, savingConfigId, initialDeposit: 50, cashAtTeller: true };
+  await auth(api.post("/api/savings")).send(input).expect(409);
   expect(await db.saving.count({ where: { tenantId, savingConfigId } })).toBe(0);
   const session = await auth(api.post("/api/teller-cash")).send({ unitId: unit.id, amount: 100 }).expect(201);
+  const drawer = await auth(api.get("/api/savings/teller-session")).expect(200);
+  expect(drawer.body.data.id).toBe(session.body.data.id);
+  const openSaving = (initialDeposit = 50) => auth(api.post("/api/savings"))
+    .set("Idempotency-Key", "open-with-cash").send({ ...input, initialDeposit, tellerCashSessionId: drawer.body.data.id });
   const saving = (await openSaving().expect(201)).body.data;
   expect(saving.initialDepositReference).toMatch(/^SV-/);
   expect((await openSaving().expect(201)).body.data).toEqual(saving);

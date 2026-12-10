@@ -43,7 +43,7 @@ export function SavingDetailPage() {
   const [cashAtTeller, setCashAtTeller] = useState(false);
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { pending, submit, clearPending } = useSavingPosting();
+  const { pending, submit, retry, clearPending } = useSavingPosting();
 
   const { data: saving, isPending } = useQuery({
     queryKey: ["savings", id],
@@ -58,12 +58,13 @@ export function SavingDetailPage() {
   }
 
   const handleTransaction = async () => {
-    if (!id || !action || !amount || parseFloat(amount) <= 0) return;
+    if (!id || !saving || !action || !amount || parseFloat(amount) <= 0) return;
     setIsSubmitting(true);
     try {
       const transaction = await submit<SavingTransaction>({
         kind: action,
         accountId: id,
+        accountLabel: `${saving.member.fullName} · ${saving.member.memberId} · ${saving.savingConfig.name}`,
         payload: { amount: parseFloat(amount), note: note || undefined, cashAtTeller }
       });
       toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil",
@@ -99,7 +100,7 @@ export function SavingDetailPage() {
     <div className="space-y-6">
       <PageHeader title={saving.savingConfig.name} breadcrumb={[{ label: "Simpanan", href: "/savings" }, { label: saving.savingConfig.name }]} />
       {pending && can("savings", "create") && (
-        <SavingPostRecovery pending={pending} clearPending={() => { clearPending(); resetTransaction(); }} />
+        <SavingPostRecovery key={pending.key} pending={pending} retry={retry} clearPending={async () => { await clearPending(); resetTransaction(); }} />
       )}
 
       <Card>
