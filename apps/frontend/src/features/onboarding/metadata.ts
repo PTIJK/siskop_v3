@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { PAGE_DESCRIPTION, PAGE_TITLE } from "@/seo/content";
 
 const titles: Record<string, string> = {
+  "/mitra/login": "Masuk portal mitra | NexCoop",
+  "/mitra/dashboard": "Dasbor mitra | NexCoop",
   "/": PAGE_TITLE,
   "/mitra": "Program mitra — NexKop",
   "/mitra/daftar": "Daftar jadi mitra — NexKop",

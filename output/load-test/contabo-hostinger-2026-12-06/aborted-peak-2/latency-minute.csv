@@ -1,0 +1,6 @@
+minute,stages,profile,category,count,failed,p95_ms,p99_ms,max_ms,p95_limit_ms,p95_breach,full_window
+1,ramp-50,member,read,177,0,152,262,499,1000,False,False
+1,ramp-50,staff,read,774,0,2612,3273,3473,1000,True,False
+1,ramp-50,staff,write,100,0,257,483,502,2000,False,False
+1,ramp-50,staff,dashboard,238,0,361,486,549,5000,False,False
+1,ramp-50,staff,report,120,0,122,256,275,5000,False,False

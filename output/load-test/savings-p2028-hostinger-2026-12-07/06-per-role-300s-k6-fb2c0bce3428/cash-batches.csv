@@ -1,0 +1,7 @@
+coop,teller_tx,opening,teller_client,teller_expected,teller_counted,teller_variance,collector_tx,collector_client,batch_expected,batch_received,batch_variance,batch_status,links_verified,cash_ok,batch_ok,batch_journal_ok
+unit-0,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True
+unit-1,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True
+unit-2,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True
+unit-3,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True
+unit-4,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True
+unit-5,300,100000.0,200000,200000.0,200000.0,0.0,300,300000,300000.0,300000.0,0.0,VERIFIED,True,True,True,True

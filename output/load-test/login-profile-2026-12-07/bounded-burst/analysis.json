@@ -1,0 +1,301 @@
+{
+  "manifest": {
+    "run_id": "k6-2076080868da",
+    "plan": {
+      "profile": "burst",
+      "cooperatives": 12,
+      "registeredMembers": 6000,
+      "registeredStaff": 120,
+      "staff": 0,
+      "selectedMembers": 6000,
+      "seconds": 15,
+      "stages": [
+        {
+          "name": "burst-40",
+          "target": 40,
+          "seconds": 15,
+          "kind": "burst",
+          "start": 0,
+          "end": 15
+        }
+      ]
+    },
+    "environment": "hostinger-staging",
+    "server": "srv2242978",
+    "generator_ssh_alias": "contabo-capacity",
+    "generator": {
+      "hostname": "vmi3303548",
+      "declared_region": "singapore",
+      "region_independently_verified": false,
+      "k6_version": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)",
+      "logical_cpus": 6,
+      "mode": "bounded-contabo",
+      "cpu_ceiling_total": 2,
+      "memory_ceiling_total_mib": 4096,
+      "reserved_available_ram_gib": 3,
+      "max_load1": 4.5
+    },
+    "app_source_changed": false,
+    "production_targeted": false,
+    "contabo_generator_only": true,
+    "email_suppressed": true,
+    "started_utc": "2026-12-06T23:20:23.150839+00:00",
+    "login_experiment": {
+      "variant": "bounded",
+      "base_release": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+      "base_image": "sha256:8c0de367d8558298acaace278b948772a3d4bb4c629a68870c976fe36129fa70",
+      "cpu_limit": 2,
+      "baseline_password_sha256": "24788f9232bb9fc0fdd4a1f1d12c848e241bc661439a270d1657b6c26643c7b5",
+      "password_sha256": "3a5241564ff21f936fa5b2d7ce5e2c72b61d414b4b7671671e479722df7d2d37",
+      "profiler_sha256": "006134d3723e718525c7a65c9d504354178ea26d908e10f8cf6d811335a62592",
+      "app_sha256": "5170cd391e8d96ba9dbba299b4241a5d9da147a7416ebcbbf33f38aa950e4b50",
+      "started_epoch": 1796599226.1268964
+    },
+    "commit": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+    "mail_guard_deadline": 1796602229.0145469,
+    "k6_exit_codes": {
+      "member": 0
+    }
+  },
+  "measurement_start_epoch": 1796599291.074,
+  "latency_definition": "Full-response client time, including connection/queue time and JSON validation.",
+  "percentile_method": "nearest_rank_pooled_requests",
+  "p95_limits_ms": {
+    "read": 1000,
+    "write": 2000,
+    "login": 2000,
+    "auth": 1000,
+    "dashboard": 5000,
+    "report": 5000
+  },
+  "p99_threshold_ms": null,
+  "overall": {
+    "count": 40,
+    "failed": 0,
+    "p95_ms": 1355,
+    "p99_ms": 1399,
+    "max_ms": 1399
+  },
+  "stages": [
+    {
+      "name": "burst-40",
+      "kind": "burst",
+      "target_members_or_logins_per_second": 40,
+      "active_staff": 0,
+      "planned_seconds": 15,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 40,
+      "dropped_iterations": 0,
+      "observed_seconds": 1.406,
+      "completed_rps": 28.44,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 40,
+          "failed": 0,
+          "p95_ms": 1355,
+          "p99_ms": 1399,
+          "max_ms": 1399,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 4,
+          "failed": 0,
+          "p95_ms": 1243,
+          "p99_ms": 1243,
+          "max_ms": 1243,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 4,
+          "failed": 0,
+          "p95_ms": 1399,
+          "p99_ms": 1399,
+          "max_ms": 1399,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 4,
+          "failed": 0,
+          "p95_ms": 1084,
+          "p99_ms": 1084,
+          "max_ms": 1084,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 4,
+          "failed": 0,
+          "p95_ms": 945,
+          "p99_ms": 945,
+          "max_ms": 945,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 1245,
+          "p99_ms": 1245,
+          "max_ms": 1245,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 662,
+          "p99_ms": 662,
+          "max_ms": 662,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 1397,
+          "p99_ms": 1397,
+          "max_ms": 1397,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 748,
+          "p99_ms": 748,
+          "max_ms": 748,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 1350,
+          "p99_ms": 1350,
+          "max_ms": 1350,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 1291,
+          "p99_ms": 1291,
+          "max_ms": 1291,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 1195,
+          "p99_ms": 1195,
+          "max_ms": 1195,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 3,
+          "failed": 0,
+          "p95_ms": 706,
+          "p99_ms": 706,
+          "max_ms": 706,
+          "passed": true
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "minute_windows": [
+    {
+      "minute": 1,
+      "stages": "burst-40",
+      "profile": "member",
+      "category": "login",
+      "count": 40,
+      "failed": 0,
+      "p95_ms": 1355,
+      "p99_ms": 1399,
+      "max_ms": 1399,
+      "p95_limit_ms": 2000,
+      "p95_breach": false,
+      "full_window": false
+    }
+  ],
+  "endpoints": [
+    {
+      "endpoint": "/api/member-auth/login",
+      "count": 40,
+      "failed": 0,
+      "p95_ms": 1355,
+      "p99_ms": 1399,
+      "max_ms": 1399
+    }
+  ],
+  "financial": {
+    "attempted": 0,
+    "acknowledged": 0,
+    "committed": 0,
+    "duplicate_attempt_markers": 0,
+    "duplicate_result_markers": 0,
+    "acknowledged_missing_commit": [],
+    "committed_without_successful_response": [],
+    "attempts_without_result": [],
+    "unattributed_commits": [],
+    "journal_anomalies": [],
+    "strict_acknowledged_equals_committed": true,
+    "passed": true,
+    "snapshot_count": 12,
+    "fixture_checks_passed": true
+  },
+  "execution_valid": true,
+  "campaign_complete": true,
+  "last_passing_complete_hold": null,
+  "absolute_capacity_ceiling_established": false,
+  "minute_breaches": [],
+  "telemetry_gaps": [
+    "Prisma connection-pool queue wait is not directly instrumented.",
+    "SQL query durations are not directly instrumented; login ORM phase timings include scheduling.",
+    "Server samples do not establish a causal latency breakdown.",
+    "Backups/daily jobs are paused for this campaign; backup overlap is not tested."
+  ],
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "login_experiment_restored": true
+  }
+}

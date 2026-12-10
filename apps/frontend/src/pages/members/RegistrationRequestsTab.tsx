@@ -4,6 +4,7 @@ import type { MemberRegistrationRequest } from "@siskop/types";
 import { apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
 import { formatTanggalPendek } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
+import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { DataTable, type ColumnDef } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,6 +40,8 @@ export function RegistrationRequestsTab() {
   const approveMutation = useMutation({
     mutationFn: (id: string) => apiPost(`/members/registration-requests/${id}/approve`, {}),
     onSuccess: (_data, id) => {
+      void queryClient.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["members"] });
       toast({ title: "Pendaftaran disetujui, anggota baru berhasil dibuat" });
       setViewedKtp((prev) => {
         const next = new Set(prev);

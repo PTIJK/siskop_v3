@@ -239,14 +239,14 @@ describe("PATCH /referrals/:id", () => {
 describe("referral settings", () => {
   it("reads the program defaults", async () => {
     const res = await call.get("/referral-settings");
-    expect(res.body.data).toEqual({ defaultRate: "0.2000", defaultMonths: 12 });
+    expect(res.body.data).toEqual({ defaultRate: "0.2000", defaultMonths: 12, promoDriveFolderId: null });
   });
 
   it("updates them with a reason, audits it, and prefills the next partner without touching existing ones", async () => {
     const existing = await makePartner({ rate: "0.2" });
     expect((await call.put("/referral-settings", { defaultRate: "0.25", defaultMonths: 9 })).status).toBe(422);
     const res = await call.put("/referral-settings", { defaultRate: "0.25", defaultMonths: 9, reason: "Kebijakan baru" });
-    expect(res.body.data).toEqual({ defaultRate: "0.2500", defaultMonths: 9 });
+    expect(res.body.data).toEqual({ defaultRate: "0.2500", defaultMonths: 9, promoDriveFolderId: null });
     expect(await audit("referral_settings", "UPDATED")).toHaveLength(1);
     const created = await call.post("/partners", newPartner());
     expect(created.body.data).toMatchObject({ commissionRate: "0.2500", commissionMonths: 9 });

@@ -6,6 +6,7 @@ import { apiPost } from "@/api/client";
 import { formatTanggalIndonesia } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEntitlements } from "@/hooks/useEntitlements";
 import { useAccessibleUnits } from "@/hooks/useAccessibleUnits";
 import { useUnitScope } from "@/stores/unit-scope";
 import { ALL_UNITS } from "@/lib/unit";
@@ -58,8 +59,9 @@ export function UnitSelector({ className = "hidden h-[38px] w-[230px] rounded-fu
 
 function QuickActions() {
   const { can } = usePermissions();
+  const { quota, isLocked } = useEntitlements();
   const isPlatformAdmin = useAuth((s) => s.user?.role === "super_admin");
-  const actions = buildQuickActions({ can, isPlatformAdmin });
+  const actions = buildQuickActions({ can, isPlatformAdmin, isLocked, membersFull: quota("members")?.blocked });
   const [primary, ...rest] = actions;
   if (!primary) return null;
   const PrimaryIcon = primary.icon;

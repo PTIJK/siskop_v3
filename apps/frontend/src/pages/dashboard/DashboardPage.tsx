@@ -158,6 +158,7 @@ export function DashboardPage() {
       growth={growth}
       suggestions={suggestions}
       canSeeLoans={canSeeLoans}
+      unitId={unitId === ALL_UNITS ? undefined : unitId}
     />
   );
 }

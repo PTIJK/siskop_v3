@@ -1,0 +1,36 @@
+{
+  "target": "Hostinger staging srv2242978",
+  "runtime": "Node v22.23.5, @node-rs/bcrypt deployed library",
+  "cost": 10,
+  "synthetic_only": true,
+  "case": "wrong password against real synthetic hash; timing only; no password/hash exported",
+  "measurements": [
+    {
+      "concurrency": 1,
+      "count": 40,
+      "seconds": 1.969974243,
+      "rps": 20.304834005893145,
+      "cpu_ms_per_hash": 48.95495,
+      "p95_ms": 51.814607,
+      "event_loop_p99_ms": 11.214847
+    },
+    {
+      "concurrency": 2,
+      "count": 40,
+      "seconds": 1.020145018,
+      "rps": 39.210111596114274,
+      "cpu_ms_per_hash": 48.848425,
+      "p95_ms": 54.965083,
+      "event_loop_p99_ms": 12.238847
+    },
+    {
+      "concurrency": 4,
+      "count": 40,
+      "seconds": 1.097056586,
+      "rps": 36.46120037057049,
+      "cpu_ms_per_hash": 49.329025,
+      "p95_ms": 163.204173,
+      "event_loop_p99_ms": 12.230655
+    }
+  ]
+}

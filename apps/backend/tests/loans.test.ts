@@ -558,6 +558,31 @@ describe("GET /api/loans/bmpp-headroom", () => {
 });
 
 describe("GET /api/loans", () => {
+  it("filters KOL drill-down by active status and the selected tenant unit", async () => {
+    const admin = await setupTenant();
+    const tenantId = admin.user.tenantId;
+    const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });
+    const config = await createLoanConfigAs(admin.accessToken);
+    const first = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId } });
+    const second = await db.cooperativeUnit.create({ data: { tenantId, type: "KSP", name: "Cabang lain" } });
+    const base = { tenantId, unitId: first.id, memberId: member.id, loanConfigId: config.id,
+      principalAmount: 1000000, totalAmount: 1000000, monthlyPayment: 100000, remainingAmount: 1000000,
+      termMonths: 10, disbursedAt: new Date(), maturityDate: new Date("2027-12-01"),
+      status: "ACTIVE" as const, kolCategory: "MACET" as const };
+    await db.loan.createMany({ data: [base, { ...base, unitId: second.id },
+      { ...base, status: "COMPLETED" }, { ...base, kolCategory: "LANCAR" }] });
+    const get = (unitId: string) => request(app()).get("/api/loans")
+      .auth(admin.accessToken, { type: "bearer" }).query({ kolCategory: "MACET", status: "ACTIVE", unitId });
+    const result = await get(first.id);
+    expect(result.status).toBe(200);
+    expect(result.body.data).toHaveLength(1);
+    expect(result.body.data[0]).toMatchObject({ unitId: first.id, member: { fullName: "Budi Santoso" } });
+    const other = await setupTenant({ slug: "loan-other-unit", registrationNo: "LOAN-OTHER", adminEmail: "other@loan.test" });
+    const foreignUnit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: other.user.tenantId } });
+    expect((await get(foreignUnit.id)).status).toBe(404);
+    await db.userUnit.create({ data: { userId: admin.user.id, unitId: second.id } });
+    expect((await get(first.id)).status).toBe(403);
+  });
   it("returns a paginated list", async () => {
     const admin = await setupTenant();
     const member = await createMemberWithPokokSaving(admin.accessToken, { initialDeposit: 0 });

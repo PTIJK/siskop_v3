@@ -1,0 +1,2 @@
+endpoint,count,failed,p95_ms,p99_ms,max_ms
+/api/member-auth/login,2226,0,5779,5867,5969

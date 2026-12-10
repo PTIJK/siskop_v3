@@ -1,0 +1,98 @@
+{
+  "run": "k6-96e12d1cce35",
+  "commit": "96f37faf02bce3d70e89dc7e5deac071c9f6648a",
+  "source": "vmi3303548",
+  "target": "srv2242978",
+  "customers": 4800,
+  "expected_customers": 4800,
+  "completed": 4800,
+  "attempted_writes": 4800,
+  "acknowledged": 4800,
+  "committed": 4800,
+  "ack_without_commit": 0,
+  "commit_without_ack": 0,
+  "journal_anomalies": 0,
+  "cash_and_batch_verified": 8,
+  "checks_after": true,
+  "dashboard_rounds": 88,
+  "dashboard_failed": 0,
+  "api_errors": [],
+  "workflow_failures": [],
+  "stop_reason": null,
+  "units_stopped": true,
+  "generator_samples": 66,
+  "production_containers_stable": true,
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "rush_accounts_disabled": true
+  },
+  "passed": true,
+  "closed_sessions": 8,
+  "verified_batches": 8,
+  "batch_journals_ok": 8,
+  "within_window": {
+    "Teller": 2400,
+    "Kolektor": 2400
+  },
+  "scheduled_tail_ms": {
+    "Teller": [
+      583,
+      965
+    ],
+    "Kolektor": [
+      468,
+      977
+    ]
+  },
+  "per_role": 8,
+  "seconds": 300,
+  "service_tails": {
+    "Teller": [
+      549,
+      792
+    ],
+    "Kolektor": [
+      456,
+      813
+    ],
+    "Teller deposit": [
+      732,
+      947
+    ],
+    "Teller withdraw": [
+      428,
+      641
+    ],
+    "Teller repayment": [
+      525,
+      653
+    ],
+    "dashboard": [
+      1136,
+      1651
+    ],
+    "closed": [
+      78,
+      78
+    ],
+    "submitted": [
+      114,
+      114
+    ],
+    "verified": [
+      65,
+      65
+    ]
+  },
+  "operational_pass": true,
+  "target_p95_cpu_pct_2vcpu": {
+    "api": 21.38,
+    "postgres": 7.91
+  },
+  "target_p95_runtime_lock_waiters": 0,
+  "generator_p95_cores": 0.18,
+  "generator_min_available_gib": 7.53
+}

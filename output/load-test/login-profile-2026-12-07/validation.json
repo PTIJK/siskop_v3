@@ -1,0 +1,13 @@
+{
+  "local_commit": "9541f9ed0db6bd00250d2cbf3b3750465d74b4da",
+  "backend_tests_passed": 75,
+  "python_tests_passed": 23,
+  "node_tests_passed": 8,
+  "backend_typecheck_passed": true,
+  "compiled_candidate_matches_both_run_hashes": true,
+  "all_four_executions_valid": true,
+  "all_four_cleanup_verified": true,
+  "pushed": false,
+  "published_release": false,
+  "cpu_upgraded": false
+}

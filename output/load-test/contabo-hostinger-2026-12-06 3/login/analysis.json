@@ -1,0 +1,1704 @@
+{
+  "manifest": {
+    "run_id": "k6-044d40e2736f",
+    "plan": {
+      "profile": "login",
+      "cooperatives": 12,
+      "registeredMembers": 6000,
+      "registeredStaff": 120,
+      "staff": 0,
+      "selectedMembers": 6000,
+      "seconds": 290,
+      "stages": [
+        {
+          "name": "ramp-login-10",
+          "target": 10,
+          "seconds": 5,
+          "kind": "ramp",
+          "start": 0,
+          "end": 5
+        },
+        {
+          "name": "login-10",
+          "target": 10,
+          "seconds": 60,
+          "kind": "hold",
+          "start": 5,
+          "end": 65
+        },
+        {
+          "name": "ramp-login-20",
+          "target": 20,
+          "seconds": 5,
+          "kind": "ramp",
+          "start": 65,
+          "end": 70
+        },
+        {
+          "name": "login-20",
+          "target": 20,
+          "seconds": 60,
+          "kind": "hold",
+          "start": 70,
+          "end": 130
+        },
+        {
+          "name": "ramp-login-30",
+          "target": 30,
+          "seconds": 5,
+          "kind": "ramp",
+          "start": 130,
+          "end": 135
+        },
+        {
+          "name": "login-30",
+          "target": 30,
+          "seconds": 60,
+          "kind": "hold",
+          "start": 135,
+          "end": 195
+        },
+        {
+          "name": "ramp-login-40",
+          "target": 40,
+          "seconds": 5,
+          "kind": "ramp",
+          "start": 195,
+          "end": 200
+        },
+        {
+          "name": "login-40",
+          "target": 40,
+          "seconds": 60,
+          "kind": "hold",
+          "start": 200,
+          "end": 260
+        },
+        {
+          "name": "recovery-login-5",
+          "target": 5,
+          "seconds": 30,
+          "kind": "recovery",
+          "start": 260,
+          "end": 290
+        }
+      ]
+    },
+    "environment": "hostinger-staging",
+    "server": "srv2242978",
+    "generator_ssh_alias": "contabo-capacity",
+    "generator": {
+      "hostname": "vmi3303548",
+      "declared_region": "singapore",
+      "region_independently_verified": false,
+      "k6_version": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)",
+      "logical_cpus": 6,
+      "mode": "bounded-contabo",
+      "cpu_ceiling_total": 2,
+      "memory_ceiling_total_mib": 4096,
+      "reserved_available_ram_gib": 3,
+      "max_load1": 4.5
+    },
+    "app_source_changed": false,
+    "production_targeted": false,
+    "contabo_generator_only": true,
+    "email_suppressed": true,
+    "started_utc": "2026-12-06T16:04:06.037594+00:00",
+    "commit": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+    "mail_guard_deadline": 1796576047.5450492,
+    "k6_exit_codes": {
+      "member": 99
+    }
+  },
+  "measurement_start_epoch": 1796573107.483,
+  "latency_definition": "Full-response client time, including connection/queue time and JSON validation.",
+  "percentile_method": "nearest_rank_pooled_requests",
+  "p95_limits_ms": {
+    "read": 1000,
+    "write": 2000,
+    "login": 2000,
+    "auth": 1000,
+    "dashboard": 5000,
+    "report": 5000
+  },
+  "p99_threshold_ms": null,
+  "overall": {
+    "count": 6909,
+    "failed": 0,
+    "p95_ms": 5141,
+    "p99_ms": 5344,
+    "max_ms": 5906
+  },
+  "stages": [
+    {
+      "name": "ramp-login-10",
+      "kind": "ramp",
+      "target_members_or_logins_per_second": 10,
+      "active_staff": 0,
+      "planned_seconds": 5,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 24,
+      "dropped_iterations": 0,
+      "observed_seconds": 5.281,
+      "completed_rps": 4.54,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 24,
+          "failed": 0,
+          "p95_ms": 376,
+          "p99_ms": 725,
+          "max_ms": 725,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 227,
+          "p99_ms": 227,
+          "max_ms": 227,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 198,
+          "p99_ms": 198,
+          "max_ms": 198,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 225,
+          "p99_ms": 225,
+          "max_ms": 225,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 185,
+          "p99_ms": 185,
+          "max_ms": 185,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 210,
+          "p99_ms": 210,
+          "max_ms": 210,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 725,
+          "p99_ms": 725,
+          "max_ms": 725,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 241,
+          "p99_ms": 241,
+          "max_ms": 241,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 211,
+          "p99_ms": 211,
+          "max_ms": 211,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 214,
+          "p99_ms": 214,
+          "max_ms": 214,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 228,
+          "p99_ms": 228,
+          "max_ms": 228,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 262,
+          "p99_ms": 262,
+          "max_ms": 262,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 2,
+          "failed": 0,
+          "p95_ms": 376,
+          "p99_ms": 376,
+          "max_ms": 376,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "login-10",
+      "kind": "hold",
+      "target_members_or_logins_per_second": 10,
+      "active_staff": 0,
+      "planned_seconds": 60,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 600,
+      "dropped_iterations": 0,
+      "observed_seconds": 60.012,
+      "completed_rps": 10.0,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 600,
+          "failed": 0,
+          "p95_ms": 247,
+          "p99_ms": 432,
+          "max_ms": 614,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 241,
+          "p99_ms": 570,
+          "max_ms": 570,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 291,
+          "p99_ms": 533,
+          "max_ms": 533,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 366,
+          "p99_ms": 614,
+          "max_ms": 614,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 334,
+          "p99_ms": 539,
+          "max_ms": 539,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 255,
+          "p99_ms": 395,
+          "max_ms": 395,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 239,
+          "p99_ms": 382,
+          "max_ms": 382,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 232,
+          "p99_ms": 280,
+          "max_ms": 280,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 208,
+          "p99_ms": 305,
+          "max_ms": 305,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 245,
+          "p99_ms": 306,
+          "max_ms": 306,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 236,
+          "p99_ms": 254,
+          "max_ms": 254,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 235,
+          "p99_ms": 247,
+          "max_ms": 247,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 50,
+          "failed": 0,
+          "p95_ms": 244,
+          "p99_ms": 429,
+          "max_ms": 429,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "ramp-login-20",
+      "kind": "ramp",
+      "target_members_or_logins_per_second": 20,
+      "active_staff": 0,
+      "planned_seconds": 5,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 75,
+      "dropped_iterations": 0,
+      "observed_seconds": 5.102,
+      "completed_rps": 14.7,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 75,
+          "failed": 0,
+          "p95_ms": 315,
+          "p99_ms": 343,
+          "max_ms": 343,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 7,
+          "failed": 0,
+          "p95_ms": 193,
+          "p99_ms": 193,
+          "max_ms": 193,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 7,
+          "failed": 0,
+          "p95_ms": 227,
+          "p99_ms": 227,
+          "max_ms": 227,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 7,
+          "failed": 0,
+          "p95_ms": 198,
+          "p99_ms": 198,
+          "max_ms": 198,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 165,
+          "p99_ms": 165,
+          "max_ms": 165,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 137,
+          "p99_ms": 137,
+          "max_ms": 137,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 231,
+          "p99_ms": 231,
+          "max_ms": 231,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 283,
+          "p99_ms": 283,
+          "max_ms": 283,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 343,
+          "p99_ms": 343,
+          "max_ms": 343,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 343,
+          "p99_ms": 343,
+          "max_ms": 343,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 315,
+          "p99_ms": 315,
+          "max_ms": 315,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 237,
+          "p99_ms": 237,
+          "max_ms": 237,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 6,
+          "failed": 0,
+          "p95_ms": 320,
+          "p99_ms": 320,
+          "max_ms": 320,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "login-20",
+      "kind": "hold",
+      "target_members_or_logins_per_second": 20,
+      "active_staff": 0,
+      "planned_seconds": 60,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 1200,
+      "dropped_iterations": 0,
+      "observed_seconds": 60.049,
+      "completed_rps": 19.98,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 1200,
+          "failed": 0,
+          "p95_ms": 229,
+          "p99_ms": 437,
+          "max_ms": 737,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 254,
+          "p99_ms": 476,
+          "max_ms": 716,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 217,
+          "p99_ms": 313,
+          "max_ms": 520,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 211,
+          "p99_ms": 290,
+          "max_ms": 600,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 220,
+          "p99_ms": 634,
+          "max_ms": 647,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 288,
+          "p99_ms": 410,
+          "max_ms": 718,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 233,
+          "p99_ms": 525,
+          "max_ms": 737,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 206,
+          "p99_ms": 413,
+          "max_ms": 437,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 228,
+          "p99_ms": 278,
+          "max_ms": 337,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 207,
+          "p99_ms": 231,
+          "max_ms": 382,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 261,
+          "p99_ms": 338,
+          "max_ms": 467,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 217,
+          "p99_ms": 340,
+          "max_ms": 427,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 100,
+          "failed": 0,
+          "p95_ms": 237,
+          "p99_ms": 377,
+          "max_ms": 510,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "ramp-login-30",
+      "kind": "ramp",
+      "target_members_or_logins_per_second": 30,
+      "active_staff": 0,
+      "planned_seconds": 5,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 125,
+      "dropped_iterations": 0,
+      "observed_seconds": 5.09,
+      "completed_rps": 24.56,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 125,
+          "failed": 0,
+          "p95_ms": 185,
+          "p99_ms": 258,
+          "max_ms": 298,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 230,
+          "p99_ms": 230,
+          "max_ms": 230,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 208,
+          "p99_ms": 208,
+          "max_ms": 208,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 165,
+          "p99_ms": 165,
+          "max_ms": 165,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 11,
+          "failed": 0,
+          "p95_ms": 159,
+          "p99_ms": 159,
+          "max_ms": 159,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 11,
+          "failed": 0,
+          "p95_ms": 177,
+          "p99_ms": 177,
+          "max_ms": 177,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 11,
+          "failed": 0,
+          "p95_ms": 146,
+          "p99_ms": 146,
+          "max_ms": 146,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 11,
+          "failed": 0,
+          "p95_ms": 217,
+          "p99_ms": 217,
+          "max_ms": 217,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 11,
+          "failed": 0,
+          "p95_ms": 156,
+          "p99_ms": 156,
+          "max_ms": 156,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 173,
+          "p99_ms": 173,
+          "max_ms": 173,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 128,
+          "p99_ms": 128,
+          "max_ms": 128,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 192,
+          "p99_ms": 192,
+          "max_ms": 192,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 10,
+          "failed": 0,
+          "p95_ms": 298,
+          "p99_ms": 298,
+          "max_ms": 298,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "login-30",
+      "kind": "hold",
+      "target_members_or_logins_per_second": 30,
+      "active_staff": 0,
+      "planned_seconds": 60,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 1800,
+      "dropped_iterations": 0,
+      "observed_seconds": 60.073,
+      "completed_rps": 29.96,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 1800,
+          "failed": 0,
+          "p95_ms": 1076,
+          "p99_ms": 1415,
+          "max_ms": 2118,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1139,
+          "p99_ms": 1784,
+          "max_ms": 1912,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1095,
+          "p99_ms": 1755,
+          "max_ms": 2118,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1192,
+          "p99_ms": 1279,
+          "max_ms": 1722,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1076,
+          "p99_ms": 1374,
+          "max_ms": 1691,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1121,
+          "p99_ms": 1670,
+          "max_ms": 1854,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1068,
+          "p99_ms": 1451,
+          "max_ms": 1859,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1034,
+          "p99_ms": 1303,
+          "max_ms": 1415,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1058,
+          "p99_ms": 1461,
+          "max_ms": 1471,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1055,
+          "p99_ms": 1404,
+          "max_ms": 1816,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1034,
+          "p99_ms": 1383,
+          "max_ms": 1840,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1082,
+          "p99_ms": 1350,
+          "max_ms": 1957,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 150,
+          "failed": 0,
+          "p95_ms": 1056,
+          "p99_ms": 1360,
+          "max_ms": 1797,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "ramp-login-40",
+      "kind": "ramp",
+      "target_members_or_logins_per_second": 40,
+      "active_staff": 0,
+      "planned_seconds": 5,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 175,
+      "dropped_iterations": 0,
+      "observed_seconds": 5.385,
+      "completed_rps": 32.5,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 175,
+          "failed": 0,
+          "p95_ms": 371,
+          "p99_ms": 405,
+          "max_ms": 437,
+          "passed": true
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 437,
+          "p99_ms": 437,
+          "max_ms": 437,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 390,
+          "p99_ms": 390,
+          "max_ms": 390,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 404,
+          "p99_ms": 404,
+          "max_ms": 404,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 14,
+          "failed": 0,
+          "p95_ms": 340,
+          "p99_ms": 340,
+          "max_ms": 340,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 14,
+          "failed": 0,
+          "p95_ms": 326,
+          "p99_ms": 326,
+          "max_ms": 326,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 14,
+          "failed": 0,
+          "p95_ms": 381,
+          "p99_ms": 381,
+          "max_ms": 381,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 14,
+          "failed": 0,
+          "p95_ms": 352,
+          "p99_ms": 352,
+          "max_ms": 352,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 14,
+          "failed": 0,
+          "p95_ms": 371,
+          "p99_ms": 371,
+          "max_ms": 371,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 400,
+          "p99_ms": 400,
+          "max_ms": 400,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 387,
+          "p99_ms": 387,
+          "max_ms": 387,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 405,
+          "p99_ms": 405,
+          "max_ms": 405,
+          "passed": true
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 15,
+          "failed": 0,
+          "p95_ms": 384,
+          "p99_ms": 384,
+          "max_ms": 384,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    {
+      "name": "login-40",
+      "kind": "hold",
+      "target_members_or_logins_per_second": 40,
+      "active_staff": 0,
+      "planned_seconds": 60,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 2241,
+      "dropped_iterations": 159,
+      "observed_seconds": 65.199,
+      "completed_rps": 34.37,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 2241,
+          "failed": 0,
+          "p95_ms": 5061,
+          "p99_ms": 5190,
+          "max_ms": 5286,
+          "passed": false
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 186,
+          "failed": 0,
+          "p95_ms": 5032,
+          "p99_ms": 5194,
+          "max_ms": 5243,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 186,
+          "failed": 0,
+          "p95_ms": 5093,
+          "p99_ms": 5203,
+          "max_ms": 5218,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 186,
+          "failed": 0,
+          "p95_ms": 5082,
+          "p99_ms": 5206,
+          "max_ms": 5255,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5037,
+          "p99_ms": 5223,
+          "max_ms": 5233,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5061,
+          "p99_ms": 5189,
+          "max_ms": 5224,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5069,
+          "p99_ms": 5206,
+          "max_ms": 5227,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5014,
+          "p99_ms": 5185,
+          "max_ms": 5187,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5088,
+          "p99_ms": 5190,
+          "max_ms": 5192,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5050,
+          "p99_ms": 5192,
+          "max_ms": 5286,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5055,
+          "p99_ms": 5212,
+          "max_ms": 5212,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5047,
+          "p99_ms": 5179,
+          "max_ms": 5211,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 187,
+          "failed": 0,
+          "p95_ms": 5063,
+          "p99_ms": 5190,
+          "max_ms": 5215,
+          "passed": false
+        }
+      ],
+      "passed": false
+    },
+    {
+      "name": "recovery-login-5",
+      "kind": "recovery",
+      "target_members_or_logins_per_second": 5,
+      "active_staff": 0,
+      "planned_seconds": 30,
+      "complete": true,
+      "expected_workload_observed": true,
+      "requests": 669,
+      "dropped_iterations": 6,
+      "observed_seconds": 30,
+      "completed_rps": 22.3,
+      "categories": [
+        {
+          "profile": "member",
+          "category": "login",
+          "count": 669,
+          "failed": 0,
+          "p95_ms": 5372,
+          "p99_ms": 5432,
+          "max_ms": 5906,
+          "passed": false
+        }
+      ],
+      "per_cooperative": [
+        {
+          "cooperative": "loadtest13-01",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5402,
+          "p99_ms": 5488,
+          "max_ms": 5488,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-02",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5383,
+          "p99_ms": 5403,
+          "max_ms": 5403,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-03",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5403,
+          "p99_ms": 5432,
+          "max_ms": 5432,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-04",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5358,
+          "p99_ms": 5393,
+          "max_ms": 5393,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-05",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5376,
+          "p99_ms": 5426,
+          "max_ms": 5426,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-06",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5391,
+          "p99_ms": 5906,
+          "max_ms": 5906,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-07",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5373,
+          "p99_ms": 5544,
+          "max_ms": 5544,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-08",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5335,
+          "p99_ms": 5357,
+          "max_ms": 5357,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-09",
+          "profile": "member",
+          "category": "login",
+          "count": 56,
+          "failed": 0,
+          "p95_ms": 5417,
+          "p99_ms": 5432,
+          "max_ms": 5432,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-10",
+          "profile": "member",
+          "category": "login",
+          "count": 55,
+          "failed": 0,
+          "p95_ms": 5415,
+          "p99_ms": 5499,
+          "max_ms": 5499,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-11",
+          "profile": "member",
+          "category": "login",
+          "count": 55,
+          "failed": 0,
+          "p95_ms": 5350,
+          "p99_ms": 5372,
+          "max_ms": 5372,
+          "passed": false
+        },
+        {
+          "cooperative": "loadtest13-12",
+          "profile": "member",
+          "category": "login",
+          "count": 55,
+          "failed": 0,
+          "p95_ms": 5358,
+          "p99_ms": 5444,
+          "max_ms": 5444,
+          "passed": false
+        }
+      ],
+      "passed": false
+    }
+  ],
+  "minute_windows": [
+    {
+      "minute": 1,
+      "stages": "login-10,ramp-login-10",
+      "profile": "member",
+      "category": "login",
+      "count": 573,
+      "failed": 0,
+      "p95_ms": 255,
+      "p99_ms": 471,
+      "max_ms": 725,
+      "p95_limit_ms": 2000,
+      "p95_breach": false,
+      "full_window": true
+    },
+    {
+      "minute": 2,
+      "stages": "login-10,login-20,ramp-login-20",
+      "profile": "member",
+      "category": "login",
+      "count": 1124,
+      "failed": 0,
+      "p95_ms": 233,
+      "p99_ms": 427,
+      "max_ms": 737,
+      "p95_limit_ms": 2000,
+      "p95_breach": false,
+      "full_window": true
+    },
+    {
+      "minute": 3,
+      "stages": "login-20,login-30,ramp-login-30",
+      "profile": "member",
+      "category": "login",
+      "count": 1648,
+      "failed": 0,
+      "p95_ms": 1098,
+      "p99_ms": 1456,
+      "max_ms": 2118,
+      "p95_limit_ms": 2000,
+      "p95_breach": false,
+      "full_window": true
+    },
+    {
+      "minute": 4,
+      "stages": "login-30,login-40,ramp-login-40",
+      "profile": "member",
+      "category": "login",
+      "count": 2027,
+      "failed": 0,
+      "p95_ms": 3748,
+      "p99_ms": 4485,
+      "max_ms": 5034,
+      "p95_limit_ms": 2000,
+      "p95_breach": true,
+      "full_window": true
+    },
+    {
+      "minute": 5,
+      "stages": "login-40,recovery-login-5",
+      "profile": "member",
+      "category": "login",
+      "count": 1537,
+      "failed": 0,
+      "p95_ms": 5338,
+      "p99_ms": 5415,
+      "max_ms": 5906,
+      "p95_limit_ms": 2000,
+      "p95_breach": true,
+      "full_window": false
+    }
+  ],
+  "endpoints": [
+    {
+      "endpoint": "/api/member-auth/login",
+      "count": 6909,
+      "failed": 0,
+      "p95_ms": 5141,
+      "p99_ms": 5344,
+      "max_ms": 5906
+    }
+  ],
+  "financial": {
+    "attempted": 0,
+    "acknowledged": 0,
+    "committed": 0,
+    "duplicate_attempt_markers": 0,
+    "duplicate_result_markers": 0,
+    "acknowledged_missing_commit": [],
+    "committed_without_successful_response": [],
+    "attempts_without_result": [],
+    "unattributed_commits": [],
+    "journal_anomalies": [],
+    "strict_acknowledged_equals_committed": true,
+    "passed": true,
+    "snapshot_count": 12,
+    "fixture_checks_passed": true
+  },
+  "execution_valid": true,
+  "campaign_complete": true,
+  "last_passing_complete_hold": "login-30",
+  "absolute_capacity_ceiling_established": false,
+  "minute_breaches": [
+    {
+      "minute": 4,
+      "stages": "login-30,login-40,ramp-login-40",
+      "profile": "member",
+      "category": "login",
+      "count": 2027,
+      "failed": 0,
+      "p95_ms": 3748,
+      "p99_ms": 4485,
+      "max_ms": 5034,
+      "p95_limit_ms": 2000,
+      "p95_breach": true,
+      "full_window": true
+    }
+  ],
+  "telemetry_gaps": [
+    "Prisma connection-pool queue wait is not directly instrumented.",
+    "SQL query durations and API-process event-loop lag are not directly instrumented.",
+    "Server samples do not establish a causal latency breakdown.",
+    "Backups/daily jobs are paused for this campaign; backup overlap is not tested."
+  ],
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true
+  }
+}

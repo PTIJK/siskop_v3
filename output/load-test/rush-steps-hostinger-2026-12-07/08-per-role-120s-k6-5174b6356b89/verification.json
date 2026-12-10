@@ -1,0 +1,971 @@
+{
+  "run": "k6-5174b6356b89",
+  "commit": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+  "source": "vmi3303548",
+  "target": "srv2242978",
+  "customers": 1920,
+  "expected_customers": 1920,
+  "completed": 1811,
+  "attempted_writes": 1920,
+  "acknowledged": 1811,
+  "committed": 1811,
+  "ack_without_commit": 0,
+  "commit_without_ack": 0,
+  "journal_anomalies": 0,
+  "cash_and_batch_verified": 5,
+  "checks_after": true,
+  "dashboard_rounds": 46,
+  "dashboard_failed": 0,
+  "api_errors": [
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/withdraw",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/loans/:id/pay",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-5",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-4",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-3",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-7",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-1",
+      "role": "Teller",
+      "path": "/api/savings/:id/deposit",
+      "status": 500,
+      "code": "INTERNAL_ERROR"
+    }
+  ],
+  "workflow_failures": [],
+  "stop_reason": null,
+  "units_stopped": true,
+  "generator_samples": 44,
+  "production_containers_stable": true,
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "rush_accounts_disabled": true
+  },
+  "passed": false,
+  "closed_sessions": 8,
+  "verified_batches": 5,
+  "batch_journals_ok": 5,
+  "within_window": {
+    "Teller": 838,
+    "Kolektor": 933
+  },
+  "scheduled_tail_ms": {
+    "Teller": [
+      10374,
+      13324
+    ],
+    "Kolektor": [
+      9590,
+      13311
+    ]
+  },
+  "per_role": 8,
+  "seconds": 120,
+  "service_tails": {
+    "Teller": [
+      758,
+      5526
+    ],
+    "Kolektor": [
+      5221,
+      5640
+    ],
+    "Teller deposit": [
+      758,
+      5692
+    ],
+    "Teller withdraw": [
+      1556,
+      5156
+    ],
+    "Teller repayment": [
+      745,
+      5961
+    ],
+    "dashboard": [
+      3606,
+      3612
+    ],
+    "closed": [
+      364,
+      364
+    ],
+    "submitted": [
+      267,
+      267
+    ],
+    "verified": [
+      81,
+      81
+    ]
+  },
+  "operational_pass": false,
+  "target_p95_cpu_pct_2vcpu": {
+    "api": 57.57,
+    "postgres": 17.69
+  },
+  "target_p95_runtime_lock_waiters": 2,
+  "generator_p95_cores": 0.41,
+  "generator_min_available_gib": 7.48
+}

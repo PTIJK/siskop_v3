@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
+import { Prisma } from "@prisma/client";
 import { db } from "../src/lib/db.js";
 import { classifyKsp } from "../src/lib/regulatory-config.js";
 import { app, createMemberAs, postEquity, setupTenant } from "./helpers.js";
@@ -155,6 +156,72 @@ describe("GET /api/dashboard/loan-quality", () => {
     const excluded = await list(otherUnit.id);
     expect(excluded.body.data).toEqual([]);
     expect(excluded.body.meta.total).toBe(0);
+  });
+
+  it("reconciles all five KOL buckets with the filtered active loan list", async () => {
+    const admin = await setupTenant();
+    const { tenantId } = admin.user;
+    const pokok = await savingConfig(admin.accessToken, "POKOK");
+    const config = await loanConfig(admin.accessToken);
+    const member = await memberWithPokok(admin.accessToken, pokok);
+    const categories = ["LANCAR", "DALAM_PERHATIAN", "KURANG_LANCAR", "DIRAGUKAN", "MACET"] as const;
+    const activeIds = new Map<string, string[]>();
+    for (const [index, kol] of categories.entries()) {
+      const id = await loanWith(admin, member.id, config, { principal: 1_200_000, remaining: 1_300_000, kol });
+      activeIds.set(kol, [id]);
+      // Distinct partial principal payments make the expected balance different in each bucket.
+      const allocation = await db.loanInstallment.updateMany({
+        where: { tenantId, loanId: id, seq: 1 },
+        data: { principalPaid: (index + 1) * 10_000 }
+      });
+      expect(allocation.count).toBe(1);
+    }
+    const secondMacetId = await loanWith(admin, member.id, config, { principal: 1_200_000, remaining: 1_300_000, kol: "MACET" });
+    const macetIds = activeIds.get("MACET")!;
+    macetIds.push(secondMacetId);
+    macetIds.sort().reverse();
+    await db.loan.updateMany({
+      where: { tenantId, id: { in: macetIds } },
+      data: { createdAt: new Date("2026-01-01T00:00:00Z") }
+    });
+    const inactiveId = await loanWith(admin, member.id, config, { principal: 1_200_000, remaining: 0, kol: "MACET" });
+    await db.loan.update({ where: { id: inactiveId, tenantId }, data: { status: "COMPLETED" } });
+    const { unitId } = await db.loan.findUniqueOrThrow({ where: { id: inactiveId, tenantId } });
+    const emptyUnit = await db.cooperativeUnit.create({ data: { tenantId, name: "Unit kosong", type: "KSP" } });
+    const loans = (path = "") => request(app()).get(`/api/loans${path}`).auth(admin.accessToken, { type: "bearer" });
+
+    for (const scope of [undefined, unitId, emptyUnit.id]) {
+      const unit = scope ? { unitId: scope } : {};
+      const dashboard = await get(admin.accessToken, "/loan-quality", unit).expect(200);
+      const buckets = dashboard.body.data.byKol as { category: string; count: number; outstanding: string }[];
+      expect(buckets.map(bucket => bucket.category)).toEqual(categories);
+      let portfolioPrincipal = new Prisma.Decimal(0);
+
+      for (const bucket of buckets) {
+        const expectedIds = scope === emptyUnit.id ? [] : activeIds.get(bucket.category);
+        const items: { id: string }[] = [];
+        // A one-row page puts the tied MACET timestamps on either side of a page boundary.
+        for (let page = 1; ; page++) {
+          const list = await loans().query({ ...unit, status: "ACTIVE", kolCategory: bucket.category, page, limit: 1 }).expect(200);
+          expect(list.body.meta.total, bucket.category).toBe(bucket.count);
+          items.push(...list.body.data);
+          if (page >= bucket.count) break;
+        }
+        expect(items.map(item => item.id), bucket.category).toEqual(expectedIds);
+        expect(bucket.count, bucket.category).toBe(items.length);
+
+        let principal = new Prisma.Decimal(0);
+        for (const { id } of items) {
+          const detail = await loans(`/${id}`).expect(200);
+          const installments = detail.body.data.installments as { principalDue: string; principalPaid: string }[];
+          expect(installments.length).toBeGreaterThan(0);
+          for (const row of installments) principal = principal.plus(row.principalDue).minus(row.principalPaid);
+        }
+        expect(new Prisma.Decimal(bucket.outstanding).equals(principal), bucket.category).toBe(true);
+        portfolioPrincipal = portfolioPrincipal.plus(principal);
+      }
+      expect(new Prisma.Decimal(dashboard.body.data.totalOutstanding).equals(portfolioPrincipal)).toBe(true);
+    }
   });
 
   it("returns null ratios when there is nothing to divide by", async () => {

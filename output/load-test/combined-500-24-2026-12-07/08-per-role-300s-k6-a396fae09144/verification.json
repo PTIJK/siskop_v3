@@ -1,0 +1,491 @@
+{
+  "run": "k6-a396fae09144",
+  "commit": "96f37faf02bce3d70e89dc7e5deac071c9f6648a",
+  "source": "vmi3303548",
+  "target": "srv2242978",
+  "customers": 391,
+  "expected_customers": 4800,
+  "completed": 336,
+  "attempted_writes": 406,
+  "acknowledged": 336,
+  "committed": 349,
+  "ack_without_commit": 0,
+  "commit_without_ack": 13,
+  "journal_anomalies": 0,
+  "cash_and_batch_verified": 0,
+  "checks_after": true,
+  "dashboard_rounds": 8,
+  "dashboard_failed": 0,
+  "api_errors": [
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Kolektor",
+      "path": "/api/collections/batches",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-6",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    }
+  ],
+  "workflow_failures": [],
+  "stop_reason": "production_kernel_pressure",
+  "units_stopped": true,
+  "generator_samples": 9,
+  "production_containers_stable": true,
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "rush_accounts_disabled": true
+  },
+  "passed": false,
+  "closed_sessions": 0,
+  "verified_batches": 0,
+  "batch_journals_ok": 0,
+  "within_window": {
+    "Teller": 168,
+    "Kolektor": 168
+  },
+  "scheduled_tail_ms": {
+    "Teller": [
+      4198,
+      4921
+    ],
+    "Kolektor": [
+      4287,
+      4931
+    ]
+  },
+  "per_role": 8,
+  "seconds": 300,
+  "service_tails": {
+    "Teller": [
+      1380,
+      1663
+    ],
+    "Kolektor": [
+      959,
+      1001
+    ],
+    "Teller deposit": [
+      1389,
+      1404
+    ],
+    "Teller withdraw": [
+      1503,
+      1663
+    ],
+    "Teller repayment": [
+      1288,
+      3473
+    ],
+    "dashboard": [
+      4501,
+      4501
+    ],
+    "closed": [
+      null,
+      null
+    ],
+    "submitted": [
+      null,
+      null
+    ],
+    "verified": [
+      null,
+      null
+    ]
+  },
+  "operational_pass": false,
+  "target_p95_cpu_pct_2vcpu": {
+    "api": 57.31,
+    "postgres": 42.23
+  },
+  "target_p95_runtime_lock_waiters": 0,
+  "generator_p95_cores": 1.97,
+  "generator_min_available_gib": 5.67
+}

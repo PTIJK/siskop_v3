@@ -1,0 +1,9 @@
+coop,teller_tx,opening,teller_client,teller_expected,teller_counted,teller_variance,collector_tx,collector_client,batch_expected,batch_received,batch_variance,batch_status,links_verified,cash_ok,batch_ok,batch_journal_ok
+unit-0,21,100000.0,107000,108000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-1,21,100000.0,107000,107000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-2,21,100000.0,107000,107000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-3,21,100000.0,107000,108000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-4,21,100000.0,107000,107000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-5,21,100000.0,107000,108000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-6,21,100000.0,107000,108000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False
+unit-7,21,100000.0,107000,108000.0,,,21,21000,22000.0,,,OPEN,False,False,False,False

@@ -29,7 +29,10 @@ async function removeArchiveFixture() {
 }
 
 beforeEach(removeArchiveFixture);
-afterAll(removeArchiveFixture);
+afterAll(async () => {
+  await removeArchiveFixture();
+  await db.tenant.deleteMany({});
+});
 
 it("requires platform admin and handles a database without the archive", async () => {
   expect((await request(app()).get(path)).status).toBe(401);

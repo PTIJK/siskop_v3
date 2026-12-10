@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { KtpDocument, useKtpPreview } from "./ktp-preview";
 import { useQueryClient } from "@tanstack/react-query";
+import { SUBSCRIPTION_KEY } from "@/hooks/useEntitlements";
 import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -117,6 +118,7 @@ export function MemberFormPage() {
         toast({ title: "Data anggota berhasil diperbarui" });
       } else {
         const created = await apiPost<Member>("/members", payload);
+        void client.invalidateQueries({ queryKey: SUBSCRIPTION_KEY });
         memberId = created.id;
         toast({ title: "Anggota berhasil ditambahkan" });
       }

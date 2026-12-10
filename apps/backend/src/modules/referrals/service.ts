@@ -13,23 +13,46 @@ export const money = (d: Prisma.Decimal | null | undefined) => (d ?? new Prisma.
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
 
-type ReferralWithTenant = Prisma.TenantReferralGetPayload<{ include: { tenant: { select: { id: true; name: true; slug: true; isActive: true } } } }>;
+export const REFERRAL_TENANT_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  isActive: true,
+  cooperativeType: true,
+  address: true,
+  deactivatedAt: true,
+  deactivationReason: true,
+  _count: { select: { members: true } }
+} as const;
+
+type ReferralWithTenant = Prisma.TenantReferralGetPayload<{ include: { tenant: { select: typeof REFERRAL_TENANT_SELECT } } }>;
 type CommissionWithRefs = Prisma.ReferralCommissionGetPayload<{
   include: { tenant: { select: { id: true; name: true } }; invoice: { select: { id: true; number: true; type: true } } };
 }>;
 
-export const REFERRAL_TENANT_SELECT = { id: true, name: true, slug: true, isActive: true } as const;
-
 export function toReferralRow(r: ReferralWithTenant): TenantReferralRow {
   return {
     id: r.id,
-    tenant: r.tenant,
+    tenant: {
+      id: r.tenant.id,
+      name: r.tenant.name,
+      slug: r.tenant.slug,
+      isActive: r.tenant.isActive,
+      cooperativeType: r.tenant.cooperativeType,
+      memberCount: r.tenant._count.members,
+      address: r.tenant.address,
+      deactivatedAt: iso(r.tenant.deactivatedAt),
+      deactivationReason: r.tenant.deactivationReason
+    },
     codeUsed: r.codeUsed,
     rate: r.rate.toFixed(4),
     months: r.months,
     attributedAt: r.attributedAt.toISOString(),
     windowEndsAt: r.windowEndsAt.toISOString(),
     source: r.source,
+    pipelineStage: r.tenant.isActive ? "ACTIVE" : r.tenant.deactivatedAt || r.pipelineStage === "ACTIVE" ? "INACTIVE" : r.pipelineStage,
+    contactName: r.contactName,
+    contactPhone: r.contactPhone,
     flaggedSelfReferral: r.flaggedSelfReferral
   };
 }
@@ -151,7 +174,7 @@ export async function getPartner(id: string): Promise<ReferralPartnerDetail> {
     db.referralPartner.findUnique({
       where: { id },
       include: {
-        referrals: { include: { tenant: { select: { id: true, name: true, slug: true, isActive: true } } }, orderBy: { attributedAt: "desc" } },
+        referrals: { include: { tenant: { select: REFERRAL_TENANT_SELECT } }, orderBy: { attributedAt: "desc" } },
         commissions: {
           include: { tenant: { select: { id: true, name: true } }, invoice: { select: { id: true, number: true, type: true } } },
           orderBy: { accruedAt: "desc" }

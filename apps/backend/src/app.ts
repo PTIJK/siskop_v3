@@ -113,7 +113,7 @@ export function createApp(): Express {
     res.set("Cache-Control", "private, no-store");
     res.json({ success: true, data: req.workspace ?? null, meta: res.locals.meta });
   });
-  // Pricing V2: payment standing and package features for every tenant route below (off by default).
+  // Payment standing and package features apply to every tenant route below.
   app.use("/api", tenantEnforcement());
   app.use("/api/tenant-domain", tenantDomainRoutes());
   app.use("/api/tenant-access", tenantAccessRoutes());

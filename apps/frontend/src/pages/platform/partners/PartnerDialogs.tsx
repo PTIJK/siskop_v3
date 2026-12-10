@@ -160,17 +160,19 @@ function TermsDialog({
   success,
   onClose,
   onSaved,
-  requireBoth
+  requireBoth,
+  extra
 }: {
   title: string;
   description: string;
   initial: TermsForm;
-  build: (form: TermsForm) => ReturnType<typeof termsChangeBody> | ReturnType<typeof settingsBody>;
+  build: (form: TermsForm) => { ok: true; body: unknown } | { ok: false; problem: string };
   submit: (body: never) => Promise<unknown>;
   success: string;
   onClose: () => void;
   onSaved: () => void;
   requireBoth?: boolean;
+  extra?: React.ReactNode;
 }) {
   const { toast } = useToast();
   const [form, setForm] = useState(initial);
@@ -212,6 +214,7 @@ function TermsDialog({
             <Input id="t-reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </Row>
         </div>
+        {extra}
         {error && <FormError error={error} />}
         <div className="flex justify-end gap-3">
           <Button variant="outline" onClick={onClose} disabled={busy}>
@@ -241,8 +244,151 @@ export function ReferralTermsDialog({ referral, onClose, onSaved }: { referral: 
   );
 }
 
+export function MarketingAssetsDialog({ onClose }: { onClose: () => void }) {
+  const { toast } = useToast();
+  const list = useQuery({
+    queryKey: ["platform", "marketing-assets"],
+    queryFn: () => apiFetch<{ id: string; title: string; category: string; url: string; sortOrder: number }[]>("/platform/partners/marketing-assets")
+  });
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Brosur");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function add() {
+    if (!title.trim() || !url.trim()) return setError("Judul dan link Google Drive wajib diisi.");
+    setBusy(true);
+    setError("");
+    try {
+      await apiPost("/platform/partners/marketing-assets", { title: title.trim(), category, url: url.trim() });
+      setTitle("");
+      setUrl("");
+      toast({ title: "Bahan promosi ditambahkan" });
+      await list.refetch();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function move(index: number, delta: -1 | 1) {
+    const items = list.data ?? [];
+    const target = index + delta;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item!);
+    setBusy(true);
+    try {
+      await apiPut("/platform/partners/marketing-assets/reorder", { ids: next.map((x) => x.id) });
+      await list.refetch();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    setBusy(true);
+    try {
+      await apiFetch(`/platform/partners/marketing-assets/${id}`, { method: "DELETE" });
+      toast({ title: "Bahan promosi dihapus" });
+      await list.refetch();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const items = list.data ?? [];
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Kelola Bahan Promosi Mitra</DialogTitle>
+          <DialogDescription>Tambahkan link Google Drive dan atur urutan tampilnya di portal mitra.</DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-3 rounded-lg border p-3.5 sm:grid-cols-12">
+          <div className="space-y-1 sm:col-span-5">
+            <Label htmlFor="ma-title">Judul</Label>
+            <Input id="ma-title" placeholder="Brosur NexKop 2026" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="space-y-1 sm:col-span-3">
+            <Label htmlFor="ma-cat">Kategori</Label>
+            <select
+              id="ma-cat"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm"
+            >
+              <option value="Brosur">Brosur</option>
+              <option value="Presentasi">Presentasi</option>
+              <option value="Banner">Banner</option>
+              <option value="Video">Video</option>
+              <option value="Dokumen">Dokumen</option>
+            </select>
+          </div>
+          <div className="space-y-1 sm:col-span-4">
+            <Label htmlFor="ma-url">Link Google Drive</Label>
+            <Input id="ma-url" type="url" placeholder="https://drive.google.com/..." value={url} onChange={(e) => setUrl(e.target.value)} />
+          </div>
+          <div className="flex justify-end sm:col-span-12">
+            <Button size="sm" disabled={busy} onClick={() => void add()}>
+              Tambah bahan
+            </Button>
+          </div>
+        </div>
+
+        {error && <FormError error={error} />}
+
+        <div className="max-h-72 space-y-2 overflow-y-auto">
+          {list.isPending ? (
+            <p className="text-sm text-muted-foreground">Memuat…</p>
+          ) : items.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Belum ada bahan promosi.</p>
+          ) : (
+            items.map((item, idx) => (
+              <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{item.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.category} · {item.url}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button size="sm" variant="outline" disabled={busy || idx === 0} onClick={() => void move(idx, -1)}>
+                    ↑
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={busy || idx === items.length - 1} onClick={() => void move(idx, 1)}>
+                    ↓
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void remove(item.id)}>
+                    Hapus
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ReferralSettingsDialog({ onClose }: { onClose: () => void }) {
-  const settings = useQuery({ queryKey: ["platform", "referral-settings"], queryFn: () => apiFetch<{ defaultRate: string; defaultMonths: number }>("/platform/referral-settings") });
+  const settings = useQuery({
+    queryKey: ["platform", "referral-settings"],
+    queryFn: () =>
+      apiFetch<{ defaultRate: string; defaultMonths: number; promoDriveFolderId?: string | null }>(
+        "/platform/referral-settings"
+      )
+  });
+  const [driveFolder, setDriveFolder] = useState<string | null>(null);
   if (!settings.data) {
     return (
       <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -255,17 +401,36 @@ export function ReferralSettingsDialog({ onClose }: { onClose: () => void }) {
       </Dialog>
     );
   }
+  const currentDrive = driveFolder ?? settings.data.promoDriveFolderId ?? "";
   return (
     <TermsDialog
       title="Pengaturan program"
       description={`Standar saat ini ${percent(settings.data.defaultRate)} selama ${settings.data.defaultMonths} bulan. Hanya mengisi otomatis mitra baru; mitra dan rujukan yang ada tidak berubah.`}
       initial={{ ratePercent: String(Number((Number(settings.data.defaultRate) * 100).toFixed(2))), months: String(settings.data.defaultMonths), reason: "" }}
-      build={settingsBody}
+      build={(form) => {
+        const res = settingsBody(form);
+        if (!res.ok) return res;
+        return { ok: true, body: { ...res.body, promoDriveFolderId: currentDrive.trim() || null } };
+      }}
       submit={(body) => apiPut("/platform/referral-settings", body)}
       success="Pengaturan program disimpan"
       onClose={onClose}
       onSaved={() => undefined}
       requireBoth
+      extra={
+        <div className="space-y-1">
+          <Label htmlFor="promo-drive-folder">Folder Bahan Promosi (Google Drive ID / URL)</Label>
+          <Input
+            id="promo-drive-folder"
+            placeholder="Tempel URL atau ID folder Google Drive"
+            value={currentDrive}
+            onChange={(e) => setDriveFolder(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Folder ini ditampilkan di tab Bahan Promosi pada seluruh portal mitra.
+          </p>
+        </div>
+      }
     />
   );
 }

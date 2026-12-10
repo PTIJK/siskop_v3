@@ -4,16 +4,17 @@ import { contrastRatio, type Rgb } from "./brand";
 
 /** Reads the real design tokens out of index.css so the audit cannot drift from what ships. */
 const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+const memberCss = readFileSync(new URL("../../../mobile/src/index.css", import.meta.url), "utf8");
 
-function block(selector: string): string {
-  const start = css.indexOf(`${selector} {`);
+function block(selector: string, source: string): string {
+  const start = source.indexOf(`${selector} {`);
   if (start < 0) throw new Error(`missing ${selector} in index.css`);
-  return css.slice(start, css.indexOf("}", start));
+  return source.slice(start, source.indexOf("}", start));
 }
 
-function tokens(selector: string): Record<string, [number, number, number]> {
+function tokens(selector: string, source = css): Record<string, [number, number, number]> {
   const out: Record<string, [number, number, number]> = {};
-  for (const m of block(selector).matchAll(/--([a-z0-9-]+):\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/g)) {
+  for (const m of block(selector, source).matchAll(/--([a-z0-9-]+):\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/g)) {
     out[m[1] as string] = [Number(m[2]), Number(m[3]), Number(m[4])];
   }
   return out;
@@ -34,6 +35,18 @@ function blend(fg: Rgb, bg: Rgb, alpha: number): Rgb {
 }
 
 const THEMES = { terang: tokens(":root"), gelap: tokens(".dark") } as const;
+
+describe("member dark theme", () => {
+  const t = tokens(".dark", memberCss);
+  it.each(["foreground", "muted-foreground", "success", "warning", "destructive", "info"])("%s stays readable on cards", (name) => {
+    expect(contrastRatio(hslToRgb(t[name]!), hslToRgb(t.card!))).toBeGreaterThanOrEqual(4.5);
+  });
+  it("keeps input boundaries and focus visible", () => {
+    for (const name of ["input", "ring"]) {
+      expect(contrastRatio(hslToRgb(t[name]!), hslToRgb(t.card!))).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
 
 // design.md §2.3: normal text 4.5:1, large text and UI components 3:1.
 const TEXT_PAIRS: [string, string][] = [

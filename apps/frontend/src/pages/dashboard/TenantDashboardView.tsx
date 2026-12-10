@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import {
   Area,
   AreaChart,
@@ -89,6 +90,7 @@ export interface TenantDashboardViewProps {
   growth: GrowthPoint[];
   suggestions: Suggestion[];
   canSeeLoans: boolean;
+  unitId?: string;
 }
 
 export function TenantDashboardView({
@@ -101,7 +103,8 @@ export function TenantDashboardView({
   pasar,
   growth,
   suggestions,
-  canSeeLoans
+  canSeeLoans,
+  unitId
 }: TenantDashboardViewProps) {
   const [cashTab, setCashTab] = useState<CashTab>("loans");
   const [months, setMonths] = useState<WindowMonths>(6);
@@ -249,7 +252,7 @@ export function TenantDashboardView({
                   {kolRows.map((row) => {
                     const isMacet = row.category === "MACET";
                     return (
-                      <TableRow key={row.category} className={isMacet && row.count > 0 ? "bg-destructive/5" : undefined}>
+                      <TableRow key={row.category} className={cn("relative h-11", canSeeLoans && "cursor-pointer focus-within:bg-muted/50", isMacet && row.count > 0 && "bg-destructive/5")}>
                         <TableCell className="py-1.5 text-xs font-medium">
                           <span className="inline-flex items-center gap-2">
                             <span
@@ -258,7 +261,10 @@ export function TenantDashboardView({
                               aria-hidden="true"
                             />
                             <span className={isMacet && row.count > 0 ? "font-bold text-destructive" : undefined}>
-                              {kolText(row.category)}
+                              {canSeeLoans ? <Link
+                                to={`/loans?kolCategory=${row.category}&status=ACTIVE${unitId ? `&unitId=${encodeURIComponent(unitId)}` : ""}`}
+                                className="after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:ring-2 after:focus-visible:ring-ring"
+                              >{kolText(row.category)}</Link> : kolText(row.category)}
                             </span>
                           </span>
                         </TableCell>

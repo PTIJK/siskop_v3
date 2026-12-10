@@ -1,0 +1,38 @@
+[
+  {
+    "folder": "08-per-role-120s-k6-5174b6356b89",
+    "per_role": 8,
+    "seconds": 120,
+    "passed": false
+  },
+  {
+    "folder": "04-per-role-300s-k6-23cfd1baca81",
+    "per_role": 4,
+    "seconds": 300,
+    "passed": true
+  },
+  {
+    "folder": "06-per-role-120s-k6-e5dce7455697",
+    "per_role": 6,
+    "seconds": 120,
+    "passed": false
+  },
+  {
+    "folder": "06-per-role-120s-k6-eb6d3e8f1409",
+    "per_role": 6,
+    "seconds": 120,
+    "passed": false
+  },
+  {
+    "folder": "05-per-role-120s-k6-01c8d2029d22",
+    "per_role": 5,
+    "seconds": 120,
+    "passed": true
+  },
+  {
+    "folder": "05-per-role-300s-k6-22adff5a3ed0",
+    "per_role": 5,
+    "seconds": 300,
+    "passed": true
+  }
+]

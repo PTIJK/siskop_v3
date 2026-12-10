@@ -386,6 +386,7 @@ model PricingSetting {
   // Prefilled on a new referral partner; existing partners and referrals keep their own.
   referralDefaultRate            Decimal        @default(0.2) @db.Decimal(5, 4)
   referralDefaultMonths          Int            @default(12)
+  referralPromoDriveFolderId     String?
   updatedAt                      DateTime       @updatedAt
 }
 
@@ -552,20 +553,34 @@ model ReferralPartner {
 
 // One partner per tenant. Rate and months are snapshotted here so a later
 // change to the partner's rate never rewrites a deal already signed.
+enum ReferralPipelineStage {
+  PENDING_CMO
+  DEAL_CONTRACT
+  WAITING_PAYMENT
+  VERIFYING_PAYMENT
+  ACTIVE
+  INACTIVE
+}
+
 model TenantReferral {
-  id                  String               @id @default(cuid())
-  tenantId            String               @unique
-  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id                  String                @id @default(cuid())
+  tenantId            String                @unique
+  tenant              Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   partnerId           String
-  partner             ReferralPartner      @relation(fields: [partnerId], references: [id])
+  partner             ReferralPartner       @relation(fields: [partnerId], references: [id])
   codeUsed            String
-  rate                Decimal              @db.Decimal(5, 4)
+  rate                Decimal               @db.Decimal(5, 4)
   months              Int
   attributedAt        DateTime
   // Invoices paid before this instant earn commission.
   windowEndsAt        DateTime
   source              TenantReferralSource
-  flaggedSelfReferral Boolean              @default(false)
+  pipelineStage       ReferralPipelineStage @default(PENDING_CMO)
+  contactName         String?
+  contactPhone        String?
+  contactEmail        String?
+  contactNik          String?
+  flaggedSelfReferral Boolean               @default(false)
   createdById         String?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
@@ -573,6 +588,18 @@ model TenantReferral {
   commissions ReferralCommission[]
 
   @@index([partnerId])
+}
+
+model PartnerMarketingAsset {
+  id        String   @id @default(cuid())
+  title     String
+  category  String   @default("Brosur")
+  url       String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
 }
 
 // At most one commission per invoice. Restrict deletes: a tenant whose
@@ -802,6 +829,8 @@ model Tenant {
   referral                   TenantReferral?
   referralCommissions        ReferralCommission[]
   isActive                   Boolean              @default(true)
+  deactivatedAt              DateTime?
+  deactivationReason         String?
   nextBillingDate            DateTime?
   billingReminder30SentAt    DateTime?
   billingReminder7SentAt     DateTime?

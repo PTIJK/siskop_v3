@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SISKOP Mission Control</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>SISKOP <span>/ Engineering</span></strong
+      ><span id="connection" role="status">Connecting…</span>
+    </header>
+    <main>
+      <h1>Mission Control</h1>
+      <p id="project">Reading local Codex sessions…</p>
+      <section aria-labelledby="team-title" class="team">
+        <h2 id="team-title">Engineering team</h2>
+        <p id="brief">Loading assignments…</p>
+        <section class="office" aria-labelledby="office-title">
+          <div class="office-heading">
+            <h3 id="office-title">Agent office</h3>
+            <p id="working" role="status">Connecting to the team…</p>
+          </div>
+          <p id="attention" role="status"></p>
+          <div class="office-stage">
+            <div id="floor" class="office-floor">
+              <div class="room work-room" aria-hidden="true">Work floor</div>
+              <div class="room lounge" aria-hidden="true">Lounge</div>
+              <div class="room help-desk" aria-hidden="true">Help desk</div>
+              <div id="stations" aria-hidden="true"></div>
+              <div id="characters" aria-label="Agent characters"></div>
+            </div>
+          </div>
+          <div id="office-inspector" hidden>
+            <strong id="office-agent"></strong>
+            <p id="office-task"></p>
+            <a id="office-handoff" hidden>Read handoff</a>
+          </div>
+        </section>
+        <div
+          class="team-scroll"
+          tabindex="0"
+          aria-label="Engineering assignments"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Agent</th>
+                <th>Task</th>
+                <th>Depends on</th>
+                <th>Deliverable</th>
+              </tr>
+            </thead>
+            <tbody id="assignments"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="metrics" aria-label="Workspace totals">
+        <div>Tracked chats<strong id="count">…</strong></div>
+        <div>Last seen running<strong id="running">…</strong></div>
+        <div>Indexed tokens<strong id="total">…</strong></div>
+      </section>
+      <div class="workspace">
+        <section>
+          <div class="heading">
+            <h2>Chat activity</h2>
+            <label
+              >Status
+              <select id="filter">
+                <option>All</option>
+                <option>Running</option>
+                <option>Completed</option>
+                <option>Interrupted</option>
+                <option>Unknown</option>
+              </select></label
+            >
+          </div>
+          <div id="fleet"></div>
+        </section>
+        <section id="detail" aria-label="Selected chat">
+          <h2>Session details</h2>
+          <p>Select a chat to inspect its activity.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

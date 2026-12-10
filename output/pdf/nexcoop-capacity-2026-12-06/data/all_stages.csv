@@ -1,0 +1,23 @@
+label,staff,members,planned_seconds,requests,failed,passed,classification,note
+target-base,39,325,90,8220,0,False,excluded from capacity ceiling,Bootstrap logins overlapped measurement
+target-cloud-base,39,325,120,12547,0,True,external primary,
+target-cloud-peak,65,650,120,23661,0,False,external primary,
+target-cloud-soak,39,260,900,77962,0,True,external primary,
+target-origin-diagnostic,39,325,90,9360,19,False,excluded from capacity ceiling,"Concurrent public target-warm-soak at 13 staff and 130 member sessions, sharing some synthetic identities; diagnostic only."
+target-soak,13,130,600,10995,0,False,excluded from capacity ceiling,Operator interrupted this run to correct synchronization and renew mail suppression
+target-warm-base,39,325,120,10597,0,False,local public diagnostic,
+target-warm-soak,13,130,900,38165,0,True,local public diagnostic,
+fixed-journey-10,,,90,4689,0,True,local public isolated workload,
+fixed-login-10,,,60,600,0,True,local public isolated workload,
+fixed-login-20,,,60,1200,0,True,local public isolated workload,
+fixed-login-30,,,60,1800,0,True,local public isolated workload,
+fixed-login-40,,,60,2239,0,False,local public isolated workload,
+fixed-members-1000,,1000,90,24577,0,True,local public isolated workload,
+fixed-members-2000-origin,,2000,60,9595,8556,False,excluded: tunnel failure,The local SSH tunnel terminated with poll: Invalid argument; this run does not establish a VPS limit.
+fixed-members-2000-proxy,,2000,90,8482,534,False,local public isolated workload,
+fixed-members-2000,,2000,90,17959,785,False,local public isolated workload,
+fixed-members-250,,250,90,6271,0,True,local public isolated workload,
+fixed-members-500,,500,90,12595,0,True,local public isolated workload,
+fixed-staff-10,10,,90,464,0,True,local public isolated workload,
+fixed-staff-25,25,,90,1144,0,True,local public isolated workload,
+fixed-staff-50,50,,90,2089,0,False,local public isolated workload,

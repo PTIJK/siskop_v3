@@ -8,7 +8,7 @@ External partners (agents, consultants, ex-Dinas Koperasi staff) recommend SISKO
 
 - Default: **20% for 12 months**. Both numbers can be changed per partner and per referred koperasi.
 - The commission base is the invoice **subtotal, before PPN and without the support fee**, of every **paid** invoice (registration, renewal, add-on). **The support fee never earns commission** (decided 2026-11-05).
-- Partners have no login. They are records only, and everything is visible to platform admins only. Nothing about partners is exposed through tenant screens or tenant APIs.
+- Approved partners can sign in at `/mitra/login` and view their own referral code, koperasi, commissions and payouts at `/mitra/dashboard`. Administrative edits remain restricted to platform admins.
 - Commission is paid by manual bank transfer, tracked as a payout batch.
 
 ## Rules that are easy to get wrong
@@ -37,6 +37,14 @@ External partners (agents, consultants, ex-Dinas Koperasi staff) recommend SISKO
 | Dashboard | `/platform/dashboard` | "Program mitra referral" card and a warning when applications are waiting |
 
 Public pages: `/mitra` (program page) and `/mitra/daftar` (application form). Footer link "Jadi mitra".
+
+### Partner portal access
+
+The existing application and approval flow is unchanged. After approval, partners sign in with a verified Firebase email matching exactly one ACTIVE `ReferralPartner` record. Google sign-in is supported. For email/password, the login page has an explicit create-account / verify-email action, using the email supplied on the partner application. It does not submit another application. Existing Firebase users can use password recovery or resend verification.
+
+The portal uses a separate httpOnly, eight-hour cookie scoped to `/api/partners`, with its own JWT audience and Firebase revocation checks. Each request checks that the partner is still active and its email still matches. Suspension, deletion, or an email change removes access. Ambiguous active records fail closed. Firebase Hosting translates this cookie through the existing `__session` adapter.
+
+`POST /api/partners/login`, `GET /api/partners/me`, and `POST /api/partners/logout` run on the central site. `/me` derives the partner from its verified session, never a client-supplied partner ID, and returns only portal fields; identity documents and internal admin notes are excluded. No table or migration is added. The portal's registration link reuses `/register?ref=CODE`; the koperasi administrator completes the existing registration with their own account. Sales follow-up and CFO verification are outside this portal.
 
 ## Day-to-day
 

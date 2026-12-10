@@ -1,0 +1,8 @@
+[
+  {
+    "folder": "08-per-role-300s-k6-a74f96d71f35",
+    "per_role": 8,
+    "seconds": 300,
+    "passed": true
+  }
+]

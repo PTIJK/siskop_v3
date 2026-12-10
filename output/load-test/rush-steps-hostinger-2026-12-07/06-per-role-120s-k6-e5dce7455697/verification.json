@@ -1,0 +1,120 @@
+{
+  "run": "k6-e5dce7455697",
+  "commit": "1b10613ac18364a5b3d1501df3bd41dfa582f935",
+  "source": "vmi3303548",
+  "target": "srv2242978",
+  "customers": 266,
+  "expected_customers": 1440,
+  "completed": 264,
+  "attempted_writes": 266,
+  "acknowledged": 264,
+  "committed": 264,
+  "ack_without_commit": 0,
+  "commit_without_ack": 0,
+  "journal_anomalies": 0,
+  "cash_and_batch_verified": 0,
+  "checks_after": true,
+  "dashboard_rounds": 6,
+  "dashboard_failed": 0,
+  "api_errors": [
+    {
+      "event": "api_error",
+      "slug": "unit-2",
+      "role": "Kolektor",
+      "path": "/api/collections/loan-payment",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/by-member",
+      "status": 0
+    },
+    {
+      "event": "api_error",
+      "slug": "unit-0",
+      "role": "Teller",
+      "path": "/api/savings/by-member",
+      "status": 0
+    }
+  ],
+  "workflow_failures": [],
+  "stop_reason": "production_container_state_changed",
+  "units_stopped": true,
+  "generator_samples": 9,
+  "production_containers_stable": false,
+  "cleanup": {
+    "mail_restored": true,
+    "generator_stopped": true,
+    "generator_files_removed": true,
+    "maintenance_restored": true,
+    "rush_accounts_disabled": true
+  },
+  "passed": false,
+  "closed_sessions": 0,
+  "verified_batches": 0,
+  "batch_journals_ok": 0,
+  "within_window": {
+    "Teller": 132,
+    "Kolektor": 132
+  },
+  "scheduled_tail_ms": {
+    "Teller": [
+      1353,
+      1405
+    ],
+    "Kolektor": [
+      1223,
+      1236
+    ]
+  },
+  "per_role": 6,
+  "seconds": 120,
+  "service_tails": {
+    "Teller": [
+      561,
+      1196
+    ],
+    "Kolektor": [
+      469,
+      725
+    ],
+    "Teller deposit": [
+      681,
+      1196
+    ],
+    "Teller withdraw": [
+      464,
+      1411
+    ],
+    "Teller repayment": [
+      515,
+      663
+    ],
+    "dashboard": [
+      1110,
+      1110
+    ],
+    "closed": [
+      null,
+      null
+    ],
+    "submitted": [
+      null,
+      null
+    ],
+    "verified": [
+      null,
+      null
+    ]
+  },
+  "operational_pass": false,
+  "target_p95_cpu_pct_2vcpu": {
+    "api": 15.57,
+    "postgres": 4.28
+  },
+  "target_p95_runtime_lock_waiters": 0,
+  "generator_p95_cores": 0.23,
+  "generator_min_available_gib": 7.47
+}

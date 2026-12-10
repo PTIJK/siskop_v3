@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+for tool in iptables ip6tables; do
+    if "$tool" -w -nL DOCKER-USER >/dev/null 2>&1; then
+        "$tool" -w -C DOCKER-USER -i eth0 -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP 2>/dev/null ||
+            "$tool" -w -I DOCKER-USER 1 -i eth0 -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP
+    fi
+done

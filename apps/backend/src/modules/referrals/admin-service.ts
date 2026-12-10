@@ -244,9 +244,14 @@ export async function updateTenantReferral(actorId: string, id: string, input: u
   return toReferralRow(row);
 }
 
-const settingsOf = (s: { referralDefaultRate: Prisma.Decimal; referralDefaultMonths: number }): ReferralSettings => ({
+const settingsOf = (s: {
+  referralDefaultRate: Prisma.Decimal;
+  referralDefaultMonths: number;
+  referralPromoDriveFolderId: string | null;
+}): ReferralSettings => ({
   defaultRate: s.referralDefaultRate.toFixed(4),
-  defaultMonths: s.referralDefaultMonths
+  defaultMonths: s.referralDefaultMonths,
+  promoDriveFolderId: s.referralPromoDriveFolderId
 });
 
 export async function getReferralSettings(): Promise<ReferralSettings> {
@@ -255,20 +260,33 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
 
 /** Prefills new partners only; existing partners and referrals keep their own terms. */
 export async function updateReferralSettings(actorId: string, input: unknown): Promise<ReferralSettings> {
-  const { defaultRate, defaultMonths, reason } = referralSettingsSchema.parse(input);
+  const { defaultRate, defaultMonths, promoDriveFolderId, reason } = referralSettingsSchema.parse(input);
   return db.$transaction(async (tx) => {
     const before = await tx.pricingSetting.findUniqueOrThrow({ where: { id: "singleton" } });
     const saved = await tx.pricingSetting.update({
       where: { id: "singleton" },
-      data: { referralDefaultRate: dec(defaultRate), referralDefaultMonths: defaultMonths }
+      data: {
+        referralDefaultRate: dec(defaultRate),
+        referralDefaultMonths: defaultMonths,
+        ...(promoDriveFolderId !== undefined ? { referralPromoDriveFolderId: promoDriveFolderId } : {})
+      }
     });
     await writePricingAudit(tx, {
       actorId,
       entity: "referral_settings",
       entityId: "singleton",
       action: "UPDATED",
-      before: { rate: before.referralDefaultRate.toString(), months: before.referralDefaultMonths },
-      after: { rate: saved.referralDefaultRate.toString(), months: saved.referralDefaultMonths, reason }
+      before: {
+        rate: before.referralDefaultRate.toString(),
+        months: before.referralDefaultMonths,
+        promoDriveFolderId: before.referralPromoDriveFolderId
+      },
+      after: {
+        rate: saved.referralDefaultRate.toString(),
+        months: saved.referralDefaultMonths,
+        promoDriveFolderId: saved.referralPromoDriveFolderId,
+        reason
+      }
     });
     return settingsOf(saved);
   });

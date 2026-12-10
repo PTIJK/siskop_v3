@@ -1,0 +1,115 @@
+{
+  "environment": "hostinger-qa",
+  "host": "srv2242978",
+  "candidate_commit": "27135524e5a32ce55117f18705de7e29c5f4927e",
+  "candidate_build": "2f281888-04cc-4fba-a89b-b7bc05f466d0",
+  "source_restore": {
+    "verified": true,
+    "tables": 98,
+    "rows": 23860,
+    "dump_sha256": "788f9cbbc8eabd36af4d9e5b3ef52fc0e3981390d50e6524a33250f9e4e49449",
+    "database": "siskop_staging",
+    "completed_utc": "2026-12-05T15:56:11.824935+00:00",
+    "live_traffic_switched": false,
+    "off_host_generation_checksums_verified": true,
+    "recovery_private_key_copied_to_vps": false,
+    "backup_kind": "source"
+  },
+  "qa_off_host_restore": {
+    "verified": true,
+    "tables": 98,
+    "rows": 23862,
+    "dump_sha256": "6082eacf246d7c1b5509e6d09f2c38b27e5eb6282c687b18501063610951c014",
+    "database": "nexcoop_restore_check_6082eacf246d",
+    "completed_utc": "2026-12-05T16:02:46.437025+00:00",
+    "live_traffic_switched": false,
+    "off_host_generation_checksums_verified": true,
+    "recovery_private_key_copied_to_vps": false,
+    "backup_kind": "hourly"
+  },
+  "regression_tests": {
+    "passed": 10,
+    "platforms": [
+      "macOS Python 3.9",
+      "Ubuntu 26.04 Python 3.14"
+    ]
+  },
+  "backup_timer": "hourly, minute 17 UTC + 0\u201330 seconds jitter",
+  "health_timer": "every 5 minutes",
+  "monitoring": {
+    "identity": "nexcoop-hostinger-qa@siskop-d0f8c.iam.gserviceaccount.com",
+    "storage_scope": "create only: gs://siskop-d0f8c-db-backups/hostinger/qa/",
+    "channel": "projects/siskop-d0f8c/notificationChannels/10141731247449536711",
+    "recipient": "yudith.octo@gmail.com",
+    "uptime": "projects/siskop-d0f8c/uptimeCheckConfigs/nexcoop-hostinger-qa-origin-https-WHsY3JL6uG8",
+    "policies": [
+      {
+        "name": "projects/siskop-d0f8c/alertPolicies/17180756665513289160",
+        "enabled": true
+      },
+      {
+        "name": "projects/siskop-d0f8c/alertPolicies/17180756665513291328",
+        "enabled": true
+      },
+      {
+        "name": "projects/siskop-d0f8c/alertPolicies/5430100489639478921",
+        "enabled": true
+      }
+    ]
+  },
+  "external_uptime_locations_verified": [
+    "usa-virginia",
+    "usa-oregon",
+    "usa-iowa",
+    "eur-belgium",
+    "apac-singapore",
+    "sa-brazil-sao_paulo"
+  ],
+  "qa_writer_iam_test": {
+    "create_in_qa_prefix": 200,
+    "read": 403,
+    "delete": 403,
+    "write_outside_qa_prefix": 403
+  },
+  "candidate_http_tests": {
+    "signed_pricing": 200,
+    "unsigned_pricing": 403,
+    "stale_signature": 403,
+    "missing_auth": 401,
+    "invalid_jwt": 401,
+    "missing_scheduler_secret": 401,
+    "wrong_scheduler_secret": 401
+  },
+  "restore_guards_tested_on_vps": [
+    "populated QA destination refused",
+    "existing verification database refused",
+    "corrupted archive refused before database creation"
+  ],
+  "public_origin": {
+    "/healthz": 200,
+    "/": 503,
+    "/api/public/pricing": 503
+  },
+  "safety": {
+    "live_traffic_switched": false,
+    "business_scheduler_enabled": false,
+    "production_integration_credentials_copied": false,
+    "qa_container_ports_published": false,
+    "candidate_egress_to_resend_and_storage_blocked": true,
+    "recovery_private_key_copied_to_vps": false
+  },
+  "installed_file_sha256": {
+    "compose.qa.yaml": "d70f21c6c4185c8b192ccbbc6471d9740ad87cc7c7b67e6f7c3463098b0fcbc7",
+    "ops.py": "ec8073d04ad2efbba8bbfb19ecf74b51ec8252a1aacbc610582fd605d4ff5389",
+    "pg_backup.py": "5feb1326ab4c69310270ec585ddf84762e6e1a54ed057f5abf4c0f975a271d1d",
+    "test_ops.py": "cf44007bca30d0b759514f620dcf6926ddaa190242168f309fa1ad0e704aa11e"
+  },
+  "remaining_checks": [
+    "frontend end-to-end and full user login",
+    "sandbox Firebase, uploads, email and payments",
+    "capacity/load testing",
+    "actual alert email delivery",
+    "secure second copy of QA recovery key",
+    "production cutover and writer fencing"
+  ]
+}
