@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Member, MemberSavingsSummary, SavingTransaction } from "@siskop/types";
 import { AlertTriangle } from "lucide-react";
-import { apiFetch, apiFetchPage, ApiRequestError } from "@/api/client";
+import { apiFetch, apiFetchPage } from "@/api/client";
 import { formatRupiah } from "@/lib/format";
 import { digitsToNumber } from "@/lib/money-input";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Textarea } from "@/components/ui/textarea";
 import { receiptNumber, SavingReceipt, type ReceiptData } from "./SavingReceipt";
+import { SavingPostRecovery } from "./SavingPostRecovery";
+import { useSavingPosting } from "./useSavingPosting";
 import {
   MODE_LABEL,
   QUICK_AMOUNTS,
@@ -97,7 +99,7 @@ export function DepositWithdrawFlow() {
   const [postError, setPostError] = useState("");
   const [prefillError, setPrefillError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
-  const requestKey = useRef<string | null>(null);
+  const { pending, submit, clearPending } = useSavingPosting();
   const amountRef = useRef<HTMLInputElement>(null);
   const postRef = useRef<HTMLButtonElement>(null);
 
@@ -145,7 +147,6 @@ export function DepositWithdrawFlow() {
   }
 
   function reset() {
-    requestKey.current = null;
     setReceipt(null);
     setMember(null);
     setAccountId(null);
@@ -162,11 +163,10 @@ export function DepositWithdrawFlow() {
     setPosting(true);
     setPostError("");
     try {
-      requestKey.current ??= crypto.randomUUID();
-      const tx = await apiFetch<SavingTransaction>(`/savings/${account.id}/${mode === "setor" ? "deposit" : "withdraw"}`, {
-        method: "POST",
-        headers: { "Idempotency-Key": requestKey.current },
-        body: JSON.stringify({ amount: Number(digits), cashAtTeller, note: note.trim() || undefined })
+      const tx = await submit<SavingTransaction>({
+        kind: mode === "setor" ? "deposit" : "withdraw",
+        accountId: account.id,
+        payload: { amount: Number(digits), cashAtTeller, note: note.trim() || undefined }
       });
       void queryClient.invalidateQueries({ queryKey: ["savings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -184,12 +184,13 @@ export function DepositWithdrawFlow() {
       });
       setReviewOpen(false);
     } catch (err) {
-      setPostError(err instanceof ApiRequestError ? err.message : "Transaksi belum berhasil diposting. Periksa koneksi lalu coba lagi.");
+      setPostError(err instanceof Error ? err.message : "Status transaksi belum diketahui. Periksa riwayat transaksi.");
     } finally {
       setPosting(false);
     }
   }
 
+  if (pending) return <SavingPostRecovery pending={pending} clearPending={() => { clearPending(); reset(); }} />;
   if (receipt) return <SavingReceipt receipt={receipt} onNext={reset} />;
 
   const pokokWithdraw = mode === "tarik" && isPokokSavingType(account?.type);

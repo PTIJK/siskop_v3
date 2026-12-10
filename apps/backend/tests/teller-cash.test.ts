@@ -78,16 +78,32 @@ it.each([
   expect(audit.after).toMatchObject(expected);
 });
 
-it("closes an empty cash session with zero expected, zero counted and zero variance", async () => {
+it("replays a withdrawal that drains the drawer and closes at zero", async () => {
   const admin = await setupTenant();
-  const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: admin.user.tenantId } });
+  const { tenantId } = admin.user;
+  const member = await createMemberWithPokokSaving(admin.accessToken);
+  const saving = await db.saving.findFirstOrThrow({ where: { tenantId, memberId: member.id } });
   const api = request(app());
   const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
-  const opened = await auth(api.post("/api/teller-cash")).send({ unitId: unit.id, amount: 0 }).expect(201);
+  const opened = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 100_000 }).expect(201);
   const id = opened.body.data.id as string;
+  const withdraw = () => auth(api.post(`/api/savings/${saving.id}/withdraw`))
+    .set("Idempotency-Key", "drain-drawer").send({ amount: 100_000, cashAtTeller: true }).expect(201);
+  const first = (await withdraw()).body.data;
+  expect((await withdraw()).body.data).toEqual(first);
+  expect(first.balanceAfter).toBe(saving.balance.sub(100_000).toString());
+  expect(first.reference).toMatch(/^SV-/);
   const close = () => auth(api.post(`/api/teller-cash/${id}/close`)).send({ amount: 0 });
   expect((await close().expect(200)).body.data).toMatchObject({ expectedAmount: "0", countedAmount: "0", variance: "0" });
   await close().expect(409);
+  expect((await withdraw()).body.data).toEqual(first);
+  expect((await db.saving.findUniqueOrThrow({ where: { id: saving.id, tenantId } })).balance.toString()).toBe(first.balanceAfter);
+  expect(await db.savingTransaction.count({ where: { tenantId, tellerCashSessionId: id, type: "WITHDRAWAL" } })).toBe(1);
+  expect(await db.journalEntry.count({ where: { tenantId, sourceType: "SAVING_TRANSACTION", sourceId: first.id } })).toBe(1);
+  expect(await db.auditLog.count({ where: { tenantId, entityId: saving.id, action: "saving.withdraw" } })).toBe(1);
+  const empty = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 0 }).expect(201);
+  const emptyClose = await auth(api.post(`/api/teller-cash/${empty.body.data.id}/close`)).send({ amount: 0 }).expect(200);
+  expect(emptyClose.body.data).toMatchObject({ expectedAmount: "0", countedAmount: "0", variance: "0" });
 });
 
 it("reconciles only cash marked by the teller, including loan penalties, and keeps closing history", async () => {
@@ -178,12 +194,20 @@ it("adds a marked opening deposit once and rolls back the account when there is 
     name: "Sukarela QA", type: "SUKARELA", rateType: "BUNGA", rate: 0, periodUnit: "MONTHLY"
   }).expect(201);
   const savingConfigId = config.body.data.id as string;
-  const openSaving = () => auth(api.post("/api/savings"))
-    .send({ memberId: member.id, savingConfigId, initialDeposit: 50, cashAtTeller: true });
+  const openSaving = (initialDeposit = 50) => auth(api.post("/api/savings"))
+    .set("Idempotency-Key", "open-with-cash").send({ memberId: member.id, savingConfigId, initialDeposit, cashAtTeller: true });
   await openSaving().expect(409);
   expect(await db.saving.count({ where: { tenantId, savingConfigId } })).toBe(0);
   const session = await auth(api.post("/api/teller-cash")).send({ unitId: unit.id, amount: 100 }).expect(201);
-  await openSaving().expect(201);
+  const saving = (await openSaving().expect(201)).body.data;
+  expect(saving.initialDepositReference).toMatch(/^SV-/);
+  expect((await openSaving().expect(201)).body.data).toEqual(saving);
+  await openSaving(51).expect(409);
+  expect(await db.saving.count({ where: { tenantId, savingConfigId } })).toBe(1);
+  const transaction = await db.savingTransaction.findFirstOrThrow({ where: { tenantId, savingId: saving.id } });
+  expect(transaction.reference).toBe(saving.initialDepositReference);
+  expect(await db.journalEntry.count({ where: { tenantId, sourceType: "SAVING_TRANSACTION", sourceId: transaction.id } })).toBe(1);
+  expect(await db.auditLog.count({ where: { tenantId, reference: saving.initialDepositReference } })).toBe(1);
   const overview = await auth(api.get("/api/teller-cash")).query({ unitId: unit.id }).expect(200);
   expect(overview.body.data.active).toMatchObject({ id: session.body.data.id, expectedAmount: "150" });
 });

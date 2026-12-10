@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { Member, Saving, SavingConfig } from "@siskop/types";
-import { apiFetch, apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
+import { apiFetch, apiFetchPage, ApiRequestError } from "@/api/client";
 import { FormError } from "@/components/shared/FormError";
 import { MemberPicker, type PickerMember } from "@/components/shared/MemberPicker";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { SAVING_PERIOD_LABELS } from "@/lib/saving-calc";
+import { SavingPostRecovery } from "./SavingPostRecovery";
+import { useSavingPosting } from "./useSavingPosting";
 
 const schema = z.object({
   memberId: z.string().min(1, "Pilih anggota"),
@@ -37,6 +39,7 @@ export function OpenAccountForm() {
   const [configsLoaded, setConfigsLoaded] = useState(false);
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
+  const { pending, submit, clearPending } = useSavingPosting();
   const [configs, setConfigs] = useState<SavingConfig[]>([]);
   const [selectedMember, setSelectedMember] = useState<PickerMember | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<SavingConfig | null>(null);
@@ -81,19 +84,26 @@ export function OpenAccountForm() {
   const onSubmit = async (data: FormData) => {
     setApiError("");
     try {
-      const saving = await apiPost<Saving>("/savings", {
+      const saving = await submit<Saving & { initialDepositReference: string | null }>({ kind: "open", payload: {
         memberId: data.memberId,
         savingConfigId: data.savingConfigId,
         initialDeposit: initialDeposit ? Number(initialDeposit) : 0,
         cashAtTeller: Number(initialDeposit) > 0 && cashAtTeller
-      });
+      } });
       if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
-      toast({ title: "Rekening simpanan berhasil dibuat" });
+      toast({ title: "Rekening simpanan berhasil dibuat", description: saving.initialDepositReference ?? undefined });
       navigate(`/savings/${saving.id}`);
     } catch (err) {
-      setApiError(err instanceof ApiRequestError ? err.message : "Terjadi kesalahan");
+      setApiError(err instanceof Error ? err.message : "Terjadi kesalahan");
     }
   };
+
+  if (pending) return <SavingPostRecovery pending={pending} clearPending={() => {
+    clearPending();
+    setInitialDeposit("");
+    setCashAtTeller(false);
+    setApiError("");
+  }} />;
 
   return (
     <Card className="max-w-xl">

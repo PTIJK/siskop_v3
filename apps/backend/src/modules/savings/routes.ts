@@ -106,7 +106,7 @@ export function savingsRoutes(): Router {
     handle(async (req, res) => {
       const data = createSavingSchema.parse(req.body);
       const auth = authClaims(req);
-      const saving = await createSaving(auth.tenantId, data, auth.userId);
+      const saving = await createSaving(auth.tenantId, data, auth.userId, requestKey.parse(req.get("Idempotency-Key")));
       res.status(201).json({ success: true, data: saving, meta: res.locals.meta });
     })
   );

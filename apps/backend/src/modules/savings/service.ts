@@ -1,6 +1,6 @@
 import { generateStandardCoaInTx } from "../config/service.js";
 import { createHash } from "node:crypto";
-import { Prisma, type SavingTransaction, type TransactionType } from "@prisma/client";
+import { Prisma, type TransactionType } from "@prisma/client";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import { ErrorCode, isPokokSavingType, POKOK_SAVING_TYPES, type MemberSavingsSummary, type SavingStatement } from "@siskop/types";
 import { applyTellerCash } from "../../lib/teller-cash.js";
@@ -209,20 +209,20 @@ export async function getSavingById(tenantId: string, id: string) {
   return saving;
 }
 
-export async function createSaving(tenantId: string, data: CreateSavingInput, createdBy: string) {
-  const member = await db.member.findFirst({
-    where: { id: data.memberId, tenantId, isActive: true }
-  });
-  if (!member) throw notFound("Anggota tidak ditemukan");
+export async function createSaving(tenantId: string, data: CreateSavingInput, createdBy: string, requestKey?: string) {
+  const payload = ["OPEN", data.memberId, data.savingConfigId, data.initialDeposit, !!data.cashAtTeller];
+  return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
+    const member = await tx.member.findFirst({
+      where: { id: data.memberId, tenantId, isActive: true }
+    });
+    if (!member) throw notFound("Anggota tidak ditemukan");
 
-  const config = await db.savingConfig.findFirst({
-    where: { id: data.savingConfigId, tenantId, isActive: true }
-  });
-  if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
+    const config = await tx.savingConfig.findFirst({
+      where: { id: data.savingConfigId, tenantId, isActive: true }
+    });
+    if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
 
-  const unitId = await getDefaultUnitId(tenantId);
-
-  return db.$transaction(async (tx) => {
+    const unitId = await getDefaultUnitId(tenantId, tx);
     const tellerCashSessionId = data.cashAtTeller && data.initialDeposit > 0
       ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit))
       : undefined;
@@ -389,12 +389,12 @@ export async function getSavingStatement(
   };
 }
 
-async function postWithRetry(
+async function postWithRetry<T>(
   tenantId: string,
   userId: string,
   requestKey: string | undefined,
   payload: unknown[],
-  post: (tx: TxClient) => Promise<SavingTransaction>
+  post: (tx: TxClient) => Promise<T>
 ) {
   return db.$transaction(async tx => {
     if (!requestKey) return post(tx);
@@ -405,15 +405,15 @@ async function postWithRetry(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([tenantId, userId, key])}, 0))`;
     const previous = await tx.idempotencyKey.findUnique({ where: { tenantId_userId_key: { tenantId, userId, key } } });
     if (previous) {
-      const body = previous.responseBody as { fingerprint?: string; transactionId?: string } | null;
-      if (body?.fingerprint !== fingerprint || !body.transactionId) {
+      const body = previous.responseBody as { fingerprint?: string; result?: T } | null;
+      if (body?.fingerprint !== fingerprint || body.result === undefined) {
         throw conflict("Permintaan ini sudah digunakan. Periksa transaksi sebelumnya sebelum melanjutkan.");
       }
-      return tx.savingTransaction.findUniqueOrThrow({ where: { id: body.transactionId, tenantId, createdBy: userId } });
+      return body.result;
     }
     const transaction = await post(tx);
     await tx.idempotencyKey.create({
-      data: { tenantId, userId, key, responseStatus: 201, responseBody: { fingerprint, transactionId: transaction.id } }
+      data: { tenantId, userId, key, responseStatus: 201, responseBody: { fingerprint, result: JSON.parse(JSON.stringify(transaction)) as Prisma.InputJsonValue } }
     });
     return transaction;
   });
