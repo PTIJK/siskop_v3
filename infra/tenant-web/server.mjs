@@ -73,6 +73,12 @@ export function createTenantWeb({ baseDomain, apiOrigin, secret, staticDir, prod
       return;
     }
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405); res.end(); return; }
+    if ((isHostingerCentral || isDevelopmentCentral) && ['/demo', '/demo/'].includes(url.split('?')[0])) {
+      const params = new URLSearchParams(url.split('?')[1] ?? '');
+      params.set('package', 'free');
+      res.writeHead(302, { Location: '/register?' + params.toString() });
+      res.end(); return;
+    }
     if (!production && developmentHandler && !/^\/(anggota(?:[/?]|$)|member-app\/)/.test(url)) { developmentHandler(req, res, () => { res.writeHead(404); res.end(); }); return; }
     try {
       const pathname = decodeURIComponent(url.split('?')[0]);
