@@ -1430,6 +1430,8 @@ model Saving {
 }
 
 model SavingTransaction {
+  reference          String? @unique
+  balanceAfter       Decimal? @db.Decimal(15, 2)
   tellerCashSessionId String?
   tellerCashSession   TellerCashSession? @relation(fields: [tellerCashSessionId], references: [id], onDelete: SetNull)
 
@@ -1923,6 +1925,7 @@ model AuditLog {
   tenant      Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   actorUserId String?
   action      String
+  reference   String?
   entityType  String?
   entityId    String?
   before      Json?
@@ -1934,6 +1937,7 @@ model AuditLog {
 
   @@index([tenantId, createdAt])
   @@index([tenantId, actorUserId])
+  @@index([tenantId, reference])
 }
 
 // ── MARKET (koperasi pasar) ──────────────────────────────────────────────────

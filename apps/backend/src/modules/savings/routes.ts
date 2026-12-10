@@ -1,7 +1,12 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { z } from "zod";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
+import { db } from "../../lib/db.js";
+import { conflict, notFound, validationError } from "../../lib/errors.js";
+import { assertUnitAccess } from "../../lib/unit-access.js";
+import { getDefaultUnitId } from "../../lib/units.js";
 import {
   createSavingConfigSchema,
   createSavingSchema,
@@ -25,6 +30,14 @@ import {
   withdrawFromSaving
 } from "./service.js";
 import { sendStatementCsv, sendStatementPdf } from "./statement-response.js";
+
+const requestKey = z.string().min(1).max(128).optional();
+
+function postingKey(req: Request, cash: boolean, sessionId?: string) {
+  const key = requestKey.parse(req.get("Idempotency-Key"));
+  if (key && cash && !sessionId) throw validationError("Pilih sesi kas sebelum mengirim transaksi tunai.");
+  return key;
+}
 
 /** Forwards rejected promises to the error handler; Express 4 will not. */
 function handle(fn: (req: Request, res: Response) => Promise<void>) {
@@ -103,10 +116,27 @@ export function savingsRoutes(): Router {
     handle(async (req, res) => {
       const data = createSavingSchema.parse(req.body);
       const auth = authClaims(req);
-      const saving = await createSaving(auth.tenantId, data, auth.userId);
+      const saving = await createSaving(auth.tenantId, data, auth.userId,
+        postingKey(req, !!data.cashAtTeller && data.initialDeposit > 0, data.tellerCashSessionId));
       res.status(201).json({ success: true, data: saving, meta: res.locals.meta });
     })
   );
+
+  router.get("/teller-session", requirePermission("savings", "create"), handle(async (req, res) => {
+    const { tenantId, userId: tellerId } = authClaims(req);
+    const savingId = z.string().cuid().optional().parse(req.query.savingId);
+    const saving = savingId
+      ? await db.saving.findFirst({ where: { id: savingId, tenantId, isActive: true }, select: { unitId: true } })
+      : null;
+    if (savingId && !saving) throw notFound("Rekening simpanan tidak ditemukan");
+    const unitId = saving?.unitId ?? await getDefaultUnitId(tenantId);
+    await assertUnitAccess(tellerId, tenantId, unitId);
+    const session = await db.tellerCashSession.findFirst({
+      where: { tenantId, tellerId, unitId, closedAt: null }, select: { id: true }
+    });
+    if (!session) throw conflict("Buka sesi kas di unit ini sebelum mencatat transaksi tunai.");
+    res.json({ success: true, data: session, meta: res.locals.meta });
+  }));
 
   router.get(
     "/:id",
@@ -172,7 +202,8 @@ export function savingsRoutes(): Router {
     handle(async (req, res) => {
       const data = savingTransactionSchema.parse(req.body);
       const auth = authClaims(req);
-      const transaction = await depositToSaving(auth.tenantId, requireParam(req, "id"), data, auth.userId);
+      const transaction = await depositToSaving(auth.tenantId, requireParam(req, "id"), data, auth.userId,
+        undefined, postingKey(req, !!data.cashAtTeller, data.tellerCashSessionId));
       res.status(201).json({ success: true, data: transaction, meta: res.locals.meta });
     })
   );
@@ -187,7 +218,8 @@ export function savingsRoutes(): Router {
         auth.tenantId,
         requireParam(req, "id"),
         data,
-        auth.userId
+        auth.userId,
+        postingKey(req, !!data.cashAtTeller, data.tellerCashSessionId)
       );
       res.status(201).json({ success: true, data: transaction, meta: res.locals.meta });
     })

@@ -8,8 +8,8 @@ import { notFound } from "./errors.js";
  * client input, so multi-unit support can be added later without touching
  * any route contract.
  */
-export async function getDefaultUnitId(tenantId: string): Promise<string> {
-  const unit = await db.cooperativeUnit.findFirst({
+export async function getDefaultUnitId(tenantId: string, client: Pick<TxClient, "cooperativeUnit"> = db): Promise<string> {
+  const unit = await client.cooperativeUnit.findFirst({
     where: { tenantId, isActive: true },
     orderBy: { createdAt: "asc" }
   });

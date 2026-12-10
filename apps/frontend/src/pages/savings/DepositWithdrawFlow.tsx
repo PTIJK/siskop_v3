@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Member, MemberSavingsSummary, SavingTransaction } from "@siskop/types";
 import { AlertTriangle } from "lucide-react";
-import { apiFetch, apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
+import { apiFetch, apiFetchPage } from "@/api/client";
 import { formatRupiah } from "@/lib/format";
 import { digitsToNumber } from "@/lib/money-input";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Textarea } from "@/components/ui/textarea";
-import { SavingReceipt, type ReceiptData } from "./SavingReceipt";
+import { receiptNumber, SavingReceipt, type ReceiptData } from "./SavingReceipt";
+import { SavingPostRecovery } from "./SavingPostRecovery";
+import { useSavingPosting } from "./useSavingPosting";
 import {
   MODE_LABEL,
   QUICK_AMOUNTS,
@@ -97,6 +99,7 @@ export function DepositWithdrawFlow() {
   const [postError, setPostError] = useState("");
   const [prefillError, setPrefillError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const { pending, submit, retry, clearPending } = useSavingPosting();
   const amountRef = useRef<HTMLInputElement>(null);
   const postRef = useRef<HTMLButtonElement>(null);
 
@@ -160,41 +163,35 @@ export function DepositWithdrawFlow() {
     setPosting(true);
     setPostError("");
     try {
-      const tx = await apiPost<SavingTransaction>(`/savings/${account.id}/${mode === "setor" ? "deposit" : "withdraw"}`, {
-        amount: Number(digits),
-        cashAtTeller,
-        note: note.trim() || undefined
+      const tx = await submit<SavingTransaction>({
+        kind: mode === "setor" ? "deposit" : "withdraw",
+        accountId: account.id,
+        accountLabel: `${member.fullName} · ${member.memberNumber} · ${account.name}`,
+        payload: { amount: Number(digits), cashAtTeller, note: note.trim() || undefined }
       });
-      // The receipt shows the balance the server reports; fall back to "unknown" rather than guessing.
-      let after: number | null = null;
-      try {
-        const detail = await apiFetch<{ balance: string }>(`/savings/${account.id}`);
-        after = Number(detail.balance);
-      } catch {
-        after = null;
-      }
       void queryClient.invalidateQueries({ queryKey: ["savings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
       setReceipt({
         mode,
-        transactionId: tx.id,
+        reference: tx.reference ?? receiptNumber(tx.id),
         postedAt: tx.createdAt,
         memberName: member.fullName,
         memberNumber: member.memberNumber,
         accountName: account.name,
         amount,
-        balanceAfter: after,
+        balanceAfter: tx.balanceAfter == null ? null : Number(tx.balanceAfter),
         officer: user?.name ?? "-"
       });
       setReviewOpen(false);
     } catch (err) {
-      setPostError(err instanceof ApiRequestError ? err.message : "Transaksi belum berhasil diposting. Periksa koneksi lalu coba lagi.");
+      setPostError(err instanceof Error ? err.message : "Status transaksi belum diketahui. Periksa riwayat transaksi.");
     } finally {
       setPosting(false);
     }
   }
 
+  if (pending) return <SavingPostRecovery key={pending.key} pending={pending} retry={retry} clearPending={async () => { await clearPending(); reset(); }} />;
   if (receipt) return <SavingReceipt receipt={receipt} onNext={reset} />;
 
   const pokokWithdraw = mode === "tarik" && isPokokSavingType(account?.type);
