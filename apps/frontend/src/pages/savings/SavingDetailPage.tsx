@@ -1,9 +1,10 @@
 import { RupiahInput } from "@/components/ui/rupiah-input";
 import { isPokokSavingType } from "@siskop/types";
 import { useState } from "react";
+import type { SavingTransaction } from "@siskop/types";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
+import { apiFetch } from "@/api/client";
 import { formatRupiah, formatTanggalPendek } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -18,6 +19,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 import { SavingStatement } from "@/components/savings/SavingStatement";
 import { ArrowDownCircle, ArrowUpCircle, AlertTriangle } from "lucide-react";
+import { SavingPostRecovery } from "./SavingPostRecovery";
+import { useSavingPosting } from "./useSavingPosting";
 
 interface SavingDetail {
   id: string;
@@ -40,27 +43,37 @@ export function SavingDetailPage() {
   const [cashAtTeller, setCashAtTeller] = useState(false);
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { pending, submit, retry, clearPending } = useSavingPosting();
 
   const { data: saving, isPending } = useQuery({
     queryKey: ["savings", id],
     queryFn: () => apiFetch<SavingDetail>(`/savings/${id}`)
   });
 
+  function resetTransaction() {
+    setAction(null);
+    setAmount("");
+    setNote("");
+    setCashAtTeller(false);
+  }
+
   const handleTransaction = async () => {
-    if (!amount || parseFloat(amount) <= 0) return;
+    if (!id || !saving || !action || !amount || parseFloat(amount) <= 0) return;
     setIsSubmitting(true);
     try {
-      const endpoint = action === "deposit" ? "deposit" : "withdraw";
-      await apiPost(`/savings/${id}/${endpoint}`, { amount: parseFloat(amount), note: note || undefined, cashAtTeller });
-      toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil" });
-      setAction(null);
-      setAmount("");
-      setNote("");
-      setCashAtTeller(false);
+      const transaction = await submit<SavingTransaction>({
+        kind: action,
+        accountId: id,
+        accountLabel: `${saving.member.fullName} · ${saving.member.memberId} · ${saving.savingConfig.name}`,
+        payload: { amount: parseFloat(amount), note: note || undefined, cashAtTeller }
+      });
+      toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil",
+        description: transaction.reference ?? undefined });
+      resetTransaction();
       await queryClient.invalidateQueries({ queryKey: ["savings", id] });
       if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
     } catch (err) {
-      const message = err instanceof ApiRequestError ? err.message : "Terjadi kesalahan";
+      const message = err instanceof Error ? err.message : "Terjadi kesalahan";
       toast({ title: "Gagal", description: message, variant: "destructive" });
     } finally {
       setIsSubmitting(false);
@@ -86,6 +99,9 @@ export function SavingDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={saving.savingConfig.name} breadcrumb={[{ label: "Simpanan", href: "/savings" }, { label: saving.savingConfig.name }]} />
+      {pending && can("savings", "create") && (
+        <SavingPostRecovery key={pending.key} pending={pending} retry={retry} clearPending={async () => { await clearPending(); resetTransaction(); }} />
+      )}
 
       <Card>
         <CardContent className="pt-6">
@@ -108,7 +124,7 @@ export function SavingDetailPage() {
             </div>
           </div>
 
-          {can("savings", "create") && (
+          {can("savings", "create") && !pending && (
             <div className="mt-5 flex gap-3">
               <Button variant="outline" onClick={() => { setCashAtTeller(false); setAction("deposit"); }}>
                 <ArrowDownCircle className="mr-2 h-4 w-4 text-success" /> Setor
@@ -121,9 +137,11 @@ export function SavingDetailPage() {
         </CardContent>
       </Card>
 
-      <SavingStatement savingId={saving.id} />
+      <section id="riwayat-simpanan" aria-label="Riwayat simpanan">
+        <SavingStatement savingId={saving.id} />
+      </section>
 
-      <Dialog open={!!action} onOpenChange={(o) => !o && setAction(null)}>
+      <Dialog open={!pending && !!action} onOpenChange={(o) => !o && setAction(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{action === "deposit" ? "Setor Dana" : "Tarik Dana"}</DialogTitle>

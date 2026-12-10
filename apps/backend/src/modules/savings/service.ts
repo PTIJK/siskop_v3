@@ -1,10 +1,11 @@
 import { generateStandardCoaInTx } from "../config/service.js";
+import { createHash } from "node:crypto";
 import { Prisma, type TransactionType } from "@prisma/client";
 import { endOfDay, parseISO, startOfDay } from "date-fns";
 import { ErrorCode, isPokokSavingType, POKOK_SAVING_TYPES, type MemberSavingsSummary, type SavingStatement } from "@siskop/types";
 import { applyTellerCash } from "../../lib/teller-cash.js";
 import { addCollectorCash } from "../../lib/collector-batch.js";
-import { db } from "../../lib/db.js";
+import { db, type TxClient } from "../../lib/db.js";
 import { AppError, conflict, notFound } from "../../lib/errors.js";
 import { SAVING_ACCOUNT_KEYS, templateCode } from "../../lib/coaTemplate.js";
 import { postSavingTransaction } from "../../lib/journal.js";
@@ -208,22 +209,22 @@ export async function getSavingById(tenantId: string, id: string) {
   return saving;
 }
 
-export async function createSaving(tenantId: string, data: CreateSavingInput, createdBy: string) {
-  const member = await db.member.findFirst({
-    where: { id: data.memberId, tenantId, isActive: true }
-  });
-  if (!member) throw notFound("Anggota tidak ditemukan");
+export async function createSaving(tenantId: string, data: CreateSavingInput, createdBy: string, requestKey?: string) {
+  const payload = ["OPEN", data.memberId, data.savingConfigId, data.initialDeposit, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
+  return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
+    const member = await tx.member.findFirst({
+      where: { id: data.memberId, tenantId, isActive: true }
+    });
+    if (!member) throw notFound("Anggota tidak ditemukan");
 
-  const config = await db.savingConfig.findFirst({
-    where: { id: data.savingConfigId, tenantId, isActive: true }
-  });
-  if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
+    const config = await tx.savingConfig.findFirst({
+      where: { id: data.savingConfigId, tenantId, isActive: true }
+    });
+    if (!config) throw notFound("Konfigurasi simpanan tidak ditemukan");
 
-  const unitId = await getDefaultUnitId(tenantId);
-
-  return db.$transaction(async (tx) => {
+    const unitId = await getDefaultUnitId(tenantId, tx);
     const tellerCashSessionId = data.cashAtTeller && data.initialDeposit > 0
-      ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit))
+      ? await applyTellerCash(tx, tenantId, createdBy, unitId, new Prisma.Decimal(data.initialDeposit), data.tellerCashSessionId)
       : undefined;
     const saving = await tx.saving.create({
       data: {
@@ -238,6 +239,7 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
 
     // Even account creation posts to the journal when there's an opening
     // deposit — matches the pre-rescaffold system exactly.
+    let initialDepositReference: string | null = null;
     if (data.initialDeposit > 0) {
       const transaction = await tx.savingTransaction.create({
         data: {
@@ -245,11 +247,13 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
           tenantId,
           type: "DEPOSIT",
           amount: data.initialDeposit,
+          balanceAfter: saving.balance,
           note: "Setoran awal",
           createdBy,
           tellerCashSessionId
         }
       });
+      initialDepositReference = transaction.reference;
 
       await postSavingTransaction(tx, {
         tenantId,
@@ -265,12 +269,13 @@ export async function createSaving(tenantId: string, data: CreateSavingInput, cr
 
     await recordAudit(tx, {
       action: "saving.create",
+      reference: initialDepositReference,
       entityType: "Saving",
       entityId: saving.id,
       after: { memberId: saving.memberId, savingConfigId: saving.savingConfigId, balance: saving.balance }
     });
 
-    return saving;
+    return { ...saving, initialDepositReference };
   });
 }
 
@@ -290,7 +295,7 @@ export async function listSavingTransactions(
       skip,
       take: limit,
       include: { createdByUser: { select: { name: true } } },
-      orderBy: { createdAt: "desc" }
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }]
     }),
     db.savingTransaction.count({ where: { savingId, tenantId } })
   ]);
@@ -357,6 +362,7 @@ export async function getSavingStatement(
     else totalCredit = totalCredit.add(t.amount);
     return {
       id: t.id,
+      reference: t.reference,
       date: t.createdAt.toISOString(),
       type: t.type,
       note: t.note,
@@ -383,24 +389,56 @@ export async function getSavingStatement(
   };
 }
 
+async function postWithRetry<T>(
+  tenantId: string,
+  userId: string,
+  requestKey: string | undefined,
+  payload: unknown[],
+  post: (tx: TxClient) => Promise<T>
+) {
+  return db.$transaction(async tx => {
+    if (!requestKey) return post(tx);
+
+    // A newline cannot occur in the HTTP header keys used by other posting routes.
+    const key = `savings\n${requestKey}`;
+    const fingerprint = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([tenantId, userId, key])}, 0))`;
+    const previous = await tx.idempotencyKey.findUnique({ where: { tenantId_userId_key: { tenantId, userId, key } } });
+    if (previous) {
+      const body = previous.responseBody as { fingerprint?: string; result?: T } | null;
+      if (body?.fingerprint !== fingerprint || body.result === undefined) {
+        throw conflict("Permintaan ini sudah digunakan. Periksa transaksi sebelumnya sebelum melanjutkan.");
+      }
+      return body.result;
+    }
+    const transaction = await post(tx);
+    await tx.idempotencyKey.create({
+      data: { tenantId, userId, key, responseStatus: 201, responseBody: { fingerprint, result: JSON.parse(JSON.stringify(transaction)) as Prisma.InputJsonValue } }
+    });
+    return transaction;
+  });
+}
+
 export async function depositToSaving(
   tenantId: string,
   savingId: string,
   data: SavingTransactionInput,
   createdBy: string,
   /** Recorded by a Kolektor (koperasi pasar F4) — see modules/collections/service.ts. */
-  collector?: { batchId: string }
+  collector?: { batchId: string },
+  requestKey?: string
 ) {
-  return db.$transaction(async (tx) => {
+  const payload = ["DEPOSIT", savingId, data.amount, data.note ?? null, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
+  return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
     if (collector) await addCollectorCash(tx, tenantId, collector.batchId, createdBy, data.amount);
     const saving = await tx.saving.findUnique({ where: { id: savingId } });
     if (!saving?.isActive || saving.tenantId !== tenantId) throw notFound("Rekening simpanan tidak ditemukan");
 
     const tellerCashSessionId = data.cashAtTeller && !collector
-      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, new Prisma.Decimal(data.amount))
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, new Prisma.Decimal(data.amount), data.tellerCashSessionId)
       : undefined;
 
-    await tx.saving.update({ where: { id: savingId, tenantId }, data: { balance: { increment: data.amount } } });
+    const updated = await tx.saving.update({ where: { id: savingId, tenantId }, data: { balance: { increment: data.amount } } });
 
     const transaction = await tx.savingTransaction.create({
       data: {
@@ -408,6 +446,7 @@ export async function depositToSaving(
         tenantId,
         type: "DEPOSIT",
         amount: data.amount,
+        balanceAfter: updated.balance,
         note: data.note,
         createdBy,
         collectionBatchId: collector?.batchId ?? null,
@@ -429,10 +468,11 @@ export async function depositToSaving(
 
     await recordAudit(tx, {
       action: "saving.deposit",
+      reference: transaction.reference,
       entityType: "Saving",
       entityId: savingId,
-      before: { balance: saving.balance },
-      after: { balance: saving.balance.add(data.amount), amount: new Prisma.Decimal(data.amount) }
+      before: { balance: updated.balance.sub(transaction.amount) },
+      after: { balance: updated.balance, amount: transaction.amount, transactionId: transaction.id }
     });
 
     return transaction;
@@ -443,9 +483,11 @@ export async function withdrawFromSaving(
   tenantId: string,
   savingId: string,
   data: SavingTransactionInput,
-  createdBy: string
+  createdBy: string,
+  requestKey?: string
 ) {
-  return db.$transaction(async (tx) => {
+  const payload = ["WITHDRAWAL", savingId, data.amount, data.note ?? null, !!data.cashAtTeller, data.tellerCashSessionId ?? null];
+  return postWithRetry(tenantId, createdBy, requestKey, payload, async tx => {
     const saving = await tx.saving.findUnique({
       where: { id: savingId },
       include: { savingConfig: true }
@@ -474,17 +516,17 @@ export async function withdrawFromSaving(
 
     const amount = new Prisma.Decimal(data.amount);
     const tellerCashSessionId = data.cashAtTeller
-      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, amount.neg())
+      ? await applyTellerCash(tx, tenantId, createdBy, saving.unitId, amount.neg(), data.tellerCashSessionId)
       : undefined;
     const debited = await tx.saving.updateMany({
       where: { id: savingId, tenantId, balance: { gte: amount } },
       data: { balance: { decrement: amount } }
     });
     if (debited.count !== 1) throw new AppError(ErrorCode.INSUFFICIENT_BALANCE, "Saldo tidak mencukupi");
-
+    const updated = await tx.saving.findUniqueOrThrow({ where: { id: savingId, tenantId }, select: { balance: true } });
 
     const transaction = await tx.savingTransaction.create({
-      data: { savingId, tenantId, type: "WITHDRAWAL", amount, note: data.note, createdBy, tellerCashSessionId }
+      data: { savingId, tenantId, type: "WITHDRAWAL", amount, balanceAfter: updated.balance, note: data.note, createdBy, tellerCashSessionId }
     });
 
     await postSavingTransaction(tx, {
@@ -500,10 +542,11 @@ export async function withdrawFromSaving(
 
     await recordAudit(tx, {
       action: "saving.withdraw",
+      reference: transaction.reference,
       entityType: "Saving",
       entityId: savingId,
-      before: { balance: saving.balance },
-      after: { balance: saving.balance.sub(data.amount), amount: new Prisma.Decimal(data.amount) }
+      before: { balance: updated.balance.add(transaction.amount) },
+      after: { balance: updated.balance, amount: transaction.amount, transactionId: transaction.id }
     });
 
     return transaction;

@@ -59,6 +59,8 @@ export interface SavingTransactionRequest {
 
 export interface SavingTransaction {
   id: string;
+  reference?: string | null;
+  balanceAfter?: string | null;
   savingId: string;
   tenantId: string;
   type: SavingTransactionType;
@@ -111,6 +113,7 @@ export interface SavingStatementQuery {
  */
 export interface SavingStatementRow {
   id: string;
+  reference?: string | null;
   date: string;
   type: SavingTransactionType;
   note: string | null;
