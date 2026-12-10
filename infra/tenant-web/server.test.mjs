@@ -40,6 +40,28 @@ function send(port, url, { method = 'GET', headers = {}, body } = {}) {
     req.on('error', reject); req.end(body);
   });
 }
+test('central demo short link opens Free registration and keeps sales referral parameters', async () => {
+  const server = createTenantWeb({ baseDomain: 'nexkop.id', apiOrigin: 'http://127.0.0.1:8080', secret, staticDir: '.', hostinger: true });
+  const port = await listen(server);
+  const headers = { host: 'nexkop.id' };
+  try {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await send(port, '/demo', { method, headers });
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.location, '/register?package=free');
+    }
+    const referral = await send(port, '/demo/?ref=NEX-EXAMPLE&utm_source=sales&utm_content=QR?display&package=enterprise', { headers });
+    assert.equal(referral.status, 302);
+    const target = new URL(referral.headers.location, 'https://nexkop.id');
+    assert.equal(target.pathname, '/register');
+    assert.equal(target.searchParams.get('package'), 'free');
+    assert.equal(target.searchParams.get('ref'), 'NEX-EXAMPLE');
+    assert.equal(target.searchParams.get('utm_source'), 'sales');
+    assert.equal(target.searchParams.get('utm_content'), 'QR?display');
+    assert.equal((await send(port, '/demo', { method: 'POST', headers })).status, 405);
+    assert.notEqual((await send(port, '/demo', { headers: { host: 'alpha.nexkop.id' } })).status, 302);
+  } finally { await close(server); }
+});
 test('tenant gateway streams requests, authenticates its host, preserves cookies and isolates static paths', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'siskop-tenant-web-'));
   const received = [];
