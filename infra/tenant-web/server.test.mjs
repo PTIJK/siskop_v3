@@ -50,13 +50,14 @@ test('central demo short link opens Free registration and keeps sales referral p
       assert.equal(response.status, 302);
       assert.equal(response.headers.location, '/register?package=free');
     }
-    const referral = await send(port, '/demo/?ref=NEX-EXAMPLE&utm_source=sales&package=enterprise', { headers });
+    const referral = await send(port, '/demo/?ref=NEX-EXAMPLE&utm_source=sales&utm_content=QR?display&package=enterprise', { headers });
     assert.equal(referral.status, 302);
     const target = new URL(referral.headers.location, 'https://nexkop.id');
     assert.equal(target.pathname, '/register');
     assert.equal(target.searchParams.get('package'), 'free');
     assert.equal(target.searchParams.get('ref'), 'NEX-EXAMPLE');
     assert.equal(target.searchParams.get('utm_source'), 'sales');
+    assert.equal(target.searchParams.get('utm_content'), 'QR?display');
     assert.equal((await send(port, '/demo', { method: 'POST', headers })).status, 405);
     assert.notEqual((await send(port, '/demo', { headers: { host: 'alpha.nexkop.id' } })).status, 302);
   } finally { await close(server); }
