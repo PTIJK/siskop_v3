@@ -10,6 +10,7 @@ export interface AuditLog {
   actorName: string | null;
   /** e.g. `"role.update"`, `"auth.login_failed"`. */
   action: string;
+  reference?: string | null;
   entityType: string | null;
   entityId: string | null;
   before: unknown;
@@ -21,6 +22,7 @@ export interface AuditLog {
 }
 
 export interface ListAuditLogQuery {
+  reference?: string;
   page?: number;
   limit?: number;
   actorUserId?: string;

@@ -1,10 +1,93 @@
 import { beforeEach, expect, it } from "vitest";
 import request from "supertest";
+import { businessDate } from "../src/lib/operating-calendar.js";
 import { db } from "../src/lib/db.js";
-import { app, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
+import { app, createMemberAs, createMemberWithPokokSaving, createStaffSession, setupTenant } from "./helpers.js";
 
 beforeEach(async () => {
   await db.tenant.deleteMany({});
+});
+
+it("returns one permanent savings reference per posting and audits a retried cash deposit exactly once", async () => {
+  const admin = await setupTenant({ slug: "kas-reference" });
+  const { tenantId } = admin.user;
+  const teller = await createStaffSession(tenantId, "kas-reference", "Teller", "teller-ref@example.test");
+  const outsider = await setupTenant({ slug: "kas-reference-other", registrationNo: "KAS-REFERENCE-OTHER" });
+  const member = await createMemberWithPokokSaving(admin.accessToken);
+  const saving = await db.saving.findFirstOrThrow({ where: { tenantId, memberId: member.id } });
+  const api = request(app());
+  const auth = (req: request.Test) => req.auth(teller.accessToken, { type: "bearer" });
+  const deposit = (key: string, amount = 100_000, savingId = saving.id) =>
+    auth(api.post(`/api/savings/${savingId}/deposit`)).set("Idempotency-Key", key).send({ amount, cashAtTeller: true });
+  const { body: { data: session } } = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 0 }).expect(201);
+  const [posted, retry] = await Promise.all([deposit("first").expect(201), deposit("first").expect(201)]);
+  const first = posted.body.data;
+  expect(retry.body.data).toEqual(first);
+  expect(first.reference).toMatch(new RegExp(`^SV-${businessDate(new Date(first.createdAt)).toISOString().slice(0, 10).replaceAll("-", "")}-[a-zA-Z0-9]+-[0-9]+$`));
+  await deposit("first", 110_000).expect(409);
+  const anotherMember = await createMemberAs(admin.accessToken, { nik: "3171000000000099" });
+  const anotherSaving = await api.post("/api/savings").auth(admin.accessToken, { type: "bearer" }).send({
+    memberId: anotherMember.id, savingConfigId: saving.savingConfigId, initialDeposit: 0
+  }).expect(201);
+  await deposit("first", 100_000, anotherSaving.body.data.id).expect(409);
+  const second = (await deposit("second").expect(201)).body.data;
+  expect(second.reference).not.toBe(first.reference);
+  expect((await deposit("first").expect(201)).body.data).toEqual(first);
+  expect(first.balanceAfter).toBe(saving.balance.add(100_000).toString());
+  expect(second.balanceAfter).toBe(saving.balance.add(200_000).toString());
+  const reconciled = await db.saving.findUniqueOrThrow({ where: { id: saving.id, tenantId } });
+  expect(reconciled.balance.toString()).toBe(second.balanceAfter);
+  expect(await db.savingTransaction.count({ where: { tenantId, tellerCashSessionId: session.id } })).toBe(2);
+  expect(await db.journalEntry.count({ where: { tenantId, sourceType: "SAVING_TRANSACTION", sourceId: { in: [first.id, second.id] } } })).toBe(2);
+  const history = await auth(api.get(`/api/savings/${saving.id}/transactions`)).expect(200);
+  expect(history.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ reference: first.reference }), expect.objectContaining({ reference: second.reference })]));
+  for (const [index, posting] of [first, second].entries()) {
+    const trail = await api.get("/api/audit-log").auth(admin.accessToken, { type: "bearer" }).query({ reference: posting.reference }).expect(200);
+    expect(trail.body.data).toMatchObject([{ reference: posting.reference, actorUserId: teller.user.id, action: "saving.deposit",
+      before: { balance: saving.balance.add(index * 100_000).toString() }, after: { balance: posting.balanceAfter, transactionId: posting.id } }]);
+    await expect(db.auditLog.update({ where: { id: trail.body.data[0].id, tenantId }, data: { action: "changed" } })).rejects.toThrow(/append-only/);
+    const foreign = await api.get("/api/audit-log").auth(outsider.accessToken, { type: "bearer" }).query({ reference: posting.reference }).expect(200);
+    expect(foreign.body.data).toEqual([]);
+  }
+  await api.get(`/api/savings/${saving.id}/transactions`).auth(outsider.accessToken, { type: "bearer" }).expect(404);
+  await auth(api.post(`/api/teller-cash/${session.id}/close`)).send({ amount: 200_000 }).expect(200);
+  expect((await deposit("first").expect(201)).body.data).toEqual(first);
+});
+
+it.each([
+  { counted: 1_140_000, variance: "-10000" },
+  { counted: 1_160_000, variance: "10000" }
+])("records signed close variance $variance against an expected Rp 1,150,000", async ({ counted, variance }) => {
+  const admin = await setupTenant();
+  const { tenantId } = admin.user;
+  const member = await createMemberWithPokokSaving(admin.accessToken);
+  const saving = await db.saving.findFirstOrThrow({ where: { tenantId, memberId: member.id } });
+  const api = request(app());
+  const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+  const session = await auth(api.post("/api/teller-cash")).send({ unitId: saving.unitId, amount: 1_000_000 }).expect(201);
+  const id = session.body.data.id as string;
+  await auth(api.post(`/api/savings/${saving.id}/deposit`)).send({ amount: 250_000, cashAtTeller: true }).expect(201);
+  const withdrawal = await auth(api.post(`/api/savings/${saving.id}/withdraw`)).send({ amount: 100_000, cashAtTeller: true }).expect(201);
+  expect(withdrawal.body.data.reference).toMatch(/^SV-/);
+  const closed = await auth(api.post(`/api/teller-cash/${id}/close`)).send({ amount: counted }).expect(200);
+  const expected = { expectedAmount: "1150000", countedAmount: String(counted), variance };
+  expect(closed.body.data).toMatchObject(expected);
+  const history = await auth(api.get("/api/teller-cash")).query({ unitId: saving.unitId }).expect(200);
+  expect(history.body.data).toMatchObject({ active: null, history: [{ id, ...expected }] });
+  const audit = await db.auditLog.findFirstOrThrow({ where: { tenantId, entityId: id, action: "tellerCash.close" } });
+  expect(audit.after).toMatchObject(expected);
+});
+
+it("closes an empty cash session with zero expected, zero counted and zero variance", async () => {
+  const admin = await setupTenant();
+  const unit = await db.cooperativeUnit.findFirstOrThrow({ where: { tenantId: admin.user.tenantId } });
+  const api = request(app());
+  const auth = (req: request.Test) => req.auth(admin.accessToken, { type: "bearer" });
+  const opened = await auth(api.post("/api/teller-cash")).send({ unitId: unit.id, amount: 0 }).expect(201);
+  const id = opened.body.data.id as string;
+  const close = () => auth(api.post(`/api/teller-cash/${id}/close`)).send({ amount: 0 });
+  expect((await close().expect(200)).body.data).toMatchObject({ expectedAmount: "0", countedAmount: "0", variance: "0" });
+  await close().expect(409);
 });
 
 it("reconciles only cash marked by the teller, including loan penalties, and keeps closing history", async () => {

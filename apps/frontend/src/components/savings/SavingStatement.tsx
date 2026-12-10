@@ -146,6 +146,7 @@ export function SavingStatement({ savingId }: { savingId: string }) {
                       <TableCell className="whitespace-nowrap text-sm">{formatTanggalPendek(r.date)}</TableCell>
                       <TableCell className="text-sm">
                         <div className="font-medium">{TYPE_LABEL[r.type]}</div>
+                        {r.reference && <div className="break-all font-mono text-xs text-muted-foreground">{r.reference}</div>}
                         <div className="text-xs text-muted-foreground">
                           {[r.note, r.createdByName ?? (r.type === "INTEREST" ? "Sistem" : null)].filter(Boolean).join(" · ") || "-"}
                         </div>

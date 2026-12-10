@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { z } from "zod";
 import { authClaims, requireAuth } from "../../middleware/auth.js";
 import { requirePermission } from "../../middleware/rbac.js";
 import { requireParam } from "../../lib/http.js";
@@ -25,6 +26,8 @@ import {
   withdrawFromSaving
 } from "./service.js";
 import { sendStatementCsv, sendStatementPdf } from "./statement-response.js";
+
+const requestKey = z.string().min(1).max(128).optional();
 
 /** Forwards rejected promises to the error handler; Express 4 will not. */
 function handle(fn: (req: Request, res: Response) => Promise<void>) {
@@ -172,7 +175,8 @@ export function savingsRoutes(): Router {
     handle(async (req, res) => {
       const data = savingTransactionSchema.parse(req.body);
       const auth = authClaims(req);
-      const transaction = await depositToSaving(auth.tenantId, requireParam(req, "id"), data, auth.userId);
+      const transaction = await depositToSaving(auth.tenantId, requireParam(req, "id"), data, auth.userId,
+        undefined, requestKey.parse(req.get("Idempotency-Key")));
       res.status(201).json({ success: true, data: transaction, meta: res.locals.meta });
     })
   );
@@ -187,7 +191,8 @@ export function savingsRoutes(): Router {
         auth.tenantId,
         requireParam(req, "id"),
         data,
-        auth.userId
+        auth.userId,
+        requestKey.parse(req.get("Idempotency-Key"))
       );
       res.status(201).json({ success: true, data: transaction, meta: res.locals.meta });
     })

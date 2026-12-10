@@ -7,7 +7,7 @@ import { MODE_LABEL, type FlowMode } from "./saving-flow";
 
 export interface ReceiptData {
   mode: FlowMode;
-  transactionId: string;
+  reference: string;
   postedAt: string;
   memberName: string;
   memberNumber: string;
@@ -26,7 +26,7 @@ export function receiptNumber(id: string): string {
 function shareText(r: ReceiptData): string {
   const lines = [
     `${MODE_LABEL[r.mode].posted} (NexKop)`,
-    `No. transaksi: ${receiptNumber(r.transactionId)}`,
+    `No. transaksi: ${r.reference}`,
     `Tanggal: ${formatTanggalJamWib(r.postedAt)}`,
     `Anggota: ${r.memberName} (${r.memberNumber})`,
     `Rekening: ${r.accountName}`,
@@ -81,7 +81,7 @@ export function SavingReceipt({ receipt, onNext }: { receipt: ReceiptData; onNex
             {MODE_LABEL[receipt.mode].posted}
           </h2>
           <p className="text-sm text-muted-foreground">
-            No. transaksi <span className="font-mono font-bold text-foreground">{receiptNumber(receipt.transactionId)}</span>
+            No. transaksi <span className="break-all font-mono font-bold text-foreground">{receipt.reference}</span>
           </p>
         </div>
 

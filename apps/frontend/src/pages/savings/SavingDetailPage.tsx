@@ -1,9 +1,10 @@
 import { RupiahInput } from "@/components/ui/rupiah-input";
 import { isPokokSavingType } from "@siskop/types";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { SavingTransaction } from "@siskop/types";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, apiPost, ApiRequestError } from "@/api/client";
+import { apiFetch, ApiRequestError } from "@/api/client";
 import { formatRupiah, formatTanggalPendek } from "@/lib/format";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -40,6 +41,7 @@ export function SavingDetailPage() {
   const [cashAtTeller, setCashAtTeller] = useState(false);
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const requestKey = useRef<string | null>(null);
 
   const { data: saving, isPending } = useQuery({
     queryKey: ["savings", id],
@@ -51,8 +53,15 @@ export function SavingDetailPage() {
     setIsSubmitting(true);
     try {
       const endpoint = action === "deposit" ? "deposit" : "withdraw";
-      await apiPost(`/savings/${id}/${endpoint}`, { amount: parseFloat(amount), note: note || undefined, cashAtTeller });
-      toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil" });
+      requestKey.current ??= crypto.randomUUID();
+      const transaction = await apiFetch<SavingTransaction>(`/savings/${id}/${endpoint}`, {
+        method: "POST",
+        headers: { "Idempotency-Key": requestKey.current },
+        body: JSON.stringify({ amount: parseFloat(amount), note: note || undefined, cashAtTeller })
+      });
+      requestKey.current = null;
+      toast({ title: action === "deposit" ? "Setoran berhasil" : "Penarikan berhasil",
+        description: transaction.reference ?? undefined });
       setAction(null);
       setAmount("");
       setNote("");

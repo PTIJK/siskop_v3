@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Member, MemberSavingsSummary, SavingTransaction } from "@siskop/types";
 import { AlertTriangle } from "lucide-react";
-import { apiFetch, apiFetchPage, apiPost, ApiRequestError } from "@/api/client";
+import { apiFetch, apiFetchPage, ApiRequestError } from "@/api/client";
 import { formatRupiah } from "@/lib/format";
 import { digitsToNumber } from "@/lib/money-input";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Textarea } from "@/components/ui/textarea";
-import { SavingReceipt, type ReceiptData } from "./SavingReceipt";
+import { receiptNumber, SavingReceipt, type ReceiptData } from "./SavingReceipt";
 import {
   MODE_LABEL,
   QUICK_AMOUNTS,
@@ -97,6 +97,7 @@ export function DepositWithdrawFlow() {
   const [postError, setPostError] = useState("");
   const [prefillError, setPrefillError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const requestKey = useRef<string | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const postRef = useRef<HTMLButtonElement>(null);
 
@@ -144,6 +145,7 @@ export function DepositWithdrawFlow() {
   }
 
   function reset() {
+    requestKey.current = null;
     setReceipt(null);
     setMember(null);
     setAccountId(null);
@@ -160,31 +162,24 @@ export function DepositWithdrawFlow() {
     setPosting(true);
     setPostError("");
     try {
-      const tx = await apiPost<SavingTransaction>(`/savings/${account.id}/${mode === "setor" ? "deposit" : "withdraw"}`, {
-        amount: Number(digits),
-        cashAtTeller,
-        note: note.trim() || undefined
+      requestKey.current ??= crypto.randomUUID();
+      const tx = await apiFetch<SavingTransaction>(`/savings/${account.id}/${mode === "setor" ? "deposit" : "withdraw"}`, {
+        method: "POST",
+        headers: { "Idempotency-Key": requestKey.current },
+        body: JSON.stringify({ amount: Number(digits), cashAtTeller, note: note.trim() || undefined })
       });
-      // The receipt shows the balance the server reports; fall back to "unknown" rather than guessing.
-      let after: number | null = null;
-      try {
-        const detail = await apiFetch<{ balance: string }>(`/savings/${account.id}`);
-        after = Number(detail.balance);
-      } catch {
-        after = null;
-      }
       void queryClient.invalidateQueries({ queryKey: ["savings"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       if (cashAtTeller) void queryClient.invalidateQueries({ queryKey: ["teller-cash"] });
       setReceipt({
         mode,
-        transactionId: tx.id,
+        reference: tx.reference ?? receiptNumber(tx.id),
         postedAt: tx.createdAt,
         memberName: member.fullName,
         memberNumber: member.memberNumber,
         accountName: account.name,
         amount,
-        balanceAfter: after,
+        balanceAfter: tx.balanceAfter == null ? null : Number(tx.balanceAfter),
         officer: user?.name ?? "-"
       });
       setReviewOpen(false);

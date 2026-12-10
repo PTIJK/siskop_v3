@@ -10,6 +10,7 @@ const RETENTION_DAYS = 90;
 export interface RecordAuditInput {
   /** e.g. `"role.update"`, `"auth.login_failed"`. */
   action: string;
+  reference?: string | null;
   entityType?: string;
   entityId?: string;
   before?: unknown;
@@ -56,6 +57,7 @@ export async function recordAudit(tx: TxClient, input: RecordAuditInput, explici
       tenantId: actor.tenantId,
       actorUserId: actor.actorUserId,
       action: input.action,
+      reference: input.reference ?? null,
       entityType: input.entityType ?? null,
       entityId: input.entityId ?? null,
       before: serializeForAudit(input.before),
@@ -70,7 +72,7 @@ export async function recordAudit(tx: TxClient, input: RecordAuditInput, explici
 }
 
 export async function listAuditLogs(tenantId: string, query: ListAuditLogQueryInput) {
-  const { page, limit, actorUserId, action, entityType, from, to } = query;
+  const { page, limit, actorUserId, action, entityType, reference, from, to } = query;
   const skip = (page - 1) * limit;
 
   const where: Prisma.AuditLogWhereInput = {
@@ -78,6 +80,7 @@ export async function listAuditLogs(tenantId: string, query: ListAuditLogQueryIn
     ...(actorUserId ? { actorUserId } : {}),
     ...(action ? { action } : {}),
     ...(entityType ? { entityType } : {}),
+    ...(reference ? { reference } : {}),
     ...(from || to
       ? {
           createdAt: {
@@ -89,7 +92,7 @@ export async function listAuditLogs(tenantId: string, query: ListAuditLogQueryIn
   };
 
   const [items, total] = await Promise.all([
-    db.auditLog.findMany({ where, skip, take: limit, orderBy: { createdAt: "desc" } }),
+    db.auditLog.findMany({ where, skip, take: limit, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
     db.auditLog.count({ where })
   ]);
 

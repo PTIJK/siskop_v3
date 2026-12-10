@@ -6,6 +6,7 @@ export const listAuditLogQuerySchema = z.object({
   actorUserId: z.string().optional(),
   action: z.string().optional(),
   entityType: z.string().optional(),
+  reference: z.string().trim().min(1).max(128).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional()
 });
