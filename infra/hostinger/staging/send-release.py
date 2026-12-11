@@ -10,10 +10,11 @@ import tempfile
 def payload():
     if os.environ.get('GITHUB_REF') != 'refs/heads/staging' or os.environ.get('GITHUB_REPOSITORY') != 'PTIJK/siskop_v3':
         raise ValueError('Only the SISKOP staging branch can deploy here')
-    data = {'version': 1, 'sha': os.environ['GITHUB_SHA'], 'run_id': os.environ['GITHUB_RUN_ID'],
+    data = {'version': 2, 'sha': os.environ['GITHUB_SHA'], 'run_id': os.environ['GITHUB_RUN_ID'],
             'attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'actor': os.environ['GITHUB_ACTOR'],
-            'token': os.environ['GH_JOB_TOKEN'], 'api_digest': os.environ['API_DIGEST'], 'web_digest': os.environ['WEB_DIGEST']}
-    if not re.fullmatch('[a-f0-9]{40}', data['sha']) or any(not re.fullmatch('sha256:[a-f0-9]{64}', data[k]) for k in ['api_digest', 'web_digest']):
+            'token': os.environ['GH_JOB_TOKEN'], 'api_digest': os.environ['API_DIGEST'], 'web_digest': os.environ['WEB_DIGEST'],
+            'migration_digest': os.environ['MIGRATION_DIGEST']}
+    if not re.fullmatch('[a-f0-9]{40}', data['sha']) or any(not re.fullmatch('sha256:[a-f0-9]{64}', data[k]) for k in ['api_digest', 'web_digest', 'migration_digest']):
         raise ValueError('Exact commit and immutable image digests required')
     return data
 

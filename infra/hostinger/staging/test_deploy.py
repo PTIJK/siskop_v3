@@ -10,8 +10,9 @@ import deploy
 
 
 def payload():
-    return {'version': 1, 'sha': 'a' * 40, 'run_id': '1234', 'attempt': '1', 'actor': 'operator',
-            'token': 'test-only-placeholder-token', 'api_digest': 'sha256:' + 'b' * 64, 'web_digest': 'sha256:' + 'c' * 64}
+    return {'version': 2, 'sha': 'a' * 40, 'run_id': '1234', 'attempt': '1', 'actor': 'operator',
+            'token': 'test-only-placeholder-token', 'api_digest': 'sha256:' + 'b' * 64, 'web_digest': 'sha256:' + 'c' * 64,
+            'migration_digest': 'sha256:' + 'd' * 64}
 
 
 def proof():
@@ -45,7 +46,7 @@ class DeploymentProofTests(unittest.TestCase):
                 deploy.verify_proof(payload())
 
     def test_mutable_images_unknown_fields_and_injected_identity_are_rejected_before_network(self):
-        for change in [{'api_digest': 'latest'}, {'run_id': '../production'}, {'token': 'token\nHeader: injected'}, {'command': 'shell'}]:
+        for change in [{'api_digest': 'latest'}, {'migration_digest': 'latest'}, {'run_id': '../production'}, {'token': 'token\nHeader: injected'}, {'command': 'shell'}]:
             with self.subTest(change=change), patch.object(deploy, 'get_json') as get:
                 with self.assertRaises(ValueError):
                     deploy.verify_proof({**payload(), **change})

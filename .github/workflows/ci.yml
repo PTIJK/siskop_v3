@@ -199,12 +199,25 @@ jobs:
         with:
           context: .
           file: apps/backend/Dockerfile
+          target: staging-runtime
           push: true
           platforms: linux/amd64
           labels: org.opencontainers.image.revision=${{ github.sha }}
           tags: ghcr.io/ptijk/siskop-staging-api:${{ github.sha }}
           cache-from: type=gha,scope=hostinger-staging-api
           cache-to: type=gha,mode=max,scope=hostinger-staging-api
+      - uses: docker/build-push-action@v6
+        id: migration
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: migration
+          push: true
+          platforms: linux/amd64
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: ghcr.io/ptijk/siskop-staging-migration:${{ github.sha }}
+          cache-from: type=gha,scope=contabo-staging-migration
+          cache-to: type=gha,mode=max,scope=contabo-staging-migration
       - uses: docker/build-push-action@v6
         id: web
         with:
@@ -225,6 +238,7 @@ jobs:
         env:
           STAGING_SSH_KEY: ${{ secrets.CONTABO_STAGING_SSH_KEY }}
           API_DIGEST: ${{ steps.api.outputs.digest }}
+          MIGRATION_DIGEST: ${{ steps.migration.outputs.digest }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
           GH_JOB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 infra/hostinger/staging/send-release.py

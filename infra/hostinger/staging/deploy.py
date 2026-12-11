@@ -29,12 +29,13 @@ def get_json(token, path):
 
 
 def validate_payload(data):
-    expected = {'version', 'sha', 'run_id', 'attempt', 'actor', 'token', 'api_digest', 'web_digest'}
-    if not isinstance(data, dict) or set(data) != expected or data.get('version') != 1:
+    expected = {'version', 'sha', 'run_id', 'attempt', 'actor', 'token', 'api_digest', 'web_digest', 'migration_digest'}
+    if not isinstance(data, dict) or set(data) != expected or data.get('version') != 2:
         raise ValueError('Unexpected release request')
     patterns = {'sha': '[a-f0-9]{40}', 'run_id': '[1-9][0-9]{0,19}', 'attempt': '[1-9][0-9]{0,5}',
         'actor': '[A-Za-z0-9_\\[\\]-]{1,100}', 'token': '[A-Za-z0-9_.-]{20,2048}',
-        'api_digest': 'sha256:[a-f0-9]{64}', 'web_digest': 'sha256:[a-f0-9]{64}'}
+        'api_digest': 'sha256:[a-f0-9]{64}', 'web_digest': 'sha256:[a-f0-9]{64}',
+        'migration_digest': 'sha256:[a-f0-9]{64}'}
     if any(not isinstance(data[key], str) or not re.fullmatch(pattern, data[key]) for key, pattern in patterns.items()):
         raise ValueError('Invalid immutable release identity')
 
@@ -112,6 +113,7 @@ def deploy(data):
         verify_proof(data)
         api = 'ghcr.io/ptijk/siskop-staging-api@' + data['api_digest']
         web = 'ghcr.io/ptijk/siskop-staging-web@' + data['web_digest']
+        migration_image = 'ghcr.io/ptijk/siskop-staging-migration@' + data['migration_digest']
         before = env_file(ROOT / 'compose.env')
         if (before.get('STAGING_API_IMAGE'), before.get('STAGING_WEB_IMAGE')) == (api, web):
             probe(data['sha'])
@@ -124,14 +126,14 @@ def deploy(data):
             config = folder / 'config.json'
             auth = base64.b64encode((data['actor'] + ':' + data['token']).encode()).decode()
             host.write(config, {'auths': {'ghcr.io': {'auth': auth}}})
-            for image in [api, web]:
+            for image in [api, web, migration_image]:
                 host.run(['docker', '--config', str(folder), 'pull', image], timeout=420)
                 metadata = json.loads(host.run(['docker', 'image', 'inspect', image]))[0]
                 if metadata['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != data['sha']:
                     raise ValueError('Image does not attest the verified source commit')
             migration = folder / 'migration.env'
             host.write(migration, 'NODE_ENV=production\nDATABASE_URL=postgresql://siskop_migration:' + host.password('migration') + '@postgres:5432/siskop_staging?connection_limit=1\n')
-            image_run(api, ['apps/backend/node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema=apps/backend/prisma/schema.prisma'], migration)
+            image_run(migration_image, ['packages/db-migration/node_modules/prisma/build/index.js', 'migrate', 'deploy', '--schema=apps/backend/prisma/schema.prisma'], migration)
             host.runtime_grants()
             seed = folder / 'seed.env'
             values = env_file(ROOT / 'secrets/api.env')
@@ -185,7 +187,8 @@ def deploy(data):
                     raise RuntimeError('Staging rollback needs operator attention')
             raise
         report = {'commit': data['sha'], 'run_id': data['run_id'], 'completed_utc': datetime.now(timezone.utc).isoformat(),
-                  'api_digest': data['api_digest'], 'web_digest': data['web_digest'], 'live_production_changed': False}
+                  'api_digest': data['api_digest'], 'web_digest': data['web_digest'],
+                  'migration_digest': data['migration_digest'], 'live_production_changed': False}
         host.write(ROOT / 'state/last-deployed.json', report)
         host.backup(inside_deployment=True)
         return report
