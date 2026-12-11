@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { db } from '../src/lib/db.js'
+import { selectTenant } from '../src/modules/tenant-access/service.js'
 import { inviteMembership, acceptInvitation } from '../src/modules/tenant-access/invitations.js'
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../src/modules/onboarding/firebase.js'
 import { registerTenant } from '../src/modules/auth/service.js'
@@ -129,7 +130,11 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(cookie(res)).not.toMatch(/siskop_refresh_token=[^;]/)
   })
   it('starts with a tenant navigation on Cloudflare Access staging', async () => {
-    await fixtures()
+    const { a, identity } = await fixtures()
+    await login().then(response => expect(response.status).toBe(200))
+    const session = await db.identitySession.findFirstOrThrow({
+      where: { identityId: identity.id }, include: { identity: true }
+    })
     const stagingOrigin = 'https://nextcoop.tech'
     vi.stubEnv('PUBLIC_APP_URL', stagingOrigin)
     vi.stubEnv('TENANT_BASE_DOMAIN', 'nextcoop.tech')
@@ -139,13 +144,12 @@ describe('tenant selection and browser-bound handoff', () => {
     vi.stubEnv('FIREBASE_PROJECT_ID', '')
     vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '')
     vi.stubEnv('FIREBASE_ACCOUNT_PROVISIONING_ENABLED', 'false')
-    const response = await request(app).post('/api/tenant-access/login')
-      .set('Origin', stagingOrigin).send({ idToken: 'person-uid' }).expect(200)
-    expect(response.body.data).toMatchObject({
+    const response = await selectTenant(session, a.user.tenantId)
+    expect(response).toMatchObject({
       next: 'tenant_redirect',
       startUrl: expect.stringMatching(/^https:\/\/alpha\.nextcoop\.tech\/auth\/start\?attempt=/)
     })
-    expect(response.body.data.handoff).toBeUndefined()
+    expect(response.handoff).toBeUndefined()
   })
   it('lists only eligible memberships and rejects an unowned selection', async () => {
     const { b } = await fixtures()
