@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS dependencies
+FROM node:22-bookworm-slim AS dependency-base
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 WORKDIR /app
 ARG OS_CACHE_EPOCH=manual
@@ -9,6 +9,7 @@ COPY packages/types/package.json packages/types/
 COPY packages/eslint-config/package.json packages/eslint-config/
 COPY apps/backend/package.json apps/backend/tsconfig.json apps/backend/
 COPY apps/backend/prisma/schema.prisma apps/backend/prisma/
+FROM dependency-base AS dependencies
 RUN pnpm --filter @siskop/backend... install --frozen-lockfile && pnpm --filter @siskop/backend db:generate
 
 FROM dependencies AS build
@@ -18,13 +19,16 @@ COPY apps/backend/src/ apps/backend/src/
 RUN pnpm --filter @siskop/types build && pnpm --filter @siskop/backend build
 COPY apps/backend/prisma/ apps/backend/prisma/
 
+FROM dependency-base AS production-dependencies
+RUN pnpm --filter @siskop/backend... install --prod --frozen-lockfile && pnpm --filter @siskop/backend db:generate
+
 FROM node:22-bookworm-slim AS api-runtime
 ENV NODE_ENV=production PUPPETEER_SKIP_DOWNLOAD=true PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium PORT=8080
 ARG OS_CACHE_EPOCH=manual
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates chromium fonts-liberation tini && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=dependencies /app/node_modules/ node_modules/
-COPY --from=dependencies /app/apps/backend/node_modules/ apps/backend/node_modules/
+COPY --from=production-dependencies /app/node_modules/ node_modules/
+COPY --from=production-dependencies /app/apps/backend/node_modules/ apps/backend/node_modules/
 COPY --from=build /app/packages/types/ packages/types/
 COPY --from=build /app/apps/backend/dist/ apps/backend/dist/
 COPY --from=build /app/apps/backend/package.json apps/backend/
