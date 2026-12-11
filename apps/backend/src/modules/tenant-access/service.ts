@@ -9,6 +9,7 @@ import { assertStaffMfa } from '../auth/staff-mfa.js'
 import { deriveUserRole } from '../../lib/user-mapper.js'
 import { sessionFor } from '../auth/service.js'
 import { assertFirebaseSession, verifyFirebaseIdentity } from '../onboarding/firebase.js'
+import { stagingLocalIdentityEnabled } from '../onboarding/staging-local.js'
 import { trialAccess } from '../onboarding/trial.js'
 import { awaitingApproval } from '../onboarding/approval.js'
 import { status as registrationStatus } from '../onboarding/service.js'
@@ -135,7 +136,8 @@ export async function selectTenant(
   return {
     next: 'tenant_redirect' as const,
     startUrl: `${attempt.origin}/auth/start?attempt=${attempt.id}`,
-    handoff: { attempt: attempt.id }
+    // Cloudflare Access needs a tenant GET before the browser can send a protected POST.
+    ...(stagingLocalIdentityEnabled() ? {} : { handoff: { attempt: attempt.id } })
   }
 }
 export async function login(idToken: string) {

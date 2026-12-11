@@ -128,6 +128,25 @@ describe('tenant selection and browser-bound handoff', () => {
     expect(res.body.data.session).toBeUndefined()
     expect(cookie(res)).not.toMatch(/siskop_refresh_token=[^;]/)
   })
+  it('starts with a tenant navigation on Cloudflare Access staging', async () => {
+    await fixtures()
+    const stagingOrigin = 'https://nextcoop.tech'
+    vi.stubEnv('PUBLIC_APP_URL', stagingOrigin)
+    vi.stubEnv('TENANT_BASE_DOMAIN', 'nextcoop.tech')
+    vi.stubEnv('IDENTITY_PROVIDER', 'staging-local')
+    vi.stubEnv('SISKOP_HOSTING', 'hostinger-staging')
+    vi.stubEnv('STAGING_IDENTITY_SECRET', 'test-staging-identity-secret-32-characters')
+    vi.stubEnv('FIREBASE_PROJECT_ID', '')
+    vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '')
+    vi.stubEnv('FIREBASE_ACCOUNT_PROVISIONING_ENABLED', 'false')
+    const response = await request(app).post('/api/tenant-access/login')
+      .set('Origin', stagingOrigin).send({ idToken: 'person-uid' }).expect(200)
+    expect(response.body.data).toMatchObject({
+      next: 'tenant_redirect',
+      startUrl: expect.stringMatching(/^https:\/\/alpha\.nextcoop\.tech\/auth\/start\?attempt=/)
+    })
+    expect(response.body.data.handoff).toBeUndefined()
+  })
   it('lists only eligible memberships and rejects an unowned selection', async () => {
     const { b } = await fixtures()
     const res = await login()
